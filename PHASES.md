@@ -2426,3 +2426,139 @@ Checks:
   6. Power-off variant: Hyprland, lease held, hold the power button ~10 s, boot, Umbriel, repeat 5;
      `journalctl --user -b -u aptus-recover.service` shows the recovery.
   7. P-04: steps 5–7 of P-04 in design/probes.md.
+
+---
+
+## S4 · Spotlight
+
+Worktree agent, branched from `v2` at `fd00107` (the worktree had been created from `main`; it was
+moved to `fd00107` before any work, nothing was lost).
+
+### Phase 1 · plan (2026-11-13)
+
+**Goal.** Spotlight of surfaces/spotlight.md, complete: the notch mode (empty view with pinned
+tiles and recent rows, results, preview with Quick Look, footer, action menu), the query grammar
+of §4 with its scopes and plain-text patterns, every provider of §5 (apps and their open windows,
+windows, the §5.1 action catalogue, settings, calculator, files, clipboard, emoji, jot, timers,
+commands, workspaces, keys, web), ranking and frecency of §6 with its stability rules, the preview
+of §7, motion M-09 … M-12 of §8, the backends of §9 (`aptus-calc`, `aptus-clipd` +
+`aptus-clip-store`, recent files and file search, paste-back, launching, the frecency store), the
+edge cases of §10, the Super tap route, probes P-02 and P-16.
+
+**Architecture decisions** (not spelled out in the spec):
+
+1. **Logic in pure JS** (as S1/S3): `surfaces/spotlight/js/query.js` (the §3/§4 grammar: scope
+   prefixes and chips, plain-text patterns for calc/units/bases/dates/time zones, colours,
+   durations, focus, URLs, paths, `ws`, `=`, web shortcuts, long or multi-line queries),
+   `js/rank.js` (case- and diacritic-folded matching: exact, prefix, word start/acronym,
+   substring, fuzzy with gap penalty, field factors; the §6 score; ties; the stability merge for
+   late slow results), `js/providers.js` (row builders for every in-memory provider, the web row,
+   the no-results rows, footer and menu entries per row type), `js/actions.js` (the §5.1
+   catalogue as data with keywords, verbs, argument parsers, risk flags and alternatives);
+   `services/js/frecency.js` (store shape, record, prune, the prefix and global boosts, recent
+   ids), `services/js/files.js` (xbel parsing, plocate/fd argument lists, filtering by roots,
+   excludes and hidden files, preview kind by name), `services/js/clip.js` (`cliphist list`
+   lines, image entries, the code heuristic of §7, pins), `services/js/apps.js` (entry records,
+   exec quoting for `sh -c` and Lua, terminal apps, `systemd-run --scope` unit names, private
+   window flags, test tool paths). qmltestrunner tests them directly (`tst_spotlight_*`).
+2. **One row shape** for every provider: `{ id, provider, type, title, subtitle, icon | glyph |
+   emoji | swatch, ranges, match, score, preview, enter/shift/ctrl/alt actions with labels, risk,
+   toggle, slow, data }`. Stable ids (`app:<desktop id>`, `win:<address>`, `action:<id>`,
+   `setting:<key>`, `file:<path>`, `cmd:<text>`, `emoji:<char>`, `ws:<n>`, `key:<bind id>`,
+   `calc:…`, `web:…`, `clip:<cliphist id>`) key the selection, frecency and stability.
+3. **Execution** lives in `surfaces/spotlight/Execute.qml` (one object per Spotlight): it maps a
+   row action to the services (Apps, Hypr, Files, Clipboard, Calc, Theme, Network, Bt, Audio,
+   Brightness, NightLight, Idle, Power, Session, Dnd, Focus, Timers, Jot, Capture, Wallpaper,
+   Binds, SurfaceManager) and says whether Spotlight closes. Actions whose service is still a
+   stub (S5/S6/S8/S9) call the stub, which logs "not available yet"; the row stays.
+4. **Services** (owned): `Apps` keeps S3's class lookup and adds entry records, aliases, running
+   windows per app, `launch` (Hyprland `exec` through `Hypr.dispatch`, wrapped in
+   `systemd-run --user --scope --slice=app.slice --unit=app-aptus-<id>-<random>` when
+   `apps.launchInScopes`; terminal apps as `<terminal> -e`), `open` (xdg-open), terminal runs;
+   `Frecency` (store, 2 s debounced atomic write, boosts, recent, command history, hidden ids);
+   `Files` (recent from `recently-used.xbel` + files aptus opened, search with plocate then fd,
+   120 ms debounce, SIGTERM on the next keystroke, previews' metadata); `Clipboard` (`cliphist`
+   list on open and on `clip.changed`, copy, paste-back, pins, delete, image thumbnails); `Calc`
+   (the persistent `aptus-calc` child, JSON lines with sequence numbers, stale answers dropped).
+   Paste-back runs in `Clipboard` (a singleton): Spotlight is gone by the time focus returns.
+5. **Data that outlives one Spotlight** (Spotlight is created on open, 04 §8): the emoji list in
+   a module singleton `EmojiData` (loaded on first use of the emoji scope); the live instance's
+   summary in `SpotlightState` (query, scope, rows, selection, preview, timings) for `aptus msg
+   shell state` and the e2e tests.
+6. **`aptus-calc`** (stdlib only, never `eval`): an `ast` walker with a fixed node list
+   (numbers, + − × ÷ // % ^ **, unary, parentheses, a fixed function and constant table),
+   `decimal` for exact results, limits on exponent size, digits, nesting depth and input length;
+   units (length, mass, temperature, data, time, speed, area, volume), bases (`0x`, `0b`, `0o`,
+   `in hex/bin/oct/dec`), percentages (`15% of 80`), dates (`days until 24 dec`, `today + 90
+   days`, `week 12`), time zones (`zoneinfo`: `14:00 in tokyo`, `time in new york`). JSON lines:
+   `{"seq", "q"}` → `{"seq", "kind", "title", "value", "copy", "expr", "detail": [...]}` or
+   `{"seq", "kind": "none"}`. Colours are parsed in JS (core `colour.js`), they need no helper.
+7. **Clipboard daemon.** `aptus-session start` runs, after the generation is applied and only
+   while the guard runs, `systemd-run --user --unit=aptus-clipd --collect
+   --property=BindsTo=aptus-guard.service --property=After=aptus-guard.service
+   --setenv=WAYLAND_DISPLAY=… --setenv=HYPRLAND_INSTANCE_SIGNATURE=… wl-paste --watch
+   <bin>/aptus-clip-store` (S2's mechanism; `system.run`, a fake under test). `aptus-clip-store`
+   (`lib/aptus/clip/`): `log.setup_tool` prologue; skips `CLIPBOARD_STATE` other than `data`
+   (wl-paste 2.2 reports `x-kde-passwordManagerHint` as `sensitive`; `--list-types` is the
+   fallback check), empty or whitespace-only text, and copies made while the active window's class
+   is in `clipboard.ignoreClasses` (Hyprland socket via `hypr.py`); then `cliphist -db-path
+   <state>/clipboard.db -max-items <clipboard.maxItems> store`, re-stores pinned entries the store
+   trimmed (decoded before the store, stored again after it, pin ids updated), keeps the db 0600,
+   touches `<runtime>/clip.changed`.
+8. **Under APTUS_TEST** the shell takes `systemd-run`, `xdg-open` and `gio` only from
+   `$HOME/.aptus-test/bin` (07 §13; a missing fake makes the launch fail, never reach the real
+   user manager or session); `wl-copy`, `wl-paste`, `wtype` and `cliphist` act on the nested
+   display and the database in the test HOME; `plocate` reads the system database read-only and
+   its results are filtered to `files.roots` (inside the test HOME); `fd` runs only over those
+   roots. The e2e clipboard tests start `wl-paste --watch aptus-clip-store` inside the nested
+   session themselves (the nested aptus-session has no real `systemd-run`).
+9. **Opening and typing.** The Notch already creates the mode synchronously on `open`; the field
+   takes focus in `Component.onCompleted`, so keys reach it from the first frame the layer has
+   the keyboard. Results are computed synchronously per edit; Enter during a pending calculator
+   answer for a calc-shaped query waits for it (§10 last row). Timings go to the `perf` log
+   category and `SpotlightState`.
+10. **Scope prefixes** (§3/§4): `/ : > + ?` engage their scope as the first character (the chip
+    takes the prefix), `v` only as `v `; `=` and `ws ` and web shortcuts stay in the text and
+    narrow the rows (no chip: §2 lists chips only for Files, Clipboard, Emoji, Run, Jot, Keys). A
+    path typed after a bare `/` (files scope with a `/` in the query) offers the open-path row for
+    `/<query>`, so `/etc/hosts` still opens. Space opens Quick Look only after the selection was
+    moved by hand since the last edit (otherwise it types a space). Hidden results ("Hide from
+    results") live in the frecency store (`hidden`). Each is written into spotlight.md.
+
+**Files** (new unless noted):
+
+| Area | Files |
+|---|---|
+| surface | `shell/surfaces/spotlight/{Spotlight (filled), SearchField, EmptyView, PinnedTile, ResultList, ResultRow, Footer, Preview, Execute, SpotlightState, EmojiData}.qml`, `js/{query,rank,providers,actions}.js`, `qmldir` |
+| services | `shell/services/{Apps (extended), Calc, Clipboard, Files, Frecency}.qml` (filled), `shell/services/js/{apps,frecency,files,clip}.js` |
+| tools | `bin/aptus-calc`, `bin/aptus-clip-store`, `lib/aptus/calc/{__init__,evaluate,units,dates,cli}.py`, `lib/aptus/clip/{__init__,store}.py` |
+| data | `shell/assets/emoji.json` (CLDR 48 English annotations, symbols, kaomoji, skin-tone bases from `emoji-data.txt`), its generator `lib/aptus/emoji_data.py` |
+| tests | `tests/qml/tst_spotlight_{query,rank,providers,actions,frecency,files,clip,apps}.qml`, `tests/unit/test_calc_{evaluate,units,dates,cli}.py`, `tests/unit/test_clip_store.py`, `tests/unit/test_s4_emoji.py`, `tests/e2e/test_s4_{spotlight,clipboard,launch,probes}.py` |
+| probes | `design/probes.md` P-02, P-16 |
+
+**Shared changes expected** (each its own `S4 shared: <file>: <why>` commit, smallest change):
+`shell/registry/Shortcuts.qml` (`spotlight` leaves `notBuilt`); `shell/registry/Ipc.qml`
+(Spotlight summary in `shell state`); `shell/core/Run.qml` (`stop()`: SIGTERM to the running
+program, for the cancelled plocate/fd; tst_run case) with 07 §2/§6; `lib/aptus/session.py` (the
+clipd step bound to the guard; isolation code, unit test, can be held back at the merge);
+`lib/aptus/paths.py` (`clip_pins`, `clip_cache`); possibly `shell/surfaces/notch/Notch.qml` (the
+mode's `sizeSpring` for size changes inside a mode, M-10/M-11, and the rest group fading for M-09)
+— decided in phase 5. Spec edits (spotlight.md, 07, 02) go with the change they describe.
+
+**Risks.** (a) First open: creating Spotlight's tree inside the shortcut's turn must stay within
+one frame (07 §12); measured with `frameSwapped`. (b) Keys typed before Hyprland gives the layer
+the keyboard reach the old window; measured in the nested session. (c) plocate's speed and the
+`--limit` before root filtering (roots inside `~` on a system-wide db); measured. (d) Paste-back
+timing per app (P-16), wtype's virtual keyboard keymap switch. (e) `ScreencopyView` of a
+toplevel in the nested session. (f) RSS budget (S3 ended at ~250 MB of 260): emoji data loaded
+only on use, Spotlight unloaded when closed; measured. (g) P-02 needs physical keys: virtual
+keyboards do not fire binds (S0), so the tap/hold behaviour is Lenno's manual check.
+
+**Checks (end of S4).** `tests/run` green (unit incl. calc and clip-store, QML incl. ≥ 20 ranking
+cases, qmllint 0); `pytest tests/e2e` green incl. `test_s4_*`: every Spotlight key of 05 §6 via
+`hl.dsp.global` and wtype, the scope prefixes, Ctrl+K, Tab, Enter/Shift/Ctrl/Alt per provider with
+fakes, the Esc ladder, click outside with focus replay, Super+Space again, activation closes,
+Spotlight over a fullscreen window, typing during the open, clipboard history with a text and an
+image entry, paste-back into nested terminals; screenshots at 1920 × 1080 dark and light (empty
+view, results with preview, action menu, clipboard scope with an image) compared with §2; the
+07 §12 Spotlight budgets measured; `hyprctl configerrors` empty; no shell-log line above `info`.
