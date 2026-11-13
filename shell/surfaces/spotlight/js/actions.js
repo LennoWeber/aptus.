@@ -10,7 +10,7 @@
 //     keywords: [string] (the bracketed words of §5.1 and obvious synonyms),
 //     verbs: [string] (first words that give the +15 action-verb bias: "wifi", "dark", "lock"),
 //     arg: "" | "duration" | "minutes" | "percent" | "kelvin" | "accent" | "page" | "vpn" |
-//          "sink" | "source" | "workspace" | "window" | "profile" (what follows the name),
+//          "sink" | "source" | "workspace" | "window" | "name" (what follows the name),
 //     argRequired: bool (without the argument the row is not offered),
 //     risk: bool (Log out, Restart, Shut down, Force quit, Empty trash),
 //     confirm: string ("Press Enter again to restart"),
@@ -19,3 +19,27 @@
 //       meet for the row to exist) }
 //
 // A parsed action argument: { value: var, text: string (as shown in the title) }
+//
+// An action Candidate (what candidates() returns; providers.js turns it into a Row):
+//   { entry: Catalogue entry, arg: null | parsed argument, title: string, verbHit: bool,
+//     match: js/rank.js Match }
+//
+// The catalogue's context (from Spotlight): { allowSuspend: bool, vpns: [name],
+//   vpnActive: bool, recording: bool, accents: [name], pages: [{ id, label }],
+//   sinks: [{ name, label }], sources: [{ name, label }], windows: [window record] }
+
+// The catalogue (§5.1), in group order.
+var CATALOGUE = []
+
+// The accent names Theme.setAccent takes (08-theming §3; the catalogue offers "Accent <name>").
+var ACCENTS = []
+
+// Parse the text after an action's name as its argument kind; null when it is not one.
+function parseArg(kind, text, ctx) { throw new Error("not implemented") }
+
+// Every catalogue entry the folded query reaches (by title, keywords or a verb followed by an
+// argument), with its argument parsed: [Candidate]. ctx: the catalogue's context.
+function candidates(query, ctx) { throw new Error("not implemented") }
+
+// The entry with this id, or null.
+function byId(id) { throw new Error("not implemented") }

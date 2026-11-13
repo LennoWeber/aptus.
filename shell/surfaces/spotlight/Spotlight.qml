@@ -62,4 +62,37 @@ NotchMode {
 
     takesClock: true
     sizeSpring: "gentle"
+
+    // Esc ladder (05 §3): leave Quick Look, cancel a pending destructive row, clear the query,
+    // leave the scope; false at the last level (SurfaceManager closes).
+    function back(): bool { throw new Error("not implemented"); }
+    // The field's text changed: detect a scope prefix, parse, recompute rows (synchronously),
+    // ask the slow providers, select the first row.
+    function edit(text: string): void { throw new Error("not implemented"); }
+    // Enter a scope ("" leaves it) with a query (M-12).
+    function setScope(scope: string, text: string): void { throw new Error("not implemented"); }
+    // Every key before the field (SearchField.keyPressed): navigation, Enter with modifiers,
+    // Ctrl+1…9, Ctrl+K, Tab / Shift+Tab, Space (Quick Look), Ctrl+P / Ctrl+Delete, Backspace on
+    // an empty query. Sets event.accepted when it used the key.
+    function handleKey(event: var): void { throw new Error("not implemented"); }
+    // Select a row (or a tile / recent row in the empty view); byHand marks selectionMoved.
+    function select(index: int, byHand: bool): void { throw new Error("not implemented"); }
+    // Move the selection by delta (wrapping at neither end).
+    function move(delta: int): void { throw new Error("not implemented"); }
+    // Run a row's action for these modifiers (Enter, Shift, Ctrl, Alt), through Execute.
+    function activate(index: int, modifiers: int): void { throw new Error("not implemented"); }
+    // The action menu of a row (Ctrl+K, right click), anchored at the row's right edge or (x, y).
+    function openActions(index: int, x: real, y: real): void { throw new Error("not implemented"); }
+    // Recompute the rows of the current query from the in-memory providers.
+    function _refresh(): void { throw new Error("not implemented"); }
+    // A slow provider answered (files, calculator) for keystroke `seq`: merge with the stability
+    // rules (§6), or drop when stale.
+    function _slow(provider: string, newRows: var, seq: int): void { throw new Error("not implemented"); }
+    // Apply an Execute outcome: close, rewrite the query, change the scope, open a menu, confirm.
+    function _apply(outcome: var): void { throw new Error("not implemented"); }
+    // The providers' sources and context (js/providers.js).
+    function _sources(): var { throw new Error("not implemented"); }
+    function _context(): var { throw new Error("not implemented"); }
+    // Mirror the state into SpotlightState.
+    function _publish(): void { throw new Error("not implemented"); }
 }

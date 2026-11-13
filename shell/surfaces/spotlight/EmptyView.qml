@@ -25,4 +25,14 @@ Item {
     signal menuRequested(var row, real x, real y)
     // The pointer chose an item (hover selects, §2 rows).
     signal hovered(int index)
+
+    // The number of selectable items (tiles + rows).
+    readonly property int count: 0
+    // The Row of an index (tile or recent row), null outside.
+    function rowAt(index: int): var { throw new Error("not implemented"); }
+    // The index a navigation key leads to from `from` (Left/Right in tiles, Up/Down between
+    // tiles and rows), -1 when the key does not move.
+    function next(from: int, key: int): int { throw new Error("not implemented"); }
+    // The selected item's rectangle in this item's coordinates (the menu's anchor).
+    function itemRect(index: int): rect { throw new Error("not implemented"); }
 }

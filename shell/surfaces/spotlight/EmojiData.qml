@@ -16,6 +16,12 @@ Singleton {
     property bool loaded: false
     // The items in file order (CLDR order: smileys first).
     property var items: []
-    // Folded search keys per item (name and keywords, js/rank.js fold), built once on load.
+    // Folded search keys per item (name and keywords, services/js/fold.js), built once on load.
     property var _keys: []
+
+    // Read emoji.json once (synchronously: the first `:` keystroke needs it at once).
+    function load(): void { throw new Error("not implemented"); }
+    // The items whose folded name or keywords match a folded query, best first, at most `max`:
+    // [{ item, match }] (js/rank.js Match on the name; keywords × matchKeywordFactor).
+    function search(query: string, max: int, w: var): var { throw new Error("not implemented"); }
 }

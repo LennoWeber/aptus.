@@ -21,4 +21,15 @@ QtObject {
     property string monitorName: ""
     // The window that had focus when Spotlight opened (paste-back, typing an emoji, Move here).
     property string previousWindow: ""
+    // The query typed when the row was chosen (frecency), set by Spotlight before each run.
+    property string query: ""
+
+    // What Enter with these modifiers does to a row (Row.enter / shift / ctrl / alt): an Outcome.
+    function run(row: var, modifiers: int): var { throw new Error("not implemented"); }
+    // A menu row of the action menu (§5.2) for a result: an Outcome.
+    function menu(row: var, id: string): var { throw new Error("not implemented"); }
+    // Perform one Action of a row: an Outcome.
+    function perform(action: var, row: var): var { throw new Error("not implemented"); }
+    // A catalogue action (§5.1) with its argument: an Outcome.
+    function _action(id: string, arg: var, alt: bool): var { throw new Error("not implemented"); }
 }

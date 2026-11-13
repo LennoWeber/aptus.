@@ -15,3 +15,17 @@
 //
 // Code heuristic (§7, the mono preview): at least previewCodeIndicatorMin of { a line ending in
 // one of `{};=()`, a line with leading indentation }.
+
+// The Clip entries of `cliphist list` output with the pinned ids: pinned first (pin order), then
+// newest first.
+function parseList(text, pins) { throw new Error("not implemented") }
+// An image preview line's { format, size, width, height }, or null for text.
+function parseImage(preview) { throw new Error("not implemented") }
+// The pinned ids of clip-pins.json's text ([] for junk).
+function parsePins(text) { throw new Error("not implemented") }
+// clip-pins.json's text for ids.
+function pinsText(ids) { throw new Error("not implemented") }
+// The text looks like code (§7).
+function looksLikeCode(text, min) { throw new Error("not implemented") }
+// The row title of a clip entry (first line, whitespace collapsed; images: "Image · 640 × 480").
+function title(entry) { throw new Error("not implemented") }

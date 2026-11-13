@@ -27,4 +27,7 @@ Singleton {
     property real keyToRowsMaxMs: -1
     // Keys typed before the field had focus and lost (must stay 0, 07 §12 "typing never lost").
     property int lostKeys: 0
+
+    // The summary as one object (`shell state`: Ipc.serviceSummary's "spotlight").
+    function summary(): var { throw new Error("not implemented"); }
 }

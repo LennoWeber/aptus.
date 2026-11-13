@@ -27,4 +27,11 @@ Singleton {
 
     // A fresh answer for the newest request (never a stale one).
     signal answered(var answer)
+
+    // Start the helper if it does not run (the first Spotlight open; again after it died).
+    function start(): void { throw new Error("not implemented"); }
+    // Ask for the query of keystroke `seq` (newer than every earlier request).
+    function ask(query: string, seq: int): void { throw new Error("not implemented"); }
+    // One line of the helper's stdout: parse, drop stale or malformed answers, publish.
+    function _line(text: string): void { throw new Error("not implemented"); }
 }

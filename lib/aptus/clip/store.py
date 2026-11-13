@@ -9,8 +9,13 @@ entries the store trimmed, keeps the database 0600 and touches <runtime>/clip.ch
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
+from typing import BinaryIO
+
+from ..paths import Paths
 
 
 class Verdict(Enum):
@@ -41,3 +46,56 @@ class Settings:
     """The settings the store needs (read from settings.json, defaults from the schema)."""
     max_items: int
     ignore_classes: tuple[str, ...]
+
+
+# The MIME type password managers add to secret offers (KDE convention, also KeePassXC).
+SENSITIVE_TYPE = "x-kde-passwordManagerHint"
+
+
+def read_offer(env: Mapping[str, str], stdin: BinaryIO, list_types: Callable[[], tuple[str, ...]]) -> Offer:
+    """The offer: CLIPBOARD_STATE from env, the data from stdin, the types from `list_types`
+    (wl-paste --list-types; asked only when the state does not settle it)."""
+    raise NotImplementedError
+
+
+def verdict(offer: Offer, focused_class: str, settings: Settings) -> Verdict:
+    """What happens to the offer (§9): sensitive, cleared, empty, ignored, else store."""
+    raise NotImplementedError
+
+
+def load_settings(paths: Paths) -> Settings:
+    """clipboard.maxItems and clipboard.ignoreClasses from settings.json (schema defaults when
+    absent or malformed)."""
+    raise NotImplementedError
+
+
+def focused_class() -> str:
+    """The active window's class from the Hyprland socket ("" when unknown)."""
+    raise NotImplementedError
+
+
+def load_pins(path: Path) -> Pins:
+    """clip-pins.json (empty pins for a missing or malformed file)."""
+    raise NotImplementedError
+
+
+def save_pins(path: Path, pins: Pins) -> None:
+    """Write clip-pins.json atomically (0600)."""
+    raise NotImplementedError
+
+
+def cliphist(paths: Paths, *args: str, data: bytes | None = None) -> bytes:
+    """Run cliphist on the aptus database (-db-path) with args; its stdout. Raises on failure."""
+    raise NotImplementedError
+
+
+def store(offer: Offer, settings: Settings, paths: Paths) -> None:
+    """Store the offer (cliphist store with -max-items), re-store pinned entries that fell out
+    (decoded before, stored again after; their pin ids updated), chmod the db 0600, touch
+    <runtime>/clip.changed."""
+    raise NotImplementedError
+
+
+def main(argv: list[str]) -> int:
+    """aptus-clip-store: read the offer, decide, store; 0 also when the offer is skipped."""
+    raise NotImplementedError

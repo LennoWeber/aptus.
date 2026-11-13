@@ -42,6 +42,27 @@ Singleton {
         _byClass[c] = r;        // a cache: no binding reads it
         return r;
     }
+    // S4: launching and running apps (surfaces/spotlight.md §5 Apps, §9 Launching).
+    // The open windows of an app (window records, most recently focused first).
+    function windowsOf(id: string): var { throw new Error("not implemented"); }
+    // Launch an app (newInstance false and running: focus its most recent window instead); one of
+    // its desktop actions with actionId. Records frecency through the caller, not here.
+    function launch(id: string, newInstance: bool, actionId: string): void { throw new Error("not implemented"); }
+    // Run a shell command through Hyprland's exec (scoped when apps.launchInScopes; `name` names
+    // the scope unit).
+    function exec(cmd: string, name: string): void { throw new Error("not implemented"); }
+    // `> cmd` (§5 Commands): in a new terminal window that stays open; in the background with a
+    // toast of the exit status and last output line; in the scratch terminal.
+    function runInTerminal(cmd: string): void { throw new Error("not implemented"); }
+    function runInBackground(cmd: string): void { throw new Error("not implemented"); }
+    function runInScratch(cmd: string): void { throw new Error("not implemented"); }
+    // Open a URL in the default browser (xdg-open), or in a private window of it.
+    function openUrl(url: string, privateWindow: bool): void { throw new Error("not implemented"); }
+    // Rebuild entries/byId from DesktopEntries (§10: on change, in the background).
+    function _rebuild(): void { throw new Error("not implemented"); }
+    // A program's path: under APTUS_TEST only from $HOME/.aptus-test/bin ("" when it has no fake).
+    function _tool(name: string): string { throw new Error("not implemented"); }
+
     Connections {
         target: DesktopEntries.applications
         function onValuesChanged(): void { root._byClass = {}; }

@@ -8,6 +8,9 @@ last component of every IANA zone name (`tokyo` → Asia/Tokyo, `new york` → A
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, datetime
+
+from .evaluate import Answer
 
 
 @dataclass(frozen=True)
@@ -15,3 +18,29 @@ class Place:
     """A place a time-zone query names."""
     label: str                 # as shown ("Tokyo", "New York")
     zone: str                  # IANA key ("Asia/Tokyo")
+
+
+# Places whose zone is not the last component of an IANA name (`new york` is, `munich` is not).
+CITIES: dict[str, str] = {}
+
+MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+
+
+def find_place(name: str) -> Place | None:
+    """The place a name refers to: the city table, then every IANA zone's last component with `_`
+    as a space (case-insensitive)."""
+    raise NotImplementedError
+
+
+def parse_date(text: str, today: date) -> date | None:
+    """`24 dec`, `dec 24`, `24.12.`, `24.12.2026`, `2026-12-24`, `today`, `tomorrow`, a weekday
+    (the next one): the date (a day-month without year is the next such day from today)."""
+    raise NotImplementedError
+
+
+def answer(q: str, now: datetime) -> Answer | None:
+    """`days until <date>`, `days since <date>`, `today|<date> ± <n> days|weeks|months`,
+    `week <n>` (its Monday–Sunday), `week` (today's ISO week): kind "date"; `<HH:MM> in <place>`,
+    `time in <place>`: kind "time" (with the offset to local time in the detail); None when the
+    query is none of these."""
+    raise NotImplementedError

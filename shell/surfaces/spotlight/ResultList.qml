@@ -30,4 +30,9 @@ Item {
 
     // The list's height for the row count (≤ maxListHeight), animated with spring.gentle.
     readonly property real listHeight: 0
+
+    // Scroll so the row is visible.
+    function ensureVisible(index: int): void { throw new Error("not implemented"); }
+    // A row's rectangle in this item's coordinates (the menu's anchor).
+    function rowRect(index: int): rect { throw new Error("not implemented"); }
 }

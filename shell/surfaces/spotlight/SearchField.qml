@@ -33,4 +33,9 @@ Item {
     signal scopeRemoved()
 
     implicitHeight: Tokens.surfaces.spotlight.fieldHeight
+
+    // Give the TextInput the keyboard focus (Component.onCompleted of Spotlight, after menus).
+    function focusField(): void { throw new Error("not implemented"); }
+    // Replace the text without emitting edited() (args, rewrites), caret at the end.
+    function setText(value: string): void { throw new Error("not implemented"); }
 }

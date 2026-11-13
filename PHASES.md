@@ -2599,3 +2599,56 @@ view, results with preview, action menu, clipboard scope with an image) compared
   pattern rows of §4 and the special rows of §10, so frecency and the selection key on them too.
 - `clipboard.terminalClasses` in the schema (`ghostty`, `Alacritty`, `aptus.scratch`) differs from
   10-settings.md (also `kitty`, `foot`): noted for phase 4; the schema is shared.
+
+### Phase 3 · signatures (2026-11-13)
+
+**Done** (every function with its doc comment and a body that throws / raises
+`NotImplementedError`; constants that are data):
+- `js/query.js`: `SCOPES` (prefix, chip label and glyph, footer hint, placeholder), `PLACEHOLDER`,
+  `scopeById`, `detectScope`, `parse`, the pattern parsers (`looksLikeCalc`, `parseColour`,
+  `parseDuration`, `isStopwatch`, `parseFocus`, `parseUrl`, `parsePath`, `parseWeb`).
+- `services/js/fold.js` (new): `fold`, `foldMap` (folded text plus the index map, so match ranges
+  land on the original title). It lives in services because the frecency prefix needs it too
+  (services may not import surfaces).
+- `js/rank.js`: `TYPE_ORDER`, `matchText`, `matchCandidate`, `typeBias`, `context`, `score`,
+  `compare`, `sortRows`, `mergeSlow`.
+- `js/providers.js`: `ENGINES`, `search` (all in-memory providers of a scope), `emptyView`, a
+  builder per provider, `patternRows`, `calcRow`, `webRow`, `noResultRows`, `longQueryRows`,
+  `webUrl`, `countText`, `footerActions`, `menuFor`, `rowForId`; Context gained `home`,
+  `focusedApp`, `catalogue` and the `frecency` accessors; the Sources record is documented.
+- `js/actions.js`: `CATALOGUE`, `ACCENTS` (empty: the data is written with its tests in phase 7),
+  `parseArg`, `candidates`, `byId`; the Candidate and the catalogue context records.
+- `services/js/apps.js`: `TERMINAL`, `PRIVATE_FLAGS`, `record`, `records`, `stripFieldCodes`,
+  `executable`, `shQuote`, `luaString`, `unitName`, `launchCommand`, `terminalCommand`,
+  `privateFlag`, `resolveAlias`, `windowsOf`. `frecency.js`: `empty`, `normalise`, `prune`,
+  `prefixKey`, `record`, `weightSum`, `boost`, `globalBoost`, `recentIds`, `topIds`, `hide`,
+  `unhide`, `isHidden`. `files.js`: `IMAGE_EXT`, `TEXT_EXT`, `parseXbel`, `fileRecord`,
+  `shortDir`, `expandRoots`, `underRoots`, `excluded`, `hidden`, `filter`, `plocateArgs`,
+  `fdArgs`, `previewKind`, `mergeRecent`. `clip.js`: `parseList`, `parseImage`, `parsePins`,
+  `pinsText`, `looksLikeCode`, `title`.
+- Services: `Calc.start/ask/_line`; `Clipboard.refresh/decode/thumbnail/copy/copyText/paste/
+  pasteText/typeText/pin/unpin/remove/clear/_whenFocused`; `Files.refreshRecent/search/open/
+  openWith/showInFolder/openTerminal/copyFile/trash/emptyTrash/appsFor/preview/_noteOpened/_run`;
+  `Frecency.record/boost/globalBoost/recent/topApps/commands/hide/hidden/flush/_changed`;
+  `Apps.windowsOf/launch/exec/runInTerminal/runInBackground/runInScratch/openUrl/_rebuild/_tool`.
+- Surface: `Spotlight.back/edit/setScope/handleKey/select/move/activate/openActions/_refresh/
+  _slow/_apply/_sources/_context/_publish`; `SearchField.focusField/setText`;
+  `EmptyView.count/rowAt/next/itemRect`; `ResultList.ensureVisible/rowRect`;
+  `Preview.moveColour/copyColour/_load`; `Execute.query/run/menu/perform/_action`;
+  `SpotlightState.summary`; `EmojiData.load/search`.
+- Python: `calc/evaluate.py` (`DEFAULT_LIMITS`, `FUNCTIONS`, `CONSTANTS`, `normalise`,
+  `evaluate`, `format_number`, `answer`), `calc/units.py` (`UNITS`, `CONNECTORS`, `find`,
+  `parse_conversion`, `convert`, `answer`, `base_answer`), `calc/dates.py` (`CITIES`, `MONTHS`,
+  `find_place`, `parse_date`, `answer`), `calc/cli.py` (`respond`, `handle`, `serve`, `main`),
+  `clip/store.py` (`SENSITIVE_TYPE`, `read_offer`, `verdict`, `load_settings`, `focused_class`,
+  `load_pins`, `save_pins`, `cliphist`, `store`, `main`), `emoji_data.py` (source paths,
+  `KAOMOJI`, `parse_annotations`, `parse_emoji_data`, `build`, `write`, `main`);
+  `bin/aptus-calc`, `bin/aptus-clip-store` (thin launchers as the other tools).
+
+**Changes to the plan found while writing.**
+- `fold` moved from rank.js to `services/js/fold.js` (module order, see above).
+- Launching goes through one `Apps.exec(cmd, name)` (Hyprland exec, scoped or not); files, URLs
+  and terminal runs use it too, so there is one place that decides scope wrapping and the
+  APTUS_TEST tool rule.
+- The terminal for terminal apps and `> cmd` is `ghostty` (as the scratch terminal of 09 §6);
+  there is no terminal setting in 10-settings.

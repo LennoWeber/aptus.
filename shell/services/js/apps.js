@@ -9,7 +9,7 @@
 //     exec: string (execString), executable: string (the program's basename),
 //     terminal: bool (runInTerminal), workingDirectory: string,
 //     startupClass: string,
-//     actions: [{ id, name, icon }] (desktop actions) }
+//     actions: [{ id, name, icon, exec }] (desktop actions) }
 //
 // A Launch: { cmd: string (the shell command Hyprland's exec runs), scope: bool (wrapped in
 //   systemd-run --scope), unit: string ("app-aptus-<id>-<random>" or "") }
@@ -17,3 +17,44 @@
 // Lua quoting: commands reach Hyprland as hl.dsp.exec_cmd("<cmd>") through Hypr.dispatch; the
 // string is quoted with decimal escapes for every byte outside printable ASCII and for `"` and
 // `\` (as tests/e2e/nested.py lua_string).
+
+// The terminal that runs terminal apps and `> cmd` (the one aptus starts for scratch, 09 §6).
+var TERMINAL = "ghostty"
+// Browsers' private-window flags (Shift/Ctrl+Enter on the web row), by desktop id prefix.
+var PRIVATE_FLAGS = [
+    { match: "zen", flag: "--private-window" },
+    { match: "firefox", flag: "--private-window" },
+    { match: "librewolf", flag: "--private-window" },
+    { match: "chromium", flag: "--incognito" },
+    { match: "google-chrome", flag: "--incognito" },
+    { match: "brave", flag: "--incognito" }
+]
+
+// The App record of a DesktopEntry-like object (id, name, genericName, comment, icon, keywords,
+// categories, execString, runInTerminal, workingDirectory, startupClass, noDisplay, actions).
+function record(entry) { throw new Error("not implemented") }
+// App records of every shown entry, sorted by name.
+function records(entries) { throw new Error("not implemented") }
+// The exec line without its field codes (%f %F %u %U %i %c %k; %% stays a percent).
+function stripFieldCodes(exec) { throw new Error("not implemented") }
+// The program's basename from an exec line ("env FOO=1 /usr/bin/zen-browser %u" → "zen-browser").
+function executable(exec) { throw new Error("not implemented") }
+// A POSIX shell single-quoted word.
+function shQuote(s) { throw new Error("not implemented") }
+// A Lua string literal (double-quoted, decimal escapes).
+function luaString(s) { throw new Error("not implemented") }
+// The systemd unit name: "app-aptus-<id escaped for systemd>-<random hex>".
+function unitName(id, random) { throw new Error("not implemented") }
+// The Launch for an app (or one of its desktop actions). opts: { scopes: bool, random: string,
+// systemdRun: string (the program path) }.
+function launchCommand(app, actionId, opts) { throw new Error("not implemented") }
+// A command in a terminal: hold → the terminal stays open after it ends (Commands: Enter);
+// cls → a window class (the scratch terminal).
+function terminalCommand(cmd, hold, cls) { throw new Error("not implemented") }
+// The private-window flag for a browser desktop id ("" none known).
+function privateFlag(browserId) { throw new Error("not implemented") }
+// The desktop id an alias names (spotlight.aliases, case-insensitive), "" none.
+function resolveAlias(aliases, query) { throw new Error("not implemented") }
+// The windows of an app (class equal to its startupClass or id, case-insensitive), most recently
+// focused first.
+function windowsOf(app, windows) { throw new Error("not implemented") }
