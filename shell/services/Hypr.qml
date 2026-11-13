@@ -99,7 +99,8 @@ Singleton {
     }
     function focusWorkspace(workspace: string): void { dispatch(`hl.dsp.focus({ workspace = ${JSON.stringify(workspace)} })`); }
     function renameWorkspace(id: int, name: string): void {
-        dispatch(`hl.dsp.workspace.rename({ id = ${id}, name = ${JSON.stringify(name)} })`);
+        // Hyprland 0.57 names the field `workspace` ("'workspace' is required" for `id`; S7 P-09).
+        dispatch(`hl.dsp.workspace.rename({ workspace = ${id}, name = ${JSON.stringify(name)} })`);
     }
     // hyprctl reload (Spotlight "Reload Hyprland").
     function reload(): void { dispatch("hl.dsp.reload_config()"); }
