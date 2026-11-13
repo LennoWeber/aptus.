@@ -37,12 +37,25 @@ Item {
     // MouseArea's containsMouse.
     // The thumbnail has a captured frame (else the app icon shows).
     readonly property bool _hasThumb: false
+    // Phase 5: the capture is held off (captureSource null) for a moment to start it again, and
+    // how often it was restarted since the last frame (the first restart is immediate, the next
+    // ones wait surfaces.overview.thumbRetryMs).
+    property bool _paused: false
+    property int _retries: 0
+
+    // Start the capture again (a resize ended it).
+    function _restartCapture(): void { throw new Error("not implemented"); }
 
     // TODO(phase): size surfaces.switcher cardWidth × cardHeight; the hover wash.
     // TODO(phase): the thumbnail: thumbWidth × thumbHeight, thumbRadius, clipped, on `raised`;
     // it lifts selectedLift when selected (SnappySpring).
     // TODO(phase): in it a ScreencopyView of Hypr.toplevel(item.address) (live false: captured
     // once, P-09), or the app icon (Apps.iconFor, appIcon.switcher) when !_hasThumb.
+    // TODO(phase): phase 5: the view paints aspect-fit inside its own size: size it from
+    // sourceSize to cover the thumbnail (centred, clipped).
+    // TODO(phase): phase 5: a capture ends when the window resizes meanwhile (Quickshell logs
+    // "Ending recording due to screencopy failure"; `stopped` does not come): _restartCapture()
+    // when the window's live size (Hypr.windows) changes and on `stopped`.
     // TODO(phase): the badge at the thumbnail's top-left: the workspace number (when
     // workspaceBadge), the `terminal` glyph for scratch (always).
     // TODO(phase): below: the app icon (surfaces.switcher.iconSize) + app name (bodyStrong) and

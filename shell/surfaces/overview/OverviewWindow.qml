@@ -14,8 +14,8 @@ Item {
     // The window record (Hypr.windows) and its rectangle inside the card (overview.js window rect).
     property var window: ({})
     property var rect: ({ address: "", x: 0, y: 0, width: 0, height: 0, radius: 0, floating: false, fullscreen: false })
-    // Capture live (P-09: live while the overview is open; the fallback captures on open and
-    // refreshes every second).
+    // Capture live (P-09: live while the overview is open; the fallback captures once, and again
+    // after a resize).
     property bool live: true
     // The keyboard selection (focus-ring geometry), Hyprland's focused window (1.5 px accent),
     // a filter match (1.5 px ink.sec), a non-match while a filter is typed (25 %).
@@ -41,6 +41,9 @@ Item {
     // TODO(phase): _hasThumb: the ScreencopyView has content.
     // The thumbnail has a captured frame (else the app icon shows).
     readonly property bool _hasThumb: false
+    // Phase 5: the capture held off for a moment to start it again; restarts since the last frame.
+    property bool _paused: false
+    property int _retries: 0
     // Where the press started (scene coordinates) and whether it went past the threshold.
     property real _pressX: 0
     property real _pressY: 0
@@ -50,12 +53,15 @@ Item {
     function _pressed(x: real, y: real): void { throw new Error("not implemented"); }
     function _moved(x: real, y: real): void { throw new Error("not implemented"); }
     function _released(x: real, y: real): void { throw new Error("not implemented"); }
+    // Start the capture again (a resize ended it).
+    function _restartCapture(): void { throw new Error("not implemented"); }
 
     // TODO(phase): x, y, width, height bind rect's.
     // TODO(phase): a clip (rect.radius, on `raised`) holding a ScreencopyView of
     // Hypr.toplevel(window.address), `live` as given.
-    // TODO(phase): P-09's fallback: while !live, a Timer every surfaces.overview.thumbRefreshMs
-    // asks the view for a new frame (captured once on creation).
+    // TODO(phase): phase 5: a capture ends when the window resizes meanwhile (tiling reflow; no
+    // `stopped` signal): _restartCapture() when window.width / height change and on `stopped`
+    // (immediately, then after surfaces.overview.thumbRetryMs).
     // TODO(phase): opacity: thumbShown (fade), × filterDimAlpha when dimmed, × filterDimAlpha
     // when dragging (the proxy carries it); reduced motion: no fade delay.
     // TODO(phase): the app icon (appIcon.overview, at most the rect) centred when !_hasThumb; a

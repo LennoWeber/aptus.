@@ -78,6 +78,10 @@ function idle() { throw new Error("not implemented") }
 // focusHistoryId. Windows on other special workspaces are left out.
 function itemsFor(windows, workspaces, focusOrder, monitor, scope) { throw new Error("not implemented") }
 
+// A window's MRU rank (phase 5): its index in `focusOrder`, else 100000 + its focusHistoryId
+// (windows Hypr has not seen focused yet come after, in Hyprland's order).
+function rank(window, focusOrder) { throw new Error("not implemented") }
+
 // Whether the cards carry a workspace badge: the items lie on more than one workspace (the
 // scratch workspace counts as one).
 function spansWorkspaces(items) { throw new Error("not implemented") }
@@ -108,7 +112,8 @@ function dropRow(rows, address) { throw new Error("not implemented") }
 
 // The strip's geometry for `count` cards with `index` selected (tokens: Tokens.surfaces.switcher):
 // width = count × cardPitch + padding, at most maxWidth; beyond that the content scrolls so the
-// selected card is centred (clamped to the content's ends).
+// selected card is centred (clamped to the content's ends). Phase 5: on a monitor narrower than
+// maxWidth the caller passes tokens with maxWidth lowered to the room inside the frame.
 function geometry(count, index, tokens) { throw new Error("not implemented") }
 
 // Item i's card x within the strip's content (tokens: Tokens.surfaces.switcher).

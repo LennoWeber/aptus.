@@ -58,7 +58,8 @@ class S7Window:
 
 def spawn(nested: Nested, name: str, title: str, workspace: int | None = None) -> S7Window:
     """Start a kitty with class CLASS_PREFIX + name and the title, on `workspace` (moved there
-    without following) or where the focus is; wait until Hyprland lists it."""
+    without following) or where the focus is; wait until Hyprland lists it. Phase 5: with
+    `-o remember_window_size=no` (a kitty opened after a full-size one closed came up maximized)."""
     raise NotImplementedError
 
 
@@ -107,6 +108,18 @@ def chord(nested: Nested, mods: list[str], keysym: str) -> None:
 def drag(nested: Nested, x0: int, y0: int, x1: int, y1: int, hold: float = 0.0) -> None:
     """Press at (x0, y0), move in steps to (x1, y1), hold there `hold` seconds, release
     (vpointer.py drag, layout pixels; vpointer takes the hold in ms)."""
+    raise NotImplementedError
+
+
+def layout_box(nested: Nested) -> tuple[int, int, int, int]:
+    """The output layout's bounding box (x, y, width, height). Phase 5: a virtual pointer's
+    absolute coordinates span this box from its origin, which is not 0 once the headless output
+    sits at SHOT_POSITION (the nested window's output moves right of it)."""
+    raise NotImplementedError
+
+
+def at(nested: Nested, output: str, x: int, y: int) -> tuple[int, int]:
+    """The vpointer coordinates (inside layout_box) of the output-local point (x, y)."""
     raise NotImplementedError
 
 

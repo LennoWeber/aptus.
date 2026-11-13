@@ -2769,3 +2769,62 @@ One must-fix, ten should-fix, nits. All taken (fixed under the rules of phases 2
 15. The Switcher markers describe the calls instead of spelling out JS.
 16. `bar.js syncIds(…, key)` stays a shared change (reuse over a second copy, rule 7).
 17. The window layer clips to the card body (pill and slot differ in aspect during the morph).
+
+### Phase 5 · probe (2026-11-13)
+
+What was done: the whole stage written once quickly on the throwaway branch `s7-probe` (kept as
+the phase-7 reference: switcher.js and overview.js bodies, Switcher, SwitcherStrip, SwitcherCard,
+Overview, OverviewCard, OverviewWindow, OverviewState, the shared changes, and `probe/` with the
+drive helper, the P-09 / P-10 scripts and the notes), then run in a nested Hyprland with kitty test
+windows started inside it (5 on the nested window's output, 10–13 on a 1920 × 1080 headless output
+created with `hyprctl -i <nested> output create headless`); binds driven with `hl.dsp.global`,
+keys with wtype and the pointer with vpointer on the nested socket only. The machine rebooted in
+between (the scratchpad and the first nested session gone); the probe branch was committed after
+every step since.
+
+How it was checked, and the result:
+- Switcher: Alt+Tab arms, shows after 150 ms, Tab / ← move, commit focuses, a quick Alt+Tab
+  switches without showing, Esc cancels, Q closes the window and its card leaves. Works.
+- Overview: Super+Tab drops the edge to 330, pills grow into cards (grim burst during open and
+  close), active ring, focused and selection rings, typing filters ("gam": 1 match, selected),
+  F2 renames (workspaces.json in the temp HOME), a vpointer drag moves w9 to workspace 2, a click
+  on the dimmed area closes and focuses the window under the pointer, "5 matches on S7SHOT ·
+  Enter jumps there" jumps, removing the output with the overview open does not crash.
+- Scratch: `toggle_special("scratch")` starts ghostty --class=aptus.scratch floating
+  1344 × 648 at (288, 40) on 1920 × 1080 (70 %, 60 %, 8 px below the bar). Works as configured.
+- P-09 and P-10: see design/probes.md (entered in phase 7): live 10 windows 60 fps held,
+  +10 MB Pss cold / +0–1 MB warm; P-10 100/100 after the focus fix.
+
+Gaps found and filled into phases 2–4 here (structures, signatures, markers; no bodies):
+1. switcher.js: the MRU helper `rank(window, focusOrder)` was missing from the signatures.
+2. The strip overflowed a 931 px monitor: geometry gets maxWidth lowered to the room inside the
+   frame (marker).
+3. ScreencopyView paints aspect-fit inside its own size: the switcher thumbnail sizes the view to
+   cover (marker).
+4. A capture ends when its window resizes meanwhile (tiling reflow; Quickshell logs "Ending
+   recording due to screencopy failure", no `stopped`): SwitcherCard and OverviewWindow get
+   `_paused`, `_retries`, `_restartCapture()` (restart on a size change and on `stopped`).
+5. P-09's fallback changed: a `captureFrame()` per window every second cost ~300 ms/s CPU at
+   ~40 fps (as much as live); without it 0 fps. The fallback now captures once (and after a
+   resize) and keeps only the selected window live; `thumbRefreshMs` becomes `thumbRetryMs` (the
+   delay of a repeated restart).
+6. First frame 18–30 ms with the windows' captures starting in it; making the windows after the
+   first `frameSwapped` gives 3–11 ms: `_windowsMade`, `_createdAt` (the log also shows
+   created → frame), `_openedAt` set in onOpenChanged (args arrive after `open`).
+7. `_flyFrom` carries `to`; the flying window is hidden through the delegate's `visible`.
+8. The drop target's accentWash was hidden under its windows: they dim to filterDimAlpha.
+9. The row clip ends at the dropped edge (the row's bottom cut the rename field).
+10. The elsewhere line overlapped the row: centred in the padDrawer gap.
+11. OverviewState kept a stale entry after an output's removal (monitorName already ""):
+    `_publishedAs`.
+12. Shared (phase-7 commits): Hypr.focusWindow is refused while the shell layer still holds the
+    keyboard and the release refocuses the previous window (1/100 commits right; `Qt.callLater`
+    does not help): it remembers the wanted window for 500 ms and re-dispatches once on the
+    first activewindowv2 to another window (100/100); S3's Hypr.renameWorkspace sent `id =` but
+    hl.dsp.workspace.rename wants `workspace =` ("'workspace' is required").
+13. e2e: kitty with `-o remember_window_size=no` (a kitty opened after a full-size one closed came
+    up maximized); vpointer coordinates span the layout's bounding box from its origin (4000 once
+    the headless output sits at SHOT_POSITION): `layout_box` and `at` in s7win.py.
+14. Quickshell's own WARN lines ("Ending recording due to screencopy failure") appear when a
+    window resizes during a capture; they cannot be silenced from QML (noted for the clean-log
+    check).

@@ -51,7 +51,8 @@ Drawer {
     // TODO(phase): binds _drop / layout.bodyHeight, clamped to 0..1.
     readonly property real progress: 0
     // P-09: the thumbnails capture live (at most surfaces.overview.liveThumbMax windows on this
-    // monitor's cards), else once on open and every thumbRefreshMs.
+    // monitor's cards); beyond, each is captured once (again after a resize) and only the
+    // selected window is live (phase 5: a refresh every second cost as much CPU as live).
     // TODO(phase): binds the window count of windowsByCard against liveThumbMax.
     readonly property bool _live: true
     // What OverviewState shows for this monitor (see OverviewState.monitors).
@@ -71,11 +72,20 @@ Drawer {
     // pointer inside the thumbnail), x, y, width, height (the proxy's rect in overview
     // coordinates), to (the workspace id under the pointer; NEW, NONE) }, or null.
     property var _drag: null
-    // A dropped window flies from here into its new slot ({ address, x, y, width, height } in
-    // overview coordinates), or null.
+    // A dropped window flies from here into its slot in card `to` ({ address, to (the workspace
+    // id it lands in; its own card when it flies back), x, y, width, height } in overview
+    // coordinates), or null.
     property var _flyFrom: null
-    // When the overview opened (ms; the perf log of 07 §12: first frame, thumbnails).
+    // When the overview opened (ms; the perf log of 07 §12: first frame, thumbnails) and when
+    // this item was created (the log's "created → frame" includes the load).
     property real _openedAt: 0
+    readonly property real _createdAt: Date.now()
+    // Phase 5: the windows are made after the first frame (their captures starting with the
+    // overview cost the first frame 18–30 ms; after it, 3–11 ms).
+    property bool _windowsMade: false
+    // The monitor this overview's OverviewState entry was published under (monitorName is ""
+    // again by the time an output's removal destroys it: phase 5).
+    property string _publishedAs: ""
     // The window focused when the overview opened (Hypr.activeWindow, else Hypr.focusOrder[0]):
     // while the overview holds the keyboard Hyprland may report no active window. The focused
     // ring, the initial selection and Shift+Enter use it.
@@ -126,7 +136,8 @@ Drawer {
     // _previousCards = cards; a renaming or dragged target that is gone ends (−1 / null).
     // TODO(phase): onQueryChanged → selection = filter.first when there is one (the first match
     // is selected).
-    // TODO(phase): opening: _openedAt, _focused, Hypr.refreshWindows(), selection =
+    // TODO(phase): open: _openedAt in onOpenChanged (args arrive after open: the rest a turn
+    // later); _focused, Hypr.refreshWindows(), selection =
     // initialSelection(…), args.query → query, args.rename → _startRename().
     // TODO(phase): opening: _drop springs to layout.bodyHeight (NotchSpring); timers set
     // _thumbShown after overview.thumbDelay and _fieldShown after fieldFadeDelayMs.
@@ -141,17 +152,21 @@ Drawer {
     // TODO(phase): the Field: layout.field, `search` glyph, "Type to find a window…", text ↔
     // query, keyFilter _onKey, opacity _fieldShown; it takes the focus on open.
     // TODO(phase): the "N matches on <monitor>" line below the field while filter.elsewhere
-    // (micro, ink.meta).
-    // TODO(phase): the card row: a clip from row.x to its right edge and from y 0 to the row's
-    // bottom (the cards start on the pills in the bar); cards in overview coordinates.
+    // (micro, ink.meta), centred in the padDrawer gap above the card row (phase 5: field
+    // bottom + s2 overlapped the row).
+    // TODO(phase): the card row: a clip from row.x to its right edge and from y 0 down to the
+    // dropped edge (the cards start on the pills in the bar; phase 5: the row's bottom cut the
+    // rename field); cards in overview coordinates.
     // TODO(phase): in it an OverviewCard per card: pillRect(pillRects, card, layout), slotRect(…,
     // _scroll), progress, labelGap / labelHeight, selected, dimmed, dropTarget, renaming.
     // TODO(phase): card signals: clicked → _goToWorkspace(card.id) ("new": the first free one),
     // renameAccepted → _finishRename.
-    // TODO(phase): in each card a Repeater of OverviewWindow over windowsByCard[card.id]: rect,
-    // window record, live = _live, thumbShown.
+    // TODO(phase): in each card a Repeater of OverviewWindow over a ListModel synced by address
+    // (B.syncIds: a title change keeps the delegates and their captures), made once _windowsMade:
+    // rect, window record, live = _live or selected, thumbShown.
     // TODO(phase): window state: selected (selection.address), focused (address = _focused),
-    // matched / dimmed from filter, dragging (address = _drag or _flyFrom's).
+    // matched / dimmed from filter (and dimmed in the drop target card, so its accentWash shows:
+    // phase 5), dragging (address = _drag's); hidden (visible) while it is _flyFrom's.
     // TODO(phase): window signals: clicked → _goToWindow, middleClicked → _closeWindow, the drag
     // signals → _dragStart / _dragMove / _dragEnd.
     // TODO(phase): _scroll binds scrollFor(layout, cards.length, the selected card) with a
@@ -161,8 +176,8 @@ Drawer {
     // TODO(phase): the fly: when the moved window appears in its new card, it flies from
     // _flyFrom into its slot (drag.fly, `standard`); hidden there until it lands.
     // TODO(phase): on_EntryChanged → _publish; Component.onDestruction → OverviewState.set(
-    // monitorName, null).
-    // TODO(phase): the perf log (07 §12): the first frameSwapped after _openedAt, and when every
-    // visible window has its thumbnail.
+    // _publishedAs, null).
+    // TODO(phase): the perf log (07 §12): the first frameSwapped after _openedAt (then
+    // _windowsMade), and when every window has its thumbnail.
     // TODO(phase): when a rename ends, the field takes the focus back.
 }

@@ -53,8 +53,9 @@ Singleton {
 
     // TODO(phase): the threshold Timer (surfaces.switcher.altThresholdMs, single shot) feeds a
     // threshold event; arm / disarm start and stop it.
-    // TODO(phase): P-10's fallback, only if the probe fails: a pause of no input while shown
-    // commits.
+    // Phase 5 (P-10): the release bind and the commit work 100/100 with Hypr.focusWindow's focus
+    // replay (a focus dispatched while the strip still holds the keyboard is refused); no pause
+    // fallback.
     // TODO(phase): Connections: Hypr.windows changes → _onWindows; SurfaceManager's switcher
     // opened / closed (with the monitor) feed opened / closed events.
 }
