@@ -5,7 +5,7 @@ pragma Singleton
 //
 // A request: { seq: int, q: string }
 // An Answer (Calc.answer, answered()):
-//   { seq: int, kind: "number" | "unit" | "base" | "date" | "time" | "none" | "error",
+//   { seq: int, kind: "number" | "unit" | "base" | "date" | "time" | "none",
 //     title: string (the row title, e.g. "= 84"), value: string (the exact result as shown),
 //     copy: string (what Enter copies), expr: string (the normalised expression),
 //     detail: [{ label: string, value: string }] (the preview's other units / bases / forms) }

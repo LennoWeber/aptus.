@@ -11,7 +11,9 @@
 //       ("12 KiB"), width: int, height: int, pinned: bool }
 //
 // Pins (~/.local/state/aptus/clip-pins.json): { v: 1, ids: ["<cliphist id>", …] } (newest pin
-// first); aptus-clip-store rewrites an id when it re-stores a trimmed pinned entry.
+// first). One writer: aptus-clip-store, under an flock on the pins file — it rewrites an id when
+// it re-stores a trimmed pinned entry, and the shell pins and unpins through
+// `aptus-clip-store pin|unpin <id>`; the shell only reads the file.
 //
 // Code heuristic (§7, the mono preview): at least previewCodeIndicatorMin of { a line ending in
 // one of `{};=()`, a line with leading indentation }.

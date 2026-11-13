@@ -5,8 +5,9 @@ pragma ComponentBehavior: Bound
 // that must outlive one open lives in the services, EmojiData and SpotlightState.
 //
 // args (from SurfaceManager.open): { query: string, scope: "" | "files" | "clipboard" | "emoji" |
-// "run" | "jot" | "keys" }. A new args object while open (the same notch mode opened again with
-// other args) replaces the query and scope.
+// "run" | "jot" | "keys", t0: ms (Date.now() when the shortcut or IPC call fired; the start of the
+// 07 §12 "key to first frame" measurement, else the creation time) }. A new args object while
+// open (the same notch mode opened again with other args) replaces the query and scope.
 import QtQuick
 import qs.core
 import qs.services
@@ -27,14 +28,18 @@ NotchMode {
     // The selection was moved by hand since the last edit (§6 stability; Space opens Quick Look
     // only then, decision 10).
     property bool selectionMoved: false
-    // The keystroke sequence number: every edit increments it; slow answers (files, calculator)
-    // carry the number of the edit they answer and are dropped when stale (§9).
+    // The keystroke sequence number of the current edit (SpotlightState.nextSeq(): monotonic across
+    // opens, because Calc and Files outlive one Spotlight); slow answers (files, calculator) carry
+    // the number of the edit they answer and are dropped when stale (§9).
     property int seq: 0
     // When the current edit happened (ms, Date.now()), for the 120 ms slow-result rule (§6).
     property real editedAt: 0
     // Enter arrived before the final query's rows (typed fast, §10): run the first row once
-    // they exist. Holds the modifiers of that Enter (-1 none pending).
+    // they exist. Holds the modifiers of that Enter (-1 none pending), and when it came (ms): it
+    // gives up after enterEarlyBudgetMs for in-memory rows, and for a pending calculator answer
+    // when the helper is not ready or does not answer within slowResultStaleMs.
     property int pendingEnter: -1
+    property real pendingEnterAt: 0
     // The id of a destructive row waiting for its second Enter (§5.1), "" none, and when the
     // first Enter came (ms).
     property string confirmId: ""
@@ -43,9 +48,12 @@ NotchMode {
     property bool previewable: false
     // Quick Look: the preview enlarged into the 900 × 600 bulge (§7).
     property bool quickLook: false
+    // Tab moved the keys into the preview (05 §5 "next section or column": colour and calculator
+    // detail rows, where Enter copies the row); Shift+Tab or any edit returns them to the list.
+    property bool previewFocus: false
     // The empty view (no query in the everything scope): pinned tiles and recent rows.
     readonly property bool empty: false
-    // The empty view's records: pinned apps (Row records of type "app") and recent rows.
+    // The empty view's records: pinned apps (Rows of provider "apps") and recent rows.
     property var pinned: []
     property var recent: []
     // The window that had focus when Spotlight opened (paste-back, emoji typing, "Move here").
@@ -53,12 +61,9 @@ NotchMode {
     // A key was typed since open (the placeholder skips its rise, M-09).
     property bool typed: false
 
-    // Timings of 07 §12 (ms): open → first frame, the last keystroke → rows, the slowest of this
-    // open. Mirrored into SpotlightState.
+    // When the open started (ms: args.t0, else the creation time); the 07 §12 timings are written
+    // straight into SpotlightState.
     property real openedAt: 0
-    property real openToFrameMs: -1
-    property real keyToRowsMs: -1
-    property real keyToRowsMaxMs: -1
 
     takesClock: true
     sizeSpring: "gentle"

@@ -9,8 +9,9 @@
 //     glyph: string,
 //     keywords: [string] (the bracketed words of §5.1 and obvious synonyms),
 //     verbs: [string] (first words that give the +15 action-verb bias: "wifi", "dark", "lock"),
-//     arg: "" | "duration" | "minutes" | "percent" | "kelvin" | "accent" | "page" | "vpn" |
-//          "sink" | "source" | "workspace" | "window" | "name" (what follows the name),
+//     arg: "" | "duration" | "focus" ({ minutes, intent }) | "percent" | "kelvin" | "accent" |
+//          "page" | "vpn" | "sink" | "source" | "workspace" | "window" | "name" (what follows
+//          the name),
 //     argRequired: bool (without the argument the row is not offered),
 //     risk: bool (Log out, Restart, Shut down, Force quit, Empty trash),
 //     confirm: string ("Press Enter again to restart"),

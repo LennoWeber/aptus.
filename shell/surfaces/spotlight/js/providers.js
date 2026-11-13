@@ -7,11 +7,14 @@
 // A Row (one shape for every provider):
 //   { id: string (stable: "app:<desktop id>", "win:<address>", "action:<id>[:<arg>]",
 //          "setting:<key>", "file:<path>", "cmd:<text>", "emoji:<chars>", "ws:<id or name>",
-//          "key:<bind id>", "calc:<expr>", "colour:<hex>", "timer:<…>", "focus:<…>", "url:<url>",
+//          "key:<bind id>", "calc:<expr>", "colour:<hex>", "timer:<…>", "url:<url>",
 //          "path:<path>", "jot:<text>", "web:<key>:<terms>", "clip:<cliphist id>", "none:<…>"),
 //     provider: "apps" | "windows" | "actions" | "settings" | "calculator" | "files" |
 //               "clipboard" | "emoji" | "jot" | "timers" | "commands" | "workspaces" | "keys" |
-//               "web" | "none",
+//               "web" | "none" (the pattern rows of §4 belong to a provider of §5, so its
+//               enabled/boost settings apply: colour → "calculator", url → "web", path →
+//               "files", durations and stopwatch → "timers", focus → "actions"),
+//     topHit: bool (a pattern row of §4 or the calculator's row: match 1.0, ranked first),
 //     title: string, subtitle: string, typeLabel: string ("Application", "File", …: trailing),
 //     icon: string (an icon name or file URL) | glyph: string (Material Symbols name) |
 //       emoji: string | swatch: "#rrggbb" (exactly one of them is set),
@@ -21,20 +24,26 @@
 //     slow: bool (answered by a slow provider), seq: int (the keystroke it answers),
 //     preview: null | { kind: (Preview.qml kinds), path?, text?, address?, hex?, calc? },
 //     toggle: null | { key: string, value: bool } (a boolean setting's inline switch),
-//     risk: bool (destructive: Enter twice, §5.1), confirmText: string ("Press Enter again to
+//     risk: bool (destructive: Enter twice, §5.1), confirm: string ("Press Enter again to
 //       restart"),
-//     enter, shift, ctrl, alt: null | Action (what Enter with that modifier does),
+//     enter, shift, ctrl: null | Action (what Enter with that modifier does; Alt+Enter is Enter:
+//       spotlight.md gives it no meaning),
+//     keys: { "ctrl+c"?: Action, "ctrl+delete"?: Action, "ctrl+s"?: Action } (the other keys of
+//       05 §5 and §5: copy the value, close a window / delete a clip, pin a clip),
+//     frecency: bool (choosing it is recorded: apps, actions, settings, files, commands, emoji,
+//       workspaces, keys; not windows (addresses die), clipboard, calculator, jot, timers, web,
+//       pattern or "none" rows, which would keep typed text in frecency.json),
 //     data: var (provider-specific: the app record, the window record, the file record, …) }
 //
 // An Action: { do: string (Execute.qml verb: "launch", "focus", "run-action", "open-setting",
 //   "copy", "paste", "type", "open", "show-in-folder", "menu", …), label: string (footer,
 //   "Open"), arg: var }
 //
-// A Footer action: { keys: "↵" | "⇧↵" | "⌃↵" | "⌥↵" | "⌃K", label: string }
+// A Footer action: { keys: "↵" | "⇧↵" | "⌃↵" | "⌃K", label: string }
 //
-// A Menu row (components/Menu.qml): { id, label, glyph?, icon?, keys?, risk?, confirm?, enabled?,
-//   separator?, checked?, submenu? }; ids are Execute.qml verbs with their argument
-//   ("open-with:<desktop id>").
+// A Menu row (components/Menu.qml): { id, label, glyph?, icon?, keys? (Menu.qml's text form:
+//   "Ctrl+Enter", "Shift+Enter", "Ctrl+Delete"), risk?, confirm?, enabled?, separator?, checked?,
+//   submenu? }; ids are Execute.qml verbs with their argument ("open-with:<desktop id>").
 //
 // Context (what providers and the ranking need besides the query):
 //   { now: ms, home: string, workspace: int (the focused monitor's active workspace),

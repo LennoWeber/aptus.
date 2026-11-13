@@ -40,7 +40,8 @@ Singleton {
     function pasteText(text: string, window: string): void { throw new Error("not implemented"); }
     // Type a text into `window` once it has focus again (emoji, §5: wtype).
     function typeText(text: string, window: string): void { throw new Error("not implemented"); }
-    // Pin / unpin an entry (clip-pins.json, atomic).
+    // Pin / unpin an entry (through `aptus-clip-store pin|unpin <id>`, the pins file's one writer;
+    // the shell re-reads clip-pins.json when it answers).
     function pin(id: string): void { throw new Error("not implemented"); }
     function unpin(id: string): void { throw new Error("not implemented"); }
     // Delete one entry; delete every entry that is not pinned (Delete all…, risk).

@@ -28,7 +28,8 @@ Item {
     // A setting row's inline switch was flipped (Shift+Enter does the same, §5).
     signal toggled(int index)
 
-    // The list's height for the row count (≤ maxListHeight), animated with spring.gentle.
+    // The list's height for the row count (≤ maxListHeight): the target only; the bulge animates
+    // to it with the mode's sizeSpring ("gentle", M-10), in one place.
     readonly property real listHeight: 0
 
     // Scroll so the row is visible.

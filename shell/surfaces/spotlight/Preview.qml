@@ -28,15 +28,17 @@ Item {
     // path), filled asynchronously; `loadedFor` is the row id it belongs to.
     property var content: null
     property string loadedFor: ""
-    // The colour row selected inside a colour preview (Up/Down while the preview has focus).
-    property int colourRow: 0
+    // The detail row selected inside a colour or calculator preview (Up/Down while
+    // Spotlight.previewFocus).
+    property int detailRow: 0
 
     // A value to copy (a colour format, the exact calculator result).
     signal copyRequested(string text)
 
-    // Up/Down inside a colour preview (true when it moved); Enter copies the current colour row.
-    function moveColour(delta: int): bool { throw new Error("not implemented"); }
-    function copyColour(): void { throw new Error("not implemented"); }
+    // Up/Down inside a colour or calculator preview (true when it moved); Enter copies the
+    // current detail row.
+    function moveDetail(delta: int): bool { throw new Error("not implemented"); }
+    function copyDetail(): void { throw new Error("not implemented"); }
     // Load the content of `row` (Files.preview, Clipboard.decode / thumbnail), ignoring answers
     // for an earlier row.
     function _load(): void { throw new Error("not implemented"); }

@@ -6,6 +6,9 @@ stdin and CLIPBOARD_STATE in the environment (wl-clipboard ≥ 2.2: "data", "nil
 and copies made while a window of `clipboard.ignoreClasses` is focused; otherwise it runs
 `cliphist -db-path <state>/clipboard.db -max-items <clipboard.maxItems> store`, re-stores pinned
 entries the store trimmed, keeps the database 0600 and touches <runtime>/clip.changed.
+
+It is also the only writer of clip-pins.json: `aptus-clip-store pin <id>` / `unpin <id>` (run by
+the shell) and the re-store both change it under an flock on the pins file.
 """
 from __future__ import annotations
 
@@ -84,6 +87,11 @@ def save_pins(path: Path, pins: Pins) -> None:
     raise NotImplementedError
 
 
+def set_pinned(paths: Paths, entry_id: str, pinned: bool) -> None:
+    """`aptus-clip-store pin|unpin <id>`: add the id at the front / remove it, under the flock."""
+    raise NotImplementedError
+
+
 def cliphist(paths: Paths, *args: str, data: bytes | None = None) -> bytes:
     """Run cliphist on the aptus database (-db-path) with args; its stdout. Raises on failure."""
     raise NotImplementedError
@@ -97,5 +105,6 @@ def store(offer: Offer, settings: Settings, paths: Paths) -> None:
 
 
 def main(argv: list[str]) -> int:
-    """aptus-clip-store: read the offer, decide, store; 0 also when the offer is skipped."""
+    """aptus-clip-store: read the offer, decide, store (0 also when the offer is skipped);
+    `pin <id>` / `unpin <id>`: change the pins."""
     raise NotImplementedError

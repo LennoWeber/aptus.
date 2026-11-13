@@ -6,10 +6,16 @@
 // An App record (Apps.entries; from a DesktopEntry, noDisplay entries left out):
 //   { id: string (desktop id without ".desktop"), name, genericName, comment, icon,
 //     keywords: [string], categories: [string],
-//     exec: string (execString), executable: string (the program's basename),
+//     exec: string (execString, for display and the executable),
+//     command: [string] (DesktopEntry.command: the parsed argument list without field codes;
+//       launching quotes these words for the shell, never the raw exec line),
+//     executable: string (the program's basename),
 //     terminal: bool (runInTerminal), workingDirectory: string,
 //     startupClass: string,
-//     actions: [{ id, name, icon, exec }] (desktop actions) }
+//     actions: [{ id, name, icon, command: [string] }] (desktop actions) }
+//
+// Desktop ids are compared without ".desktop": spotlight.pinned and the targets of
+// spotlight.aliases may carry the suffix (the schema's example does) and are normalised.
 //
 // A Launch: { cmd: string (the shell command Hyprland's exec runs), scope: bool (wrapped in
 //   systemd-run --scope), unit: string ("app-aptus-<id>-<random>" or "") }

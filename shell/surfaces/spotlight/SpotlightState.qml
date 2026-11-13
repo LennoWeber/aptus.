@@ -25,9 +25,12 @@ Singleton {
     property real openToFrameMs: -1
     property real keyToRowsMs: -1
     property real keyToRowsMaxMs: -1
-    // Keys typed before the field had focus and lost (must stay 0, 07 §12 "typing never lost").
-    property int lostKeys: 0
+    // The newest keystroke sequence number handed out (monotonic for the shell's life: Calc and
+    // Files answers carry it, and they outlive one Spotlight).
+    property int lastSeq: 0
 
+    // The next keystroke sequence number.
+    function nextSeq(): int { throw new Error("not implemented"); }
     // The summary as one object (`shell state`: Ipc.serviceSummary's "spotlight").
     function summary(): var { throw new Error("not implemented"); }
 }

@@ -2652,3 +2652,26 @@ view, results with preview, action menu, clipboard scope with an image) compared
   APTUS_TEST tool rule.
 - The terminal for terminal apps and `> cmd` is `ghostty` (as the scratch terminal of 09 §6);
   there is no terminal setting in 10-settings.
+
+### Review of phase 2 (fresh reviewer, diff `e5eae57..e30166d`)
+
+It arrived after phase 3 was committed; the fixes follow phase-2/3 rules and are committed
+separately ("phase 2: review fixes").
+
+| # | Finding | Result |
+|---|---|---|
+| 1 | `seq` restarts per Spotlight while Calc and Files outlive it: a stale answer can carry a new keystroke's number | fixed: `SpotlightState.lastSeq` + `nextSeq()`, monotonic for the shell's life |
+| 2 | pattern rows (calc, colour, url, path, timer) cannot match their own title and have no provider | fixed: `Row.topHit` (match 1.0, first, still under the 120 ms rule); each pattern row belongs to a §5 provider (colour → calculator, url → web, path → files, durations → timers, focus → actions) |
+| 3 | focus exists twice (pattern and catalogue), `minutes` cannot carry the intent | fixed: one home, the catalogue entry with `arg: "focus"`; `query.parseFocus` parses the argument; `focus:` ids and `Patterns.focus` gone |
+| 4 | match kinds `word`/`fuzzy` do not match `matchScores.wordStart`/`fuzzyMin…Max` | fixed: `wordStart`, mapping documented |
+| 5 | Ctrl+Delete / Ctrl+C / pin have no home; `Ctrl+P` pins in §5 but moves the selection in 05 §5; preview focus unmodelled | fixed: `Row.keys` (`ctrl+c`, `ctrl+delete`, `ctrl+s`); `Ctrl+P`/`Ctrl+N` move as everywhere and pin is `Ctrl+S` (spotlight.md §5 updated); `Spotlight.previewFocus` (Tab into the preview, Shift+Tab back) |
+| 6 | `ResultList.listHeight` readonly but "animated" | fixed: it is the target; the bulge springs (sizeSpring) in one place |
+| 7 | `ResultRow.index` plain property in a Bound delegate | fixed: `required property var modelData`, `required property int index`, `row` derived |
+| 8 | `openedAt` set inside Spotlight misses the creation cost; `lostKeys` cannot be counted by the shell | fixed: `args.t0` (stamped where the shortcut / IPC call fires; a shared change) else creation time; `lostKeys` dropped (e2e compares typed text with the query); timings only in SpotlightState |
+| 9 | `pendingEnter` has no deadline | fixed: `pendingEnterAt`; gives up after `enterEarlyBudgetMs` (in-memory) or when the calculator is not ready / silent for `slowResultStaleMs` |
+| 10 | clip-pins.json has two writers; `Offer` lacks the active class | fixed: one writer, `aptus-clip-store` (`pin|unpin <id>` for the shell, `set_pinned`, flock); the class half rejected: `verdict(offer, focused_class, settings)` already takes it, so it is pure |
+| 11 | raw `exec` keeps field codes; `.desktop` suffix of pinned/alias ids | fixed: App and its actions keep `command` (DesktopEntry.command) and launching quotes those words; ids normalised without `.desktop` |
+| 12 | frecency would store typed text (`jot:`, `web:`, `calc:`); `hidden` changes the store format | fixed: `Row.frecency` (apps, actions, settings, files, commands, emoji, workspaces, keys only); spotlight.md §9 is updated with `hidden` when it is implemented (phase 7) |
+| 13 | naming drift: Calc `error` kind, "type app", `confirmText` vs `confirm`, menu key format, `alt`/`⌥↵` without a source | fixed: no `error` kind; "provider apps"; `confirm`; menu rows use Menu.qml's text keys; `alt` dropped (Alt+Enter acts as Enter: spotlight.md defines none, the brief says "as spotlight.md says") |
+| 14 | the phase-2 note on `clipboard.terminalClasses` is wrong: the schema equals 10-settings | agreed (an inspection filter hid `kitty` and `foot`); no shared change |
+| 15 | Execute repeats Spotlight's monitor/previousWindow; timings twice | Execute binds to Spotlight's values (no own state); timings only in SpotlightState (see 8) |

@@ -25,7 +25,6 @@
 //     colour: null | { hex: "#rrggbb", input: string },
 //     duration: null | { ms: int, label: string, alarm: false } | { at: "HH:MM", label, alarm: true },
 //     stopwatch: bool,
-//     focus: null | { minutes: int (0 = the default length), intent: string },
 //     url: null | string (with a scheme added when it had none),
 //     path: null | string (expanded `~`),
 //     verb: string (the first word, folded, for the action-verb bias of §6) }
@@ -63,7 +62,9 @@ function parseColour(text) { throw new Error("not implemented") }
 function parseDuration(text) { throw new Error("not implemented") }
 // `stopwatch`.
 function isStopwatch(text) { throw new Error("not implemented") }
-// `focus`, `focus 40`, `focus 40 write the spec`: { minutes, intent }.
+// The argument after "focus" (`40`, `40 write the spec`, ""): { minutes (0 = the default
+// length), intent }; the Focus action of js/actions.js parses its argument with it (focus has one
+// home: the catalogue).
 function parseFocus(text) { throw new Error("not implemented") }
 // `https://…`, `http://…`, `github.com/x/y` (a dotted host with a letters-only TLD and a path or
 // nothing after it): the URL with its scheme.

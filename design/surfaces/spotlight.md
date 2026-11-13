@@ -111,7 +111,7 @@ Every provider returns rows of the same shape. "Budget" is the time from keystro
 | **Settings** | every setting's label, description, page | open the settings window at it | booleans: toggle inline (the row shows a switch) | — | 3 ms | `settings-schema.json` |
 | **Calculator** | §4 patterns | copy the result, close | paste the result into the previous window | copy the expression = result | 5 ms (async) | `aptus-calc` helper (persistent, see §9) |
 | **Files** | recent files; then a name search under `files.roots` | open with the default app | show in folder (FileManager1 `ShowItems`) | open with… menu | recent 3 ms; search ≤ 150 ms (async) | `recently-used.xbel`; `plocate`; `fd` fallback |
-| **Clipboard** | history entries (scope `v` or `Super+Shift+V`; in everything scope only when the query is ≥ 4 chars and matches text) | copy, close | copy and paste into the previous window | — (`Ctrl+P` pin, `Ctrl+Delete` delete) | 5 ms | `Clipboard` service (§9) |
+| **Clipboard** | history entries (scope `v` or `Super+Shift+V`; in everything scope only when the query is ≥ 4 chars and matches text) | copy, close | copy and paste into the previous window | — (`Ctrl+S` pin, `Ctrl+Delete` delete; `Ctrl+P` moves the selection as everywhere, 05 §5) | 5 ms | `Clipboard` service (§9) |
 | **Emoji** | CLDR names and keywords, symbols, kaomoji | type it into the previous window | copy only | choose a skin tone | 3 ms | bundled `emoji.json` |
 | **Jot** | `+ text` | append to the inbox file, show "Jotted" event | append and open Today | — | 1 ms | `Jot` service |
 | **Timers** | durations, alarms, `stopwatch` | start | start with a label prompt | — | 1 ms | `Timers` service |

@@ -11,9 +11,10 @@ import qs.components
 Item {
     id: root
 
-    // The Row record (js/providers.js).
-    property var row: null
-    property int index: 0
+    // The Row record (js/providers.js) and its place, from the Repeater's model (the rows array).
+    required property var modelData
+    required property int index
+    readonly property var row: modelData
     property bool selected: false
     // Waiting for the second Enter of a destructive action.
     property bool confirming: false

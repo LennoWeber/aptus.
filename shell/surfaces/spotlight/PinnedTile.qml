@@ -7,7 +7,7 @@ import qs.components
 Item {
     id: root
 
-    // The app's Row record (type "app").
+    // The app's Row record (provider "apps").
     property var row: null
     property bool selected: false
     // Its place in the stagger (0 = first; delay = emptyStagger start + index × step).
