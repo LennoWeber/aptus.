@@ -172,8 +172,8 @@ function commandWords(words, uris) {
     return out
 }
 // The Launch for an app (or one of its desktop actions), with files/URIs to open (Open with ▸:
-// placed at the exec line's %f/%F/%u/%U, appended when it has none; [] none). opts: { scopes: bool, random: string,
-// systemdRun: string (the program path) }.
+// placed at the exec line's %f/%F/%u/%U, appended when it has none; [] none). opts: { scopes: bool,
+// random: string, systemdRun: string (the program path), terminal: string (default TERMINAL) }.
 function launchCommand(app, actionId, uris, opts) {
     invariant(app && Array.isArray(app.command), "not an app record")
     invariant(Array.isArray(uris), "uris is not a list")
@@ -187,7 +187,7 @@ function launchCommand(app, actionId, uris, opts) {
     var words = commandWords(source, uris)
     invariant(words.length > 0, "an app without command")
     var cmd = words.map(shQuote).join(" ")
-    if (app.terminal) cmd = terminalCommand(cmd, false, "")
+    if (app.terminal) cmd = terminalCommand(cmd, false, "", opts.terminal)
     var unit = ""
     if (opts.scopes) {
         unit = unitName(app.id, opts.random)
@@ -197,11 +197,12 @@ function launchCommand(app, actionId, uris, opts) {
     return { cmd: cmd, scope: !!opts.scopes, unit: unit }
 }
 // A command in a terminal: hold → the terminal stays open after it ends (Commands: Enter);
-// cls → a window class (the scratch terminal).
-function terminalCommand(cmd, hold, cls) {
+// cls → a window class (the scratch terminal); term → the terminal program (default TERMINAL; a
+// test passes its fake).
+function terminalCommand(cmd, hold, cls, term) {
     invariant(typeof cmd === "string" && cmd.trim() !== "", "an empty command")
     var inner = hold ? cmd + "; exec \"${SHELL:-sh}\"" : cmd
-    return TERMINAL + (cls ? " --class=" + shQuote(cls) : "") + " -e sh -c " + shQuote(inner)
+    return (term ? shQuote(term) : TERMINAL) + (cls ? " --class=" + shQuote(cls) : "") + " -e sh -c " + shQuote(inner)
 }
 // The private-window flag for a browser desktop id ("" none known).
 function privateFlag(browserId) {

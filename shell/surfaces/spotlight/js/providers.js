@@ -284,8 +284,11 @@ function emojiRows(query, sources, ctx) {
     for (var i = 0; i < list.length; i++) {
         var it = list[i].item, m = list[i].match
         var name = it.n.charAt(0).toUpperCase() + it.n.substring(1)
-        var r = row({ id: "emoji:" + it.c, provider: "emoji", title: name, subtitle: (it.k || []).slice(0, 4).join(", "),
-                      typeLabel: it.g === "kaomoji" ? "Kaomoji" : it.g === "symbol" ? "Symbol" : "Emoji", emoji: it.c,
+        // a kaomoji is wider than the icon slot: it is the subtitle, with a glyph in the slot
+        var kao = it.g === "kaomoji"
+        var r = row({ id: "emoji:" + it.c, provider: "emoji", title: name, subtitle: kao ? it.c : (it.k || []).slice(0, 4).join(", "),
+                      typeLabel: kao ? "Kaomoji" : it.g === "symbol" ? "Symbol" : "Emoji", emoji: kao ? "" : it.c,
+                      glyph: kao ? "sentiment_satisfied" : "",
                       ranges: m && m.field === "name" ? m.ranges : [],
                       enter: act("type", "Type", it.c), shift: act("copy", "Copy", it.c),
                       ctrl: it.t ? act("menu", "Skin tone", null) : null, frecency: true, data: it })

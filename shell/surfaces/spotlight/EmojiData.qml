@@ -9,6 +9,10 @@ pragma Singleton
 //            s: string (the folded search key: name and keywords) }
 import QtQuick
 import Quickshell
+import Quickshell.Io
+import qs.core
+import "../../services/js/fold.js" as Fold
+import "js/rank.js" as Rank
 
 Singleton {
     id: root
@@ -17,20 +21,64 @@ Singleton {
     property bool loaded: false
     // The items in file order (CLDR order: smileys first).
     property var items: []
-    // Folded search keys per item (name and keywords, services/js/fold.js), built once on load.
+    // Folded search keys per item (name and keywords, from emoji.json's `s`) and folded names.
     property var _keys: []
+    property var _names: []
 
-    // TODO(phase): FileView (blockLoading true) of Paths.emojiFile once; JSON.parse; items;
-    //   _keys = items.map(i => i.s) (emoji.json carries the folded search key: folding at load
-    //   cost 25 ms in phase 5); Spotlight calls load() 400 ms after it opened (after M-09) or at
-    //   once on the first `:`; parse ≈ 31 ms one-time (2 307 items, 216 KB); Log perf.
     // Read emoji.json once (synchronously: the first `:` keystroke needs it at once).
-    function load(): void { throw new Error("not implemented"); }
-    // TODO(phase): empty query → the first max items; else prefix/word-start/substring on the
-    //   folded keys only (no fuzzy: 1.4 ms per query over 2 307 keys in phase 5), name matches
-    //   before keyword matches, CLDR order on ties; ranges via rank.matchText on the name of the
-    //   kept items only; first max.
+    function load(): void {
+        if (loaded) return;
+        const t0 = Date.now();
+        file.path = Paths.emojiFile;
+        let data = null;
+        try {
+            data = JSON.parse(file.text());
+        } catch (e) {
+            Log.warn("spotlight.emoji", "emoji.json is not readable: " + e);
+        }
+        const list = data && Array.isArray(data.items) ? data.items : [];
+        items = list;
+        _keys = list.map(i => String(i.s || ""));
+        _names = list.map(i => Fold.fold(String(i.n || "")));
+        loaded = true;
+        Log.debug("spotlight.emoji", list.length + " items loaded in " + (Date.now() - t0) + " ms");
+    }
     // The items whose folded name or keywords match a folded query, best first, at most `max`:
-    // [{ item, match }] (js/rank.js Match on the name; keywords × matchKeywordFactor).
-    function search(query: string, max: int, w: var): var { throw new Error("not implemented"); }
+    // [{ item, match }] (js/rank.js Match on the name; keywords × matchKeywordFactor). No fuzzy
+    // matching (phase 5: prefix, word start and substring stay under 2 ms over every key).
+    function search(query: string, max: int, w: var): var {
+        if (!loaded) load();
+        const q = query.trim();
+        const out = [];
+        if (q === "") {
+            for (let i = 0; i < items.length && out.length < max; i++) out.push({ item: items[i], match: null });
+            return out;
+        }
+        const sc = w.matchScores, kf = w.matchKeywordFactor;
+        const hits = [];
+        for (let i = 0; i < _keys.length; i++) {
+            const name = _names[i];
+            let score = 0;
+            if (name === q) score = sc.exact;
+            else if (name.indexOf(q) === 0) score = sc.prefix;
+            else if (name.indexOf(" " + q) >= 0) score = sc.wordStart;
+            else if (name.indexOf(q) >= 0) score = sc.substring;
+            else if (_keys[i].indexOf(" " + q) >= 0) score = sc.wordStart * kf;
+            else if (_keys[i].indexOf(q) >= 0) score = sc.substring * kf;
+            if (score > 0) hits.push({ i: i, score: score });
+        }
+        hits.sort((a, b) => b.score - a.score || a.i - b.i);
+        for (let k = 0; k < hits.length && k < max; k++) {
+            const item = items[hits[k].i];
+            const m = Rank.matchText(q, String(item.n), sc);
+            out.push({ item: item, match: { score: hits[k].score, kind: m ? m.kind : "substring", field: m ? "name" : "keyword",
+                                             ranges: m ? m.ranges : [] } });
+        }
+        return out;
+    }
+
+    FileView {
+        id: file
+        blockLoading: true
+    }
 }

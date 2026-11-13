@@ -12,34 +12,76 @@ pragma Singleton
 // Owner: S4.
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.core
 
 Singleton {
     id: root
 
-    // TODO(phase): true after the first answer line; false when the process stops (restart on
-    //   the next ask, at most once per 5 s).
-    // The helper runs and answers.
+    // The helper runs and answers (false again when it stops; the next ask restarts it, at most
+    // once per 5 s).
     property bool ready: false
     // The newest answer (null before the first), and the newest sequence number asked.
     property var answer: null
     property int asked: -1
-    // TODO(phase): asked > (answer ? answer.seq : -1) while the process runs.
     // A request is in flight for `asked` (Enter waits for it on a calc-shaped query, §10).
-    readonly property bool pending: false
+    readonly property bool pending: proc.running && asked > (answer ? answer.seq : -1)
+    // When the helper was last started (ms; the restart limit).
+    property real _startedAt: 0
+    // The process has started (stdin is open) and the request line waiting for that.
+    property bool _live: false
+    property string _queued: ""
 
     // A fresh answer for the newest request (never a stale one).
     signal answered(var answer)
 
-    // TODO(phase): a Process (persistent, stdinEnabled, SplitParser on stdout: Run is one-shot,
-    //   the Network monitor is the precedent) running Paths.bin + '/aptus-calc'.
     // Start the helper if it does not run (the first Spotlight open; again after it died).
-    function start(): void { throw new Error("not implemented"); }
-    // TODO(phase): asked = seq; write JSON.stringify({ seq, q }) + '\n'; start() first when not
-    //   running.
+    function start(): void {
+        if (proc.running) return;
+        const now = Date.now();
+        if (now - _startedAt < 5000) return;
+        _startedAt = now;
+        proc.running = true;
+    }
     // Ask for the query of keystroke `seq` (newer than every earlier request).
-    function ask(query: string, seq: int): void { throw new Error("not implemented"); }
-    // TODO(phase): JSON.parse in try; drop when seq < asked; answer = obj; answered(obj).
+    function ask(query: string, seq: int): void {
+        if (seq <= asked) return;
+        asked = seq;
+        // the helper refuses longer queries anyway; never send a huge line
+        const line = JSON.stringify({ seq: seq, q: query.length > Tokens.surfaces.spotlight.longQueryChars ? "" : query }) + "\n";
+        if (_live) {
+            proc.write(line);
+        } else {
+            _queued = line;
+            start();
+        }
+    }
     // One line of the helper's stdout: parse, drop stale or malformed answers, publish.
-    function _line(text: string): void { throw new Error("not implemented"); }
+    function _line(text: string): void {
+        let obj = null;
+        try {
+            obj = JSON.parse(text);
+        } catch (e) {
+            Log.warn("service.calc", "malformed answer line");
+            return;
+        }
+        ready = true;
+        if (!obj || typeof obj.seq !== "number" || obj.seq < asked) return;
+        answer = obj;
+        answered(obj);
+    }
+
+    Process {
+        id: proc
+        command: [Paths.bin + "/aptus-calc"]
+        stdinEnabled: true
+        stdout: SplitParser { onRead: line => root._line(line) }
+        stderr: SplitParser { onRead: line => Log.warn("service.calc", line) }
+        onStarted: {
+            root._live = true;
+            if (root._queued !== "") write(root._queued);
+            root._queued = "";
+        }
+        onRunningChanged: if (!running) { root.ready = false; root._live = false; }
+    }
 }
