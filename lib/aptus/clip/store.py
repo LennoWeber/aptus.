@@ -12,13 +12,21 @@ the shell) and the re-store both change it under an flock on the pins file.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+import contextlib
+import fcntl
+import json
+import os
+import subprocess
+import sys
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import BinaryIO
 
-from ..paths import Paths
+from .. import atomic, hypr, log
+from ..lease import system
+from ..paths import Paths, require_safe_home
 
 
 class Verdict(Enum):
@@ -55,71 +63,150 @@ class Settings:
 SENSITIVE_TYPE = "x-kde-passwordManagerHint"
 
 
-# TODO(phase): state = env.get('CLIPBOARD_STATE', ''); data = stdin.read() (cap: 64 MiB, more is
-#   skipped as EMPTY? no: stored by cliphist as is); types = list_types() only when state not in
-#   ('nil', 'clear', 'sensitive').
 def read_offer(env: Mapping[str, str], stdin: BinaryIO, list_types: Callable[[], tuple[str, ...]]) -> Offer:
     """The offer: CLIPBOARD_STATE from env, the data from stdin, the types from `list_types`
     (wl-paste --list-types; asked only when the state does not settle it)."""
-    raise NotImplementedError
+    state = env.get("CLIPBOARD_STATE", "")
+    data = stdin.read()
+    types = list_types() if state in ("", "data") else ()
+    return Offer(state=state, types=types, data=data)
 
 
-# TODO(phase): state sensitive or SENSITIVE_TYPE in types → SENSITIVE; nil/clear → CLEARED; not
-#   data.strip() → EMPTY; focused class in ignore_classes (case-insensitive) → IGNORED; else STORE.
+def _is_blank(offer: Offer) -> bool:
+    """No data, or text (no image type, valid UTF-8) that is only whitespace."""
+    if not offer.data:
+        return True
+    if any(t.startswith("image/") for t in offer.types):
+        return False
+    try:
+        return not offer.data.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        return False
+
+
 def verdict(offer: Offer, focused_class: str, settings: Settings) -> Verdict:
     """What happens to the offer (§9): sensitive, cleared, empty, ignored, else store."""
     _check(isinstance(offer.data, bytes), "offer data is not bytes")
-    raise NotImplementedError
+    if offer.state == "sensitive" or SENSITIVE_TYPE in offer.types:
+        return Verdict.SENSITIVE
+    if offer.state in ("nil", "clear"):
+        return Verdict.CLEARED
+    if _is_blank(offer):
+        return Verdict.EMPTY
+    if focused_class and focused_class.lower() in {c.lower() for c in settings.ignore_classes}:
+        return Verdict.IGNORED
+    return Verdict.STORE
 
 
-# TODO(phase): json settings file (paths.settings) keys clipboard.maxItems (clamped 50..5000) and
-#   clipboard.ignoreClasses; schema defaults from paths.schema.
+def _schema_default(paths: Paths, key: str, fallback: object) -> object:
+    try:
+        return json.loads(paths.schema.read_text(encoding="utf-8"))["keys"][key]["default"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return fallback
+
+
 def load_settings(paths: Paths) -> Settings:
     """clipboard.maxItems and clipboard.ignoreClasses from settings.json (schema defaults when
     absent or malformed)."""
-    raise NotImplementedError
+    try:
+        raw = json.loads(paths.settings.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+    max_items = raw.get("clipboard.maxItems")
+    if isinstance(max_items, bool) or not isinstance(max_items, int):
+        max_items = _schema_default(paths, "clipboard.maxItems", 500)
+    classes = raw.get("clipboard.ignoreClasses")
+    if not isinstance(classes, list) or not all(isinstance(c, str) for c in classes):
+        classes = _schema_default(paths, "clipboard.ignoreClasses", [])
+    if isinstance(max_items, bool) or not isinstance(max_items, int):
+        max_items = 500
+    if not isinstance(classes, list):
+        classes = []
+    return Settings(max_items=max(50, min(5000, max_items)),
+                    ignore_classes=tuple(c for c in classes if isinstance(c, str)))
 
 
-# TODO(phase): hypr.request_json('activewindow') → 'class'; any HyprError/OSError → ''.
 def focused_class(sig: str | None = None) -> str:
     """The active window's class from the Hyprland socket ("" when unknown)."""
-    raise NotImplementedError
+    try:
+        win = hypr.request_json("activewindow", sig=sig)
+        cls = win.get("class", "") if isinstance(win, dict) else ""
+        return cls if isinstance(cls, str) else ""
+    except (hypr.HyprError, OSError):
+        return ""
 
 
-# TODO(phase): json {v:1, ids:[str]} else Pins().
 def load_pins(path: Path) -> Pins:
     """clip-pins.json (empty pins for a missing or malformed file)."""
-    raise NotImplementedError
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        ids = raw["ids"]
+        if raw.get("v") == 1 and isinstance(ids, list) and all(isinstance(i, str) for i in ids):
+            return Pins(ids=list(ids))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return Pins()
 
 
-# TODO(phase): atomic.write_json(path, {'v': 1, 'ids': ids}, mode=0o600).
 def save_pins(path: Path, pins: Pins) -> None:
     """Write clip-pins.json atomically (0600)."""
-    raise NotImplementedError
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic.write_json(path, {"v": 1, "ids": list(pins.ids)}, mode=0o600)
 
 
-# TODO(phase): flock(paths.state / 'clip-pins.lock'); load; insert at 0 / remove; save.
+@contextlib.contextmanager
+def _pins_lock(paths: Paths) -> Iterator[None]:
+    paths.state.mkdir(parents=True, exist_ok=True)
+    fd = os.open(paths.state / "clip-pins.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def _pins_path(paths: Paths) -> Path:
+    return paths.state / "clip-pins.json"
+
+
 def set_pinned(paths: Paths, entry_id: str, pinned: bool) -> None:
     """`aptus-clip-store pin|unpin <id>`: add the id at the front / remove it, under the flock."""
-    _check(entry_id.isdigit(), "a pin id is a cliphist number")
-    raise NotImplementedError
+    _check(entry_id.isascii() and entry_id.isdigit(), "a pin id is a cliphist number")
+    require_safe_home(paths)
+    with _pins_lock(paths):
+        pins = load_pins(_pins_path(paths))
+        pins.ids = [i for i in pins.ids if i != entry_id]
+        if pinned:
+            pins.ids.insert(0, entry_id)
+        save_pins(_pins_path(paths), pins)
 
 
-# TODO(phase): subprocess.run(['cliphist', '-config-path', str(paths.state / 'cliphist.none'),
-#   '-db-path', str(paths.clipboard_db), *args], input=data, capture_output=True, timeout=10,
-#   check=True): the config path never exists, so a user cliphist config cannot redirect the
-#   database (phase 5: cliphist 0.7 reads ~/.config/cliphist/config by default); delete takes the
-#   list line on stdin, decode takes the id; a new db is 0644 → store() chmods 0600.
 def cliphist(paths: Paths, *args: str, data: bytes | None = None) -> bytes:
     """Run cliphist on the aptus database (-db-path) with args; its stdout. Raises on failure."""
+    require_safe_home(paths)            # under APTUS_TEST: HOME is a real temporary directory
     _check(not paths.test or paths.clipboard_db.is_relative_to(paths.home), "a test reaches a database outside its HOME")
-    raise NotImplementedError
+    exe = system.tool(paths, "cliphist")
+    if exe is None:
+        raise FileNotFoundError("cliphist (under APTUS_TEST only from $HOME/.aptus-test/bin)")
+    # the config path never exists: a user cliphist config cannot redirect the database; a new
+    # database is created under umask 077 (0600)
+    cmd = [exe, "-config-path", str(paths.state / "cliphist.none"),
+           "-db-path", str(paths.clipboard_db), *args]
+    old = os.umask(0o077)
+    try:
+        return subprocess.run(cmd, input=data, capture_output=True, timeout=10, check=True).stdout
+    finally:
+        os.umask(old)
 
 
-# TODO(phase): under the pins flock: pinned texts = {id: decode(id)} for pins not in the newest
-#   maxItems ids (list before); cliphist store (data on stdin, -max-items); afterwards each pinned
-#   id missing from `list` → store its bytes again and map old → new id (the newest list line with
-#   the same preview); save pins; os.chmod(db, 0o600); paths.make_runtime(); touch clip_changed.
+def _list_ids(run: Callable[..., bytes]) -> list[str]:
+    """The ids of `cliphist list`, newest first."""
+    lines = run("list").decode("utf-8", "replace").splitlines()
+    return [line.split("\t", 1)[0] for line in lines if line.strip()]
+
+
 def store(offer: Offer, settings: Settings, paths: Paths,
           run: Callable[..., bytes] | None = None) -> None:
     """Store the offer (cliphist store with -max-items), re-store pinned entries that fell out
@@ -127,17 +214,79 @@ def store(offer: Offer, settings: Settings, paths: Paths,
     <runtime>/clip.changed. `run(*args, data=)` runs cliphist (default: cliphist(); tests pass a
     fake)."""
     _check(settings.max_items >= 50, "maxItems below the schema minimum")
-    _check(not paths.test or paths.clipboard_db.is_relative_to(paths.home), "a test writes a database outside its HOME")
-    raise NotImplementedError
+    require_safe_home(paths)
+    if run is None:
+        def run(*a: str, data: bytes | None = None) -> bytes:
+            return cliphist(paths, *a, data=data)
+    paths.state.mkdir(parents=True, exist_ok=True)
+    with _pins_lock(paths):
+        pins = load_pins(_pins_path(paths))
+        before = _list_ids(run) if pins.ids else []
+        keep = set(before[:max(settings.max_items - 1, 0)])
+        saved: dict[str, bytes] = {}
+        for pin in pins.ids:
+            if pin in before and pin not in keep:
+                with contextlib.suppress(subprocess.SubprocessError, OSError):
+                    saved[pin] = run("decode", pin)
+        run("-max-items", str(settings.max_items), "store", data=offer.data)
+        if pins.ids:
+            after = _list_ids(run)
+            gone = [p for p in pins.ids if p not in set(after)]
+            remap: dict[str, str] = {}
+            for pin in reversed(gone):          # oldest pin first, so the newest pin ends newest
+                if pin in saved:
+                    run("-max-items", str(settings.max_items), "store", data=saved[pin])
+                    remap[pin] = _list_ids(run)[0]
+                elif pin in before:
+                    # not at risk, so cliphist removed it as a duplicate of the new entry
+                    remap[pin] = after[0]
+            if remap:
+                pins.ids = [remap.get(p, p) for p in pins.ids]
+                save_pins(_pins_path(paths), pins)
+    with contextlib.suppress(FileNotFoundError):
+        os.chmod(paths.clipboard_db, 0o600)
+    paths.make_runtime()
+    paths.clip_changed.touch()
 
 
-# TODO(phase): setup_tool('clip-store'); argv pin/unpin <id> → set_pinned; else offer =
-#   read_offer(os.environ, sys.stdin.buffer, wl-paste --list-types); verdict → log debug and return
-#   0 unless STORE; store; errors → log error, return 1.
+def _wl_list_types(paths: Paths) -> tuple[str, ...]:
+    """`wl-paste --list-types` (() on any error; under APTUS_TEST only the test bin's wl-paste)."""
+    exe = system.tool(paths, "wl-paste")
+    if exe is None:
+        return ()
+    try:
+        out = subprocess.run([exe, "--list-types"], capture_output=True, timeout=2,
+                             check=True).stdout
+    except (subprocess.SubprocessError, OSError):
+        return ()
+    return tuple(line.strip() for line in out.decode("utf-8", "replace").splitlines() if line.strip())
+
+
 def main(argv: list[str]) -> int:
     """aptus-clip-store: read the offer, decide, store (0 also when the offer is skipped);
     `pin <id>` / `unpin <id>`: change the pins."""
-    raise NotImplementedError
+    setup = log.setup_tool("clip-store")
+    if setup is None:
+        return 3
+    paths, logger = setup
+    try:
+        if argv[:1] in (["pin"], ["unpin"]):
+            if len(argv) != 2 or not (argv[1].isascii() and argv[1].isdigit()):
+                print(f"usage: aptus-clip-store {argv[0]} <id>", file=sys.stderr)
+                return 2
+            set_pinned(paths, argv[1], argv[0] == "pin")
+            return 0
+        offer = read_offer(os.environ, sys.stdin.buffer, lambda: _wl_list_types(paths))
+        settings = load_settings(paths)
+        what = verdict(offer, focused_class(), settings)
+        if what is not Verdict.STORE:
+            logger.debug("skipped: %s", what.value)
+            return 0
+        store(offer, settings, paths)
+        return 0
+    except Exception as e:          # a failed store must not take wl-paste --watch down
+        logger.error("%s: %s", type(e).__name__, e)
+        return 1
 
 
 def _check(cond: object, message: str) -> None:

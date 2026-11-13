@@ -2766,3 +2766,49 @@ instead of ranking garbage:
 - The QML safety rules are TODO-level in phase 4 already (Apps.exec refuses a program without a
   fake under APTUS_TEST; Clipboard and the store only touch `Paths.clipboardDb`); phase 7 makes them
   real and the tests check them.
+
+### Review of phase 4 (fresh reviewer, diff `f4c9ab2..eb7b3e7`)
+
+23 findings plus a list of open decisions left in markers. Most concern code that phase 7 writes,
+so they are settled there; the table says where.
+
+| # | Finding | Decision |
+|---|---------|----------|
+| 1 | `Apps._tool` needs a `Paths.testBin` and a synchronous exists() that QML lacks | fixed in phase 7: under APTUS_TEST `_tool(name)` is `$HOME/.aptus-test/bin/<name>` (computed in Apps.qml, Paths.qml unchanged); a missing fake fails with "not found" in the nested sh |
+| 2 | the test-tool rule is applied unevenly (xdg-open, gio, gdbus, systemd-run; store.py's cliphist and wl-paste) | fixed: every program Spotlight's services start comes from `_tool()`; store.py resolves cliphist and wl-paste through `lease.system.tool` (unit test); the S4 e2e harness puts recording fakes and symlinks of the safe real tools into the test bin |
+| 3 | `Clipboard.clear` and `available` run cliphist without `-db-path` (02 §9: Umbriel's history) | fixed: one argv builder (`Clipboard._cliphist`) always puts `-config-path`/`-db-path` first; global flags before the subcommand |
+| 4 | `runInBackground` keeps all output (`> yes` would fill memory) | fixed: `set -o pipefail; { eval "$1"; } 2>&1 \| tail -n 1` |
+| 5 | aptus-calc checks the length only in `normalise` | already fixed by the implementation: `respond` refuses `len(q) > max_input` before any family; Spotlight sends nothing longer |
+| 6 | `fact(9999999)` and trig without a strategy | fixed: `fact` only for integers ≤ 1000; trig through float, domain errors become CalcError (hostile-input tests) |
+| 7 | SyntaxError/TypeError/RecursionError would log as bugs | fixed: converted to CalcError inside `evaluate`; `respond` catches the rest |
+| 8 | "days since 24 dec" negative | fixed: `parse_date(..., past=True)` for `since` |
+| 9 | data units `b`/`B` | fixed: `B` byte, `b` bit (shown as `bit`), other case ignored, so `3 gib in mb` → MB (test) |
+| 10 | `90 min in h` caught as a timer | already fixed in phase 7's query.js (a conversion word after the duration rejects it) |
+| 11 | a bare `isolation.md` / `main.py` becomes a URL | already fixed: a bare host needs `/`, `www.` or a TLD from a short allowlist that holds no common file extension |
+| 12 | `mergeSlow` drops the in-memory recent-file rows | fixed: only earlier *slow* rows of the provider are replaced; ids are deduplicated |
+| 13 | folding every candidate text per keystroke misses the budgets | fixed: rank.js memoises fold maps (bounded cache, ASCII fast path); emoji.json carries the folded key; clipboard in the everything scope needs `clipboardEverythingMinChars` and no fuzzy match |
+| 14 | ResultList as Column + Repeater | fixed: ListView over the JS rows array (phase 5 probe: about 4 ms against 16 ms/158 ms) |
+| 15 | `shQuote` quote characters missing; `luaString` escapes not zero-padded | fixed in apps.js (tests) |
+| 16 | pdftoppm `-singlefile`; fd's empty `--hidden` argument; gdbus quoting and `--timeout` | fixed in files.js / Files.qml |
+| 17 | paste before the copy finished; a forked wl-copy keeps stdout open; `sh -c` `$0` | fixed in Clipboard.qml |
+| 18 | store: pin trimming off by one, re-store order, id mapping, umask | partly rejected: the trim set `before[:maxItems-1]` is right (cliphist keeps the new entry plus the newest maxItems−1); ids are already mapped from the head of `list`; re-storing pins after the offer is kept, because pinned entries list first in the UI regardless of cliphist's order and the dedupe case (offer equal to a pin) stays simple. umask 077 adopted (chmod kept for older databases) |
+| 19 | `runInScratch` opens on the current workspace | fixed: `hl.dsp.exec_cmd(cmd, { workspace = "special:scratch" })` (checked in the nested session) |
+| 20 | launch: `Path=` ignored; `gio launch` bypasses Hyprland exec; desktop file path; who wraps in a scope | fixed: `cd <Path> &&` prefix; Open with goes through `launchCommand` with the file as URI; `Apps.desktopFile` searches the XDG data dirs; only `launchCommand` wraps (Apps.exec never does) |
+| 21 | missing markers (slow answers, empty view, pendingEnter timer, "anything else cancels") | fixed in phase 7's Spotlight.qml |
+| 22 | caller/callee mismatches (frecency recorded twice, Backspace twice, setScope flag, literals) | fixed: Execute records frecency once; Backspace only in `handleKey`; `edit(text, redetect)`; sizes from Tokens |
+| 23 | shared change points missing from PHASES.md | the list in phase 7 is complete: no Paths.qml change (finding 1), e2e fakes live in the S4 e2e tests, the plocate age check is an open item (doctor is S10), Timers stubs are a `S4 shared:` commit |
+
+### Review of phase 6 (fresh reviewer, diff `83a370d..8490b96`)
+
+| # | Finding | Decision |
+|---|---------|----------|
+| 1 | `fdArgs`/`plocateArgs`: a query like `-Xrm` becomes an fd option (`--exec-batch rm`) — safety | fixed: `--` before the pattern and the words; invariant checks it; unit test with `-Xrm` |
+| 2 | `sortRows` uniqueness check O(n²) | fixed: O(n) dedupe by id (best-ranked row kept) instead of an invariant |
+| 3 | store.py's test-HOME checks protect nothing (derived paths) | fixed: `require_safe_home(paths)` in `cliphist()`, `store()`, `set_pinned()`; lexical check kept as a second line |
+| 4 | `Apps.launch` with scopes on and no fake systemd-run throws | fixed: under APTUS_TEST the fake's path is always returned (review 4 #1); launch checks the chosen words, entries without a command are dropped by `records()` |
+| 5 | `ctx.pinned` and `openWith` missing from the `_context` marker | fixed in Spotlight.qml |
+| 6 | `fileRows` requires `seq` for in-memory rows | fixed: in-memory rows pass 0 |
+| 7 | `files.roots: []` reaches fd | fixed: an empty root list means no search |
+| 8 | units docstring promised CalcError across dimensions | fixed: documented as a precondition |
+| 9 | duplicate ids (`> htop` in history, recent file also found) | fixed: commandRows skips the typed command; mergeSlow and sortRows dedupe |
+| 10 | minor: `isdigit` accepts `²`; `utcoffset`; `Number.isFinite`; `ALLOWED_CHARS`; 8-hex random; `file://host/` in xbel; `parseArg` only with an arg kind; `Item.s` | fixed all; `ALLOWED_CHARS` already holds (normalise output is fullmatched before parsing); the emoji `s` key is written by the generator when it writes emoji.json (not an Item field) |
