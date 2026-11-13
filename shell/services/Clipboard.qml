@@ -25,10 +25,11 @@ Singleton {
     // A paste-back is waiting for its window to regain focus (≤ pasteFocusWaitMs).
     property bool pasting: false
 
-    // TODO(phase): Run cliphist -db-path Paths.clipboardDb list; entries = C.parseList(stdout,
-    //   pins) after reading the pins file (WatchedFile Paths.clipPins); WatchedFile on
-    //   Paths.clipChanged → refresh while a Spotlight shows the clipboard (else mark stale and
-    //   refresh on the next open).
+    // TODO(phase): Run cliphist -config-path <state>/cliphist.none -db-path Paths.clipboardDb
+    //   list (every cliphist call carries both, see store.py); entries = C.parseList(stdout, pins)
+    //   after reading the pins file (WatchedFile Paths.clipPins); WatchedFile on Paths.clipChanged
+    //   → refresh while a Spotlight shows the clipboard (else mark stale and refresh on the next
+    //   open).
     // Read the history again (Spotlight's clipboard scope opens; clip.changed was touched).
     function refresh(): void { throw new Error("not implemented"); }
     // TODO(phase): Run cliphist decode <id> (stdin = the list line is not needed in 0.7: decode
@@ -64,8 +65,8 @@ Singleton {
     function pin(id: string): void { throw new Error("not implemented"); }
     // TODO(phase): Run aptus-clip-store unpin <id> → re-read pins, refresh.
     function unpin(id: string): void { throw new Error("not implemented"); }
-    // TODO(phase): Run cliphist -db-path … delete with stdin 'id\tpreview'? (0.7: `delete-query`
-    //   is by text; use `delete` with the list line on stdin) → refresh; unpin when pinned.
+    // TODO(phase): Run sh -c 'printf "%s\t\n" "$2" | cliphist … delete' (0.7 deletes the entry
+    //   whose id starts the stdin line: checked in phase 5); refresh; unpin when pinned.
     // Delete one entry; delete every entry that is not pinned (Delete all…, risk).
     function remove(id: string): void { throw new Error("not implemented"); }
     // TODO(phase): delete every entry not pinned (one sh -c loop over the list lines through

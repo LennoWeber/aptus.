@@ -10,11 +10,11 @@ import qs.components
 Item {
     id: root
 
-    // TODO(phase): a Flickable (clip, interactive when rows exceed visibleRows) with a Column +
-    //   Repeater { model: rows; ResultRow { selected: index === root.selected; confirming: row.id
-    //   === confirmId; quickKey: index < keycapRows ? '⌃' + (index + 1) : '' } } — Repeater over a
-    //   JS array recreates delegates per change; measured in phase 5 (keystroke → rows ≤ 8 ms),
-    //   else a ListModel with sync by id.
+    // TODO(phase): a ListView (interactive when rows exceed visibleRows, clip) with model: rows
+    //   (a JS array) and delegate ResultRow { selected: index === root.selected; confirming:
+    //   row.id === confirmId; quickKey: index < keycapRows ? '⌃' + (index + 1) : '' }: phase 5
+    //   measured 4 ms avg / 5 ms worst per rebuild (only visible rows are created) against 16 /
+    //   158 ms for a Repeater of 50; no reuseItems (no gain).
     // Row records (js/providers.js), ranked.
     property var rows: []
     // The selected row (-1 none).

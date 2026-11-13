@@ -51,10 +51,11 @@ def parse_emoji_data(text: str) -> tuple[set[str], set[str]]:
     raise NotImplementedError
 
 
-# TODO(phase): version from the <identity><version number> or the file path; annotations order
-#   (emoji and symbols); derived: skip sequences containing U+1F3FB..1F3FF; g = 'emoji' when the
-#   first code point is an emoji else 'symbol'; t when the base is a modifier base; then KAOMOJI
-#   with g 'kaomoji'.
+# TODO(phase): version from <identity><version> (the system files say $Revision$: fall back to
+#   the package version of the path or 'system'); annotations then derived (2 307 items without
+#   skin-tone sequences, phase 5); skip sequences with U+1F3FB…1F3FF; g emoji|symbol by emoji-
+#   data.txt; t for modifier bases; s = the folded search key (name + keywords, as
+#   services/js/fold.js); kaomoji last.
 def build(annotations: Path, derived: Path, emoji_data: Path) -> tuple[str, list[Item]]:
     """(CLDR version, the items in CLDR order: annotations, then derived sequences, then
     kaomoji); skin-tone variants (sequences with a modifier) are left out, their bases get t."""

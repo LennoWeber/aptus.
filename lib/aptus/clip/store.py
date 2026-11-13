@@ -103,10 +103,11 @@ def set_pinned(paths: Paths, entry_id: str, pinned: bool) -> None:
     raise NotImplementedError
 
 
-# TODO(phase): subprocess.run([tool('cliphist'), '-db-path', str(paths.clipboard_db), *args],
-#   input=data, capture_output, timeout 10, check) — tool(): under APTUS_TEST from paths.test_bin?
-#   cliphist is harmless on the test db, so PATH (the nested session's) is fine; decide with the
-#   shell's rule in phase 5.
+# TODO(phase): subprocess.run(['cliphist', '-config-path', str(paths.state / 'cliphist.none'),
+#   '-db-path', str(paths.clipboard_db), *args], input=data, capture_output=True, timeout=10,
+#   check=True): the config path never exists, so a user cliphist config cannot redirect the
+#   database (phase 5: cliphist 0.7 reads ~/.config/cliphist/config by default); delete takes the
+#   list line on stdin, decode takes the id; a new db is 0644 → store() chmods 0600.
 def cliphist(paths: Paths, *args: str, data: bytes | None = None) -> bytes:
     """Run cliphist on the aptus database (-db-path) with args; its stdout. Raises on failure."""
     raise NotImplementedError

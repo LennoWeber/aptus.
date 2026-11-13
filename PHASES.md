@@ -2724,3 +2724,23 @@ committed, so the fixes are committed separately ("phase 3: review fixes") with 
 | 11 | "Restart shell" needs the registry's restart flag | rejected the shared change: Execute runs `<repo>/bin/aptus msg shell restart`, the same path as the CLI |
 | 12 | "Show desktop file" has no path (DesktopEntry exposes none: checked in the 0.3.2 qmltypes) | fixed: `Apps.desktopFile(id, done)` searches the XDG data dirs |
 | 13 | minor: no `unhide` in the service, `alt` naming, Apps lacks `import qs.core`, store not testable without cliphist/socket, `filter` opts undocumented | fixed: `Frecency.unhide`; catalogue `shift`, `_action(…, shift)`; import added; `focused_class(sig)`, `store(…, run=)`; opts documented |
+
+### Phase 5 · probe (2026-11-13)
+
+Throwaway probes in the worktree's ignored `.claude/s4/probe/` (nothing of them is committed; the
+findings go back into the TODOs of phases 2–4 in this commit).
+
+| Probe | Result | Fed back |
+|---|---|---|
+| Rebuilding 50 result rows per keystroke (qmltestrunner, offscreen, the real components) | Repeater over the rows array: 16 ms avg, 158 ms worst (first creation) — over the 8 ms budget of 07 §12. ListView over the same array: 4.0 ms avg, 5 ms worst (only the visible rows are created); `reuseItems` gains nothing (4.3 / 16). Building 50 row records in JS: 0.05 ms | ResultList is a ListView with the rows array as model |
+| emoji.json from the system CLDR (annotations + derived, no skin-tone sequences) | 2 307 items, 216 KB; read 6 ms + `JSON.parse` 31 ms + folding the keys 25 ms; a substring pass over all keys 1.4 ms per query | the generator stores the folded key (`s`); EmojiData loads 400 ms after open (after M-09) or at the first `:`; no fuzzy matching for emoji |
+| plocate 1.1.25 (`--ignore-case --limit 200 --basename`) | 10–50 ms per query; `isol` → 40 of 200 hits under `~`, `md` → 140: the limit before root filtering leaves enough | none (fd stays the fallback below 5 hits) |
+| cliphist 0.7.0 on a scratch database | ids grow; `-max-items` trims the oldest at store; `decode <id>` works; `delete` deletes the entry whose id starts the stdin line; images list as `[[ binary data 2 KiB png 44x48 ]]`; a new db is created 0644; it reads `~/.config/cliphist/config` unless `-config-path` points elsewhere | every cliphist call passes `-config-path <state>/cliphist.none` (never exists) and `-db-path`; the store chmods 0600 |
+| Notch (S3) hosting a mode | the bulge always uses spring.notch (`NotchMode.sizeSpring` is declared but not honoured); `takesClock` fades only the clock, the date, the unread dot and the compact slots stay | two shared changes in phase 7: `NotchMode.hidesRest` (components) and Notch.qml using the mode's `sizeSpring` once the morph settled plus the M-09 rest fade (out 80 ms; back from 180 to 300 ms) |
+| Quickshell 0.3.2 DesktopEntry (qmltypes) | no file path property; `command` and `execString` exist | `Apps.desktopFile(id, done)` (phase 3 review); whether `command` keeps field codes is checked in the nested session in phase 7 (launchCommand strips them in any case) |
+| Timers (S8 stub) | only `add(label, ms)` | `S4 shared:` stub addition `alarm`, `stopwatch` in phase 7 |
+
+**Not probed here** (needs the real shell in a nested session; done in phase 7 with the real
+code): open → first frame and keystroke → rows in the running shell, typing during the open,
+paste-back (P-16), the Super tap (P-02: virtual keyboards do not fire binds, S0, so its physical
+check is Lenno's).
