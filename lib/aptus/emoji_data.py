@@ -65,6 +65,8 @@ def build(annotations: Path, derived: Path, emoji_data: Path) -> tuple[str, list
 # TODO(phase): json, one item per line, ensure_ascii False, atomic.write_text.
 def write(version: str, items: list[Item], path: Path) -> None:
     """emoji.json, compact (one item per line), atomically."""
+    _check(items, "no items")
+    _check(len({i.c for i in items}) == len(items), "an item twice")
     raise NotImplementedError
 
 
@@ -72,3 +74,9 @@ def write(version: str, items: list[Item], path: Path) -> None:
 def main(argv: list[str]) -> int:
     """python3 -m aptus.emoji_data [out]: rebuild shell/assets/emoji.json."""
     raise NotImplementedError
+
+
+def _check(cond: object, message: str) -> None:
+    """Invariants (phase 6): a broken one is a bug, never user input."""
+    if not cond:
+        raise AssertionError(f"emoji_data invariant: {message}")

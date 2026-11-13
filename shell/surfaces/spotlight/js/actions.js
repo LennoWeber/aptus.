@@ -40,7 +40,11 @@ var CATALOGUE = []
 //   kelvin: 1000..10000 (with or without K); accent/page/vpn/sink/source/window: prefix match on
 //   the context's names; workspace: 1..10 or a name; name: any non-empty text.
 // Parse the text after an action's name as its argument kind; null when it is not one.
-function parseArg(kind, text, ctx) { throw new Error("not implemented") }
+function parseArg(kind, text, ctx) {
+    invariant(typeof kind === "string" && kind !== "", "no argument kind")
+    invariant(typeof text === "string", "text is not a string")
+    throw new Error("not implemented")
+}
 
 // TODO(phase): for every entry whose `when` holds: match the folded query against title and keywords
 //   (rank.matchCandidate); if the query starts with one of its verbs (or its title) and the rest
@@ -49,8 +53,18 @@ function parseArg(kind, text, ctx) { throw new Error("not implemented") }
 // Every catalogue entry the Parsed query (js/query.js: `folded` to match, `text` for argument
 // values such as names and intents) reaches (by title, keywords or a verb followed by an
 // argument), with its argument parsed: [Candidate]. ctx: the catalogue's context.
-function candidates(parsed, ctx) { throw new Error("not implemented") }
+function candidates(parsed, ctx) {
+    invariant(parsed && typeof parsed.folded === "string" && typeof parsed.text === "string", "not a Parsed query")
+    invariant(ctx && Array.isArray(ctx.vpns) && Array.isArray(ctx.sinks), "catalogue context incomplete")
+    throw new Error("not implemented")
+}
 
 // TODO(phase): CATALOGUE.find by id (memoised map).
 // The entry with this id, or null.
-function byId(id) { throw new Error("not implemented") }
+function byId(id) {
+    invariant(typeof id === "string", "id is not a string")
+    throw new Error("not implemented")
+}
+
+// Invariants (phase 6): they throw "actions invariant: …".
+function invariant(cond, message) { if (!cond) throw new Error("actions invariant: " + message) }

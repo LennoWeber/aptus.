@@ -2744,3 +2744,25 @@ findings go back into the TODOs of phases 2–4 in this commit).
 code): open → first frame and keystroke → rows in the running shell, typing during the open,
 paste-back (P-16), the Super tap (P-02: virtual keyboards do not fire binds, S0, so its physical
 check is Lenno's).
+
+### Phase 6 · invariants (2026-11-13)
+
+**Done.** Preconditions at the entry of the placeholders, so a caller bug fails loudly in tests
+instead of ranking garbage:
+- Every S4 JS library got `invariant(cond, message)` (throws "<lib> invariant: …", as S3's
+  libraries): fold (strings), query (scope known, `opts.longChars`, absolute home, canonical hex,
+  HSL range), rank (match scores sane, weights present, finite non-negative parts, row ids unique
+  before sorting, slow rows of one provider), actions (Parsed query, catalogue context), providers
+  (Parsed, sources, weights, `ctx.pinned`, calc answer, footer row with Enter, tone 0…5), apps
+  (entry id, string quoting, hex unit suffix, a command to launch, systemd-run path when scoped),
+  frecency (store shape, `<provider>:<…>` ids, half-life), files (absolute paths and roots; fd
+  never without absolute roots, so it can never walk the whole disk), clip (pin ids are cliphist
+  numbers).
+- Python `_check(cond, message)` (AssertionError "<module> invariant: …"): calc (string input,
+  precision ≥ shown digits, finite results, same-dimension conversions, timezone-aware `now`), clip
+  store (bytes data, maxItems ≥ 50, numeric pin ids, and under APTUS_TEST the database must be
+  inside the temporary HOME before any cliphist call or store), emoji generator (no empty or
+  duplicate output).
+- The QML safety rules are TODO-level in phase 4 already (Apps.exec refuses a program without a
+  fake under APTUS_TEST; Clipboard and the store only touch `Paths.clipboardDb`); phase 7 makes them
+  real and the tests check them.

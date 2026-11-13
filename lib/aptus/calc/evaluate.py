@@ -71,6 +71,8 @@ def normalise(q: str) -> str:
 #   Overflow/InvalidOperation → CalcError).
 def evaluate(expr: str, limits: Limits = DEFAULT_LIMITS) -> Decimal:
     """Evaluate a normalised expression with the ast walker. Raises CalcError / LimitError."""
+    _check(isinstance(expr, str), "expr is not a string")
+    _check(limits.precision >= limits.shown_digits, "precision below the shown digits")
     raise NotImplementedError
 
 
@@ -79,6 +81,8 @@ def evaluate(expr: str, limits: Limits = DEFAULT_LIMITS) -> Decimal:
 def format_number(value: Decimal, digits: int) -> str:
     """A result as shown: integers in full (thin-space thousands groups only in titles), others
     rounded to `digits` significant digits, exponent notation beyond ±1e15."""
+    _check(value.is_finite(), "a non-finite result")
+    _check(digits > 0, "digits must be positive")
     raise NotImplementedError
 
 
@@ -87,4 +91,11 @@ def format_number(value: Decimal, digits: int) -> str:
 def answer(q: str, limits: Limits = DEFAULT_LIMITS) -> Answer | None:
     """The arithmetic answer of a query (kind "number"); None when it is not arithmetic,
     LimitError when a limit refuses it (every answer() of the package has this form)."""
+    _check(isinstance(q, str), "q is not a string")
     raise NotImplementedError
+
+
+def _check(cond: object, message: str) -> None:
+    """Invariants (phase 6): a broken one is a bug, never user input."""
+    if not cond:
+        raise AssertionError(f"evaluate invariant: {message}")

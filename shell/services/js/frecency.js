@@ -38,28 +38,55 @@ function prefixKey(query, w) { throw new Error("not implemented") }
 // TODO(phase): push now to results[id]; prefixKey non-empty → prefixes[key][id]; prune that id's
 //   lists; return store.
 // Record a choice of `id` after typing `query` (also with an empty query: global only).
-function record(store, id, query, now, w) { throw new Error("not implemented") }
+function record(store, id, query, now, w) {
+    invariant(store && store.v === 1, "not a store")
+    invariant(typeof id === "string" && id.indexOf(":") > 0, "not a row id")
+    invariant(typeof now === "number" && now > 0, "now missing")
+    throw new Error("not implemented")
+}
 // TODO(phase): Σ Math.pow(0.5, (now − t) / DAY_MS / frecencyHalfLifeDays).
 // Σ 0.5^(age_days / halfLife) over timestamps.
-function weightSum(times, now, w) { throw new Error("not implemented") }
+function weightSum(times, now, w) {
+    invariant(Array.isArray(times), "times is not a list")
+    invariant(w.frecencyHalfLifeDays > 0, "half-life missing")
+    throw new Error("not implemented")
+}
 // TODO(phase): times = prefixes[prefixKey(query)][id] || []; frecencyBoostMax · (1 −
 //   exp(−weightSum)).
 // The prefix boost of `id` for `query` (0 … frecencyBoostMax).
-function boost(store, id, query, now, w) { throw new Error("not implemented") }
+function boost(store, id, query, now, w) {
+    invariant(store && store.v === 1, "not a store")
+    throw new Error("not implemented")
+}
 // TODO(phase): frecencyGlobalMax · (1 − exp(−weightSum(results[id]))).
 // The global boost of `id` (0 … frecencyGlobalMax).
-function globalBoost(store, id, now, w) { throw new Error("not implemented") }
+function globalBoost(store, id, now, w) {
+    invariant(store && store.v === 1, "not a store")
+    throw new Error("not implemented")
+}
 // TODO(phase): ids by their newest timestamp descending, filtered by prefix, first n (hidden
 //   excluded).
 // The ids chosen most recently (newest first), optionally only those starting with `prefix`.
-function recentIds(store, n, prefix) { throw new Error("not implemented") }
+function recentIds(store, n, prefix) {
+    invariant(n >= 0, "n is negative")
+    throw new Error("not implemented")
+}
 // TODO(phase): ids by weightSum descending, filtered by prefix, first n (hidden excluded).
 // The ids by global weight (heaviest first), only those starting with `prefix` ("app:").
-function topIds(store, n, prefix, now, w) { throw new Error("not implemented") }
+function topIds(store, n, prefix, now, w) {
+    invariant(n >= 0, "n is negative")
+    throw new Error("not implemented")
+}
 // TODO(phase): add to hidden once.
 // Hide / show a result; whether it is hidden.
-function hide(store, id) { throw new Error("not implemented") }
+function hide(store, id) {
+    invariant(typeof id === "string" && id !== "", "no id")
+    throw new Error("not implemented")
+}
 // TODO(phase): remove from hidden.
 function unhide(store, id) { throw new Error("not implemented") }
 // TODO(phase): hidden.indexOf(id) >= 0 (a small list).
 function isHidden(store, id) { throw new Error("not implemented") }
+
+// Invariants (phase 6): they throw "frecency invariant: …".
+function invariant(cond, message) { if (!cond) throw new Error("frecency invariant: " + message) }

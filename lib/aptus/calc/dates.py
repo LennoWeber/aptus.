@@ -43,6 +43,7 @@ def find_place(name: str) -> Place | None:
 def parse_date(text: str, today: date) -> date | None:
     """`24 dec`, `dec 24`, `24.12.`, `24.12.2026`, `2026-12-24`, `today`, `tomorrow`, a weekday
     (the next one): the date (a day-month without year is the next such day from today)."""
+    _check(isinstance(today, date), "today is not a date")
     raise NotImplementedError
 
 
@@ -55,4 +56,11 @@ def answer(q: str, now: datetime) -> Answer | None:
     `week <n>` (its Monday–Sunday), `week` (today's ISO week): kind "date"; `<HH:MM> in <place>`,
     `time in <place>`: kind "time" (with the offset to local time in the detail); None when the
     query is none of these."""
+    _check(now.tzinfo is not None, "now must be timezone-aware")
     raise NotImplementedError
+
+
+def _check(cond: object, message: str) -> None:
+    """Invariants (phase 6): a broken one is a bug, never user input."""
+    if not cond:
+        raise AssertionError(f"dates invariant: {message}")

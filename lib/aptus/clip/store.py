@@ -68,6 +68,7 @@ def read_offer(env: Mapping[str, str], stdin: BinaryIO, list_types: Callable[[],
 #   data.strip() → EMPTY; focused class in ignore_classes (case-insensitive) → IGNORED; else STORE.
 def verdict(offer: Offer, focused_class: str, settings: Settings) -> Verdict:
     """What happens to the offer (§9): sensitive, cleared, empty, ignored, else store."""
+    _check(isinstance(offer.data, bytes), "offer data is not bytes")
     raise NotImplementedError
 
 
@@ -100,6 +101,7 @@ def save_pins(path: Path, pins: Pins) -> None:
 # TODO(phase): flock(paths.state / 'clip-pins.lock'); load; insert at 0 / remove; save.
 def set_pinned(paths: Paths, entry_id: str, pinned: bool) -> None:
     """`aptus-clip-store pin|unpin <id>`: add the id at the front / remove it, under the flock."""
+    _check(entry_id.isdigit(), "a pin id is a cliphist number")
     raise NotImplementedError
 
 
@@ -110,6 +112,7 @@ def set_pinned(paths: Paths, entry_id: str, pinned: bool) -> None:
 #   list line on stdin, decode takes the id; a new db is 0644 → store() chmods 0600.
 def cliphist(paths: Paths, *args: str, data: bytes | None = None) -> bytes:
     """Run cliphist on the aptus database (-db-path) with args; its stdout. Raises on failure."""
+    _check(not paths.test or paths.clipboard_db.is_relative_to(paths.home), "a test reaches a database outside its HOME")
     raise NotImplementedError
 
 
@@ -123,6 +126,8 @@ def store(offer: Offer, settings: Settings, paths: Paths,
     (decoded before, stored again after; their pin ids updated), chmod the db 0600, touch
     <runtime>/clip.changed. `run(*args, data=)` runs cliphist (default: cliphist(); tests pass a
     fake)."""
+    _check(settings.max_items >= 50, "maxItems below the schema minimum")
+    _check(not paths.test or paths.clipboard_db.is_relative_to(paths.home), "a test writes a database outside its HOME")
     raise NotImplementedError
 
 
@@ -133,3 +138,9 @@ def main(argv: list[str]) -> int:
     """aptus-clip-store: read the offer, decide, store (0 also when the offer is skipped);
     `pin <id>` / `unpin <id>`: change the pins."""
     raise NotImplementedError
+
+
+def _check(cond: object, message: str) -> None:
+    """Invariants (phase 6): a broken one is a bug, never user input."""
+    if not cond:
+        raise AssertionError(f"store invariant: {message}")

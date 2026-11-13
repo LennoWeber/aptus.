@@ -22,7 +22,11 @@
 //   in pins; order pinned (pin order) then the rest as listed.
 // The Clip entries of `cliphist list` output with the pinned ids: pinned first (pin order), then
 // newest first.
-function parseList(text, pins) { throw new Error("not implemented") }
+function parseList(text, pins) {
+    invariant(typeof text === "string", "text is not a string")
+    invariant(Array.isArray(pins), "pins is not a list")
+    throw new Error("not implemented")
+}
 // TODO(phase): /^\[\[ binary data (.+?) (\w+) (\d+)x(\d+) \]\]$/ → { size, format, width, height
 //   }.
 // An image preview line's { format, size, width, height }, or null for text.
@@ -32,12 +36,21 @@ function parseImage(preview) { throw new Error("not implemented") }
 function parsePins(text) { throw new Error("not implemented") }
 // TODO(phase): JSON.stringify({ v: 1, ids }).
 // clip-pins.json's text for ids.
-function pinsText(ids) { throw new Error("not implemented") }
+function pinsText(ids) {
+    invariant(Array.isArray(ids) && ids.every(function (i) { return /^[0-9]+$/.test(i) }), "pin ids are cliphist numbers")
+    throw new Error("not implemented")
+}
 // TODO(phase): count lines ending in one of {};=() and lines starting with 2+ spaces or a tab; ≥
 //   min indicators (each kind counts once).
 // The text looks like code (§7).
-function looksLikeCode(text, min) { throw new Error("not implemented") }
+function looksLikeCode(text, min) {
+    invariant(min > 0, "min must be positive")
+    throw new Error("not implemented")
+}
 // TODO(phase): image → 'Image · w × h'; text → first non-empty line, whitespace collapsed, ≤ 200
 //   chars.
 // The row title of a clip entry (first line, whitespace collapsed; images: "Image · 640 × 480").
 function title(entry) { throw new Error("not implemented") }
+
+// Invariants (phase 6): they throw "clip invariant: …".
+function invariant(cond, message) { if (!cond) throw new Error("clip invariant: " + message) }

@@ -24,6 +24,7 @@ from typing import Any, TextIO
 def respond(q: str, now: datetime) -> dict[str, Any]:
     """The answer to one query without its seq: bases, then units, then dates and time zones,
     then arithmetic; {"kind": "none"} when none applies or a limit refused it."""
+    _check(now.tzinfo is not None, "now must be timezone-aware")
     raise NotImplementedError
 
 
@@ -31,6 +32,7 @@ def respond(q: str, now: datetime) -> dict[str, Any]:
 #   seq, **respond(q, now)}.
 def handle(line: str, now: datetime) -> dict[str, Any]:
     """One request line → one answer object (with seq; -1 for a malformed line)."""
+    _check(now.tzinfo is not None, "now must be timezone-aware")
     raise NotImplementedError
 
 
@@ -48,3 +50,9 @@ def main(argv: list[str]) -> int:
     """`aptus-calc` serves JSON lines; `aptus-calc <query…>` prints one answer's title and exits
     (1 when there is none)."""
     raise NotImplementedError
+
+
+def _check(cond: object, message: str) -> None:
+    """Invariants (phase 6): a broken one is a bug, never user input."""
+    if not cond:
+        raise AssertionError(f"cli invariant: {message}")

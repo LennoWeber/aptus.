@@ -40,7 +40,10 @@ var PRIVATE_FLAGS = [
 //   = Array.from(entry.command); actions mapped to { id, name, icon, command }.
 // The App record of a DesktopEntry-like object (id, name, genericName, comment, icon, keywords,
 // categories, execString, runInTerminal, workingDirectory, startupClass, noDisplay, actions).
-function record(entry) { throw new Error("not implemented") }
+function record(entry) {
+    invariant(entry && typeof entry.id === "string" && entry.id !== "", "a desktop entry without id")
+    throw new Error("not implemented")
+}
 // TODO(phase): skip noDisplay and entries without a name; sort by name (localeCompare).
 // App records of every shown entry, sorted by name.
 function records(entries) { throw new Error("not implemented") }
@@ -52,27 +55,44 @@ function stripFieldCodes(exec) { throw new Error("not implemented") }
 function executable(exec) { throw new Error("not implemented") }
 // TODO(phase): '' + s.replace(/'/g, "'\\''") + ''.
 // A POSIX shell single-quoted word.
-function shQuote(s) { throw new Error("not implemented") }
+function shQuote(s) {
+    invariant(typeof s === "string", "shQuote of a non-string")
+    throw new Error("not implemented")
+}
 // TODO(phase): per UTF-8 byte: printable ASCII except " and \ as is, else \ddd decimal escape;
 //   wrapped in double quotes.
 // A Lua string literal (double-quoted, decimal escapes).
-function luaString(s) { throw new Error("not implemented") }
+function luaString(s) {
+    invariant(typeof s === "string", "luaString of a non-string")
+    throw new Error("not implemented")
+}
 // TODO(phase): systemd-escape-like: [A-Za-z0-9:_.] kept, others \xNN; 'app-aptus-' + id + '-' +
 //   random.
 // The systemd unit name: "app-aptus-<id escaped for systemd>-<random hex>".
-function unitName(id, random) { throw new Error("not implemented") }
+function unitName(id, random) {
+    invariant(/^[0-9a-f]{4,}$/.test(random), "random is not hex")
+    throw new Error("not implemented")
+}
 // TODO(phase): words = action ? action.command : app.command; terminal app →
 //   terminalCommand(joined words); cmd = words.map(shQuote).join(' '); scopes → systemd-run --user
 //   --scope --slice=app.slice --unit=<unitName> --quiet -- <cmd>.
 // The Launch for an app (or one of its desktop actions), with files/URIs to open (Open with ▸:
 // placed at the exec line's %f/%F/%u/%U, appended when it has none; [] none). opts: { scopes: bool, random: string,
 // systemdRun: string (the program path) }.
-function launchCommand(app, actionId, uris, opts) { throw new Error("not implemented") }
+function launchCommand(app, actionId, uris, opts) {
+    invariant(app && Array.isArray(app.command) && app.command.length > 0, "an app without command")
+    invariant(Array.isArray(uris), "uris is not a list")
+    invariant(!opts.scopes || (typeof opts.systemdRun === "string" && opts.systemdRun !== ""), "scopes without a systemd-run path")
+    throw new Error("not implemented")
+}
 // TODO(phase): TERMINAL [--class=cls] -e sh -c '<cmd>; exec "${SHELL:-sh}"' when hold, else
 //   TERMINAL -e sh -c '<cmd>'.
 // A command in a terminal: hold → the terminal stays open after it ends (Commands: Enter);
 // cls → a window class (the scratch terminal).
-function terminalCommand(cmd, hold, cls) { throw new Error("not implemented") }
+function terminalCommand(cmd, hold, cls) {
+    invariant(typeof cmd === "string" && cmd.trim() !== "", "an empty command")
+    throw new Error("not implemented")
+}
 // TODO(phase): first PRIVATE_FLAGS entry whose match is contained in the lower-case id.
 // The private-window flag for a browser desktop id ("" none known).
 function privateFlag(browserId) { throw new Error("not implemented") }
@@ -83,4 +103,10 @@ function resolveAlias(aliases, query) { throw new Error("not implemented") }
 //   id's last dotted part; sort by focusHistoryId ascending.
 // The windows of an app (class equal to its startupClass or id, case-insensitive), most recently
 // focused first.
-function windowsOf(app, windows) { throw new Error("not implemented") }
+function windowsOf(app, windows) {
+    invariant(Array.isArray(windows), "windows is not a list")
+    throw new Error("not implemented")
+}
+
+// Invariants (phase 6): they throw "apps invariant: …".
+function invariant(cond, message) { if (!cond) throw new Error("apps invariant: " + message) }

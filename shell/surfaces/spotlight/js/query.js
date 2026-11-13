@@ -52,14 +52,23 @@ function scopeById(id) { throw new Error("not implemented") }
 //   path row comes from parsePath on '/' + rest).
 // The scope a field text engages as typed: { scope: id, rest: string } when `text` starts with a
 // scope prefix (`/ : > + ?` alone or before more text; `v` only followed by a space), else null.
-function detectScope(text) { throw new Error("not implemented") }
+function detectScope(text) {
+    invariant(typeof text === "string", "text is not a string")
+    throw new Error("not implemented")
+}
 
 // TODO(phase): trim-start; long = /\n/ or length > opts.longChars; in the everything scope: `= ` → mode calc,
 //   `ws ` / `ws` → workspaces, parseWeb → web; patterns only in the everything scope (calc also
 //   in mode calc); verb = first folded word; folded = Fold.fold(text).
 // Parse the field text in a scope into a Parsed record. opts: { webShortcuts: { key: url },
 // longChars: int (longQueryChars), home: string ($HOME, for `~` paths) }.
-function parse(text, scope, opts) { throw new Error("not implemented") }
+function parse(text, scope, opts) {
+    invariant(typeof text === "string", "text is not a string")
+    invariant(scope === "" || scopeById(scope) !== null, "unknown scope")
+    invariant(opts && typeof opts.longChars === "number" && opts.longChars > 0, "opts.longChars missing")
+    invariant(opts && typeof opts.home === "string" && opts.home.charAt(0) === "/", "opts.home is not absolute")
+    throw new Error("not implemented")
+}
 
 // TODO(phase): digits with an operator or unit word, `0x`/`0b`/`0o`, `% of`, a function name + number (sqrt
 //   2), `days until|since`, `today ±`, `week N`, `HH:MM in`, `time in`; never for a lone number
@@ -92,16 +101,34 @@ function parseUrl(text) { throw new Error("not implemented") }
 // TODO(phase): starts with `~/` or `~` alone → home + rest; starts with `/` and has no spaces at the end → as
 //   is; else null.
 // `~/…`, `/…` (absolute; `./…` is not a path): the expanded path.
-function parsePath(text, home) { throw new Error("not implemented") }
+function parsePath(text, home) {
+    invariant(typeof home === "string" && home.charAt(0) === "/", "home is not absolute")
+    throw new Error("not implemented")
+}
 // TODO(phase): first word (folded) is a key of shortcuts and more text follows → { key, url: shortcuts[key],
 //   terms: rest }.
 // TODO(phase): colour.js hexToRgb / hexToOklab → oklabToOklch for oklch; hsl via the standard
 //   formulas (hexToHsl, hslToHex below).
 // The colour preview's rows (§7): [{ label: 'HEX'|'RGB'|'HSL'|'OKLCH', value }] (CSS syntax).
-function colourFormats(hex) { throw new Error("not implemented") }
+function colourFormats(hex) {
+    invariant(/^#[0-9a-f]{6}$/.test(hex), "not a canonical #rrggbb")
+    throw new Error("not implemented")
+}
 // TODO(phase): the CSS formulas; h 0…360, s and l 0…100 rounded to 1 decimal.
 // "#rrggbb" ↔ [h, s, l].
-function hexToHsl(hex) { throw new Error("not implemented") }
-function hslToHex(h, s, l) { throw new Error("not implemented") }
+function hexToHsl(hex) {
+    invariant(/^#[0-9a-fA-F]{6}$/.test(hex), "not a #rrggbb colour")
+    throw new Error("not implemented")
+}
+function hslToHex(h, s, l) {
+    invariant(h >= 0 && h <= 360 && s >= 0 && s <= 100 && l >= 0 && l <= 100, "hsl out of range")
+    throw new Error("not implemented")
+}
 // A web shortcut: `<key> <terms>` with key in webShortcuts: { key, url, terms }, else null.
-function parseWeb(text, shortcuts) { throw new Error("not implemented") }
+function parseWeb(text, shortcuts) {
+    invariant(shortcuts !== null && typeof shortcuts === "object", "webShortcuts is not a map")
+    throw new Error("not implemented")
+}
+
+// Invariants (phase 6): they throw "query invariant: …".
+function invariant(cond, message) { if (!cond) throw new Error("query invariant: " + message) }

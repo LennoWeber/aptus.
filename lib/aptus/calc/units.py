@@ -69,6 +69,8 @@ def parse_conversion(q: str) -> Conversion | None:
 # TODO(phase): (v·f_src + o_src − o_dst) / f_dst in Decimal with prec 30.
 def convert(value: Decimal, source: Unit, target: Unit) -> Decimal:
     """The value in another unit of the same dimension; CalcError across dimensions."""
+    _check(source.dimension == target.dimension, "conversion across dimensions")
+    _check(source.factor > 0 and target.factor > 0, "a unit without factor")
     raise NotImplementedError
 
 
@@ -86,3 +88,9 @@ def base_answer(q: str) -> Answer | None:
     """`0x1f`, `0b1010`, `0o17`, `255 in hex|bin|oct|dec`: kind "base", the preview lists all four
     bases; None when the query is not one."""
     raise NotImplementedError
+
+
+def _check(cond: object, message: str) -> None:
+    """Invariants (phase 6): a broken one is a bug, never user input."""
+    if not cond:
+        raise AssertionError(f"units invariant: {message}")
