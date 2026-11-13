@@ -2579,3 +2579,20 @@ open); the overview unloads after its exit; P-09 numbers and the 07 §12 overvie
 screenshots at 1920 × 1080, dark and light (switcher with 5+ cards, overview with 3 workspaces and
 a filter typed, a rename, a drag, the scratch terminal), compared with overview.md;
 `hyprctl configerrors` empty; no shell-log line above `info`.
+
+### Phase 2 · structures (2026-11-13)
+
+**What.** The data shapes, no behaviour: `services/js/switcher.js` and
+`surfaces/overview/js/overview.js` hold only their header (item, state, event, effect, geometry;
+card, layout, window rect, selection, filter result, drop). Properties added: `Switcher.qml`
+(`mru`, `phase`, `items`, `index`, `monitor`; the stub functions stay), `SwitcherStrip.qml`
+(`items`, `index`, `badges`, `_geometry`, `_highlightX`, `_scroll`, `_model`, `_leaving`),
+`Overview.qml` (`pillRects`, `query`, `selection`, `renaming`, `monitorRecord`, `layout`, `cards`,
+`windowsByCard`, `filter`, `progress`, `_drop`, `_scroll`, `_drag`, `_flyFrom`, `_openedAt`).
+New types, properties and signals only: `SwitcherCard`, `OverviewCard`, `OverviewWindow`,
+`OverviewState` (singleton, `monitors`); both qmldirs list them. `tests/e2e/s7win.py`:
+`CLASS_PREFIX` and the `S7Window` record (named so that pytest does not collect it as a test
+class).
+
+**Checked.** `tests/lint.sh`: 158 files, 0 warnings (the unused `qs.components` imports of the new
+types dropped until phase 7 needs them); `s7win.py` parses.

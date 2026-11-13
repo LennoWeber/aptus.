@@ -1,2 +1,5 @@
 module qs.surfaces.overview
 Overview 1.0 Overview.qml
+OverviewCard 1.0 OverviewCard.qml
+OverviewWindow 1.0 OverviewWindow.qml
+singleton OverviewState 1.0 OverviewState.qml
