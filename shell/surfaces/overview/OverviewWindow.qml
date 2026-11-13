@@ -23,23 +23,30 @@ Item {
     property bool focused: false
     property bool matched: false
     property bool dimmed: false
-    // It is being dragged: the proxy follows the pointer, this one stays faint in its card.
+    // The overview drags this window (Overview._drag.address): the proxy follows the pointer,
+    // this one stays faint in its card.
     property bool dragging: false
     // The thumbnails show (overview.thumbDelay after the open starts).
-    property bool shown: false
+    property bool thumbShown: false
 
     // A click: go to the window. A middle click: close it (05 §4).
     signal clicked()
     signal middleClicked()
-    // A drag past Tokens.dragThreshold: started, moved, released (scene coordinates of the pointer).
+    // A drag past Tokens.dragThreshold: started, moved, released (overview coordinates of the
+    // pointer).
     signal dragStarted(real x, real y)
     signal dragMoved(real x, real y)
     signal dragEnded(real x, real y)
 
     // The thumbnail has a captured frame (else the app icon shows).
     readonly property bool _hasThumb: false
-    // Where the press started (scene coordinates) and whether it became a drag.
+    // Where the press started (overview coordinates) and whether it went past the threshold.
     property real _pressX: 0
     property real _pressY: 0
-    property bool _dragging: false
+    property bool _pastThreshold: false
+
+    // The press handling: the threshold, then dragStarted / dragMoved / dragEnded, else a click.
+    function _pressed(x: real, y: real): void { throw new Error("not implemented"); }
+    function _moved(x: real, y: real): void { throw new Error("not implemented"); }
+    function _released(x: real, y: real): void { throw new Error("not implemented"); }
 }

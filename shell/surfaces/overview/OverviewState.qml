@@ -1,6 +1,7 @@
 pragma Singleton
 // What each monitor's overview shows now, for `aptus msg shell state` (the e2e tests): written by
-// the Overview while it is loaded, removed when it unloads. Nothing in the shell reads it.
+// the Overview while it is loaded, removed when it unloads (an entry exists only then). Nothing in
+// the shell reads it.
 // Owner: S7.
 import QtQuick
 import Quickshell
@@ -8,8 +9,12 @@ import Quickshell
 Singleton {
     id: root
 
-    // Monitor name → { loaded: true, query, card: int, window: string, renaming: int,
-    // cards: [workspace id, 0 for "new"], matches: int, elsewhere: { monitor, count } | null,
-    // dragging: string (address, "" none) }.
+    // Monitor name → { open: bool, query, card: int (selected workspace id; 0 new, −1 none),
+    // address: string (selected window, "" none), renaming: int (−1 none), cards: [workspace id,
+    // 0 for "new"], matches: int, elsewhere: { monitor, count } | null, dragging: string
+    // (address, "" none), live: int (live thumbnails) }.
     property var monitors: ({})
+
+    // Set or remove (entry null) a monitor's entry.
+    function set(monitor: string, entry: var): void { throw new Error("not implemented"); }
 }

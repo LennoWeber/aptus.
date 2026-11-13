@@ -2596,3 +2596,79 @@ class).
 
 **Checked.** `tests/lint.sh`: 158 files, 0 warnings (the unused `qs.components` imports of the new
 types dropped until phase 7 needs them); `s7win.py` parses.
+
+### Phase 2 review (fresh subagent, the phase-2 diff only)
+
+No must-fix; eight should-fix, six nits. All taken, in the phase-3 commit (the same files):
+1. `Switcher.mru` duplicated Hypr's `_focusOrder` (same event, same `bumpFocus`): dropped; Hypr
+   gets a readonly `focusOrder` (shared commit, phase 7).
+2. `selection.card` was an index into `cards` while rename, drag and drop used workspace ids (a
+   drop on "new" or an emptied workspace shifts indices): every card reference is now a workspace
+   id, `NEW` (0) for "new", `NONE` (−1) for none.
+3. Drawer → Choreographed fades and lifts the whole root from `contentDelay`, which breaks M-14
+   (cards must leave the pills at t = 0): Overview sets `choreographed: false`, `opacity: 1`,
+   `transform: []` and has its own `_fieldShown` / `_thumbShown`.
+4. The monitor record's units: x, y logical, width, height physical, windows logical; the
+   logical monitor size comes from the Overview item (rotation needs no handling). Header fixed.
+5. Closing a window (Q, middle click) bypassed the state machine: event `close` and effect
+   `closeWindow` added.
+6. A leaving switcher card had no record once it left `Switcher.items`: switcher.js `rows`
+   (`[{ address, item, leaving }]`, `rowsFor`, `dropRow`), the strip's `_rows`; `_leaving` gone.
+7. `OverviewWindow.dragging` / `_dragging`: the public one is set from `Overview._drag.address`,
+   the private one is `_pastThreshold`; `shown` / `thumbsShown` → `thumbShown` on both types.
+8. `OverviewCard.cardWidth/cardHeight` duplicated the slot: dropped; the header defines the slot
+   (the body, overview coordinates, scroll applied; the label below it).
+9. Drag naming: `_drag.from` / `to` like a drop; −1 is "none" everywhere (`renaming` too).
+10. `OverviewCard._nameNow` (a computing binding) and `renameCancelled` dropped: Esc reaches
+    the overview's `back()`, which cancels a rename.
+11. `SwitcherCard.index` (clashes with a delegate's `index`) → `position`; `badge` →
+    `workspaceBadge`.
+12. Item fields: `workspaceLabel` dropped (the badge shows the workspace number), `hidden` is
+    Hyprland's flag only (capture failure is the card's `_hasThumb`), `fullscreen` dropped.
+13. `OverviewState.loaded` dropped (an entry exists only while loaded); `selection.window` →
+    `address`.
+14. `next` / `prev` events always carry the snapshot candidates; step() uses them only when idle,
+    so Switcher.qml never decides by phase.
+
+### Phase 3 · signatures (2026-11-13)
+
+**What.** Every function with its doc comment and a body that throws "not implemented":
+- `switcher.js` (imports hypr.js): constants `PHASES`, `EVENTS`, `SCOPES`; `idle`, `itemsFor`,
+  `spansWorkspaces`, `step`, `wrap`, `nextOfApp`, `without`, `rowsFor`, `dropRow`, `geometry`,
+  `cardX`.
+- `overview.js` (imports hypr.js): `NEW`, `NONE`, `DIRECTIONS`; `cardLabel`, `cardsFor`,
+  `layoutFor`, `cardIndex`, `contentWidth`, `slotRect`, `scrollFor`, `windowRects`,
+  `readingOrder`, `matches`, `filterFor`, `navigate`, `initialSelection`, `firstFree`,
+  `dropTarget`, `digitWorkspace`, `lerpRect`, `pillRect`.
+- `Switcher.qml`: `pick`, `cycleApp`, `closeWindow`, `summary`, `_apply`, `_snapshot`,
+  `_onWindows` (next/previous/commit/cancel keep their stub bodies until phase 7, the shortcuts
+  call them).
+- `SwitcherStrip.qml`: `back`, `_onKey`, `_syncRows`, `_dropRow`, `_rowX`; `SwitcherCard`
+  signal `exited` (qmllint: `left` shadows Item's final member).
+- `Overview.qml`: `back`, `_activate`, `_moveFocusedHere`, `_goToWorkspace`, `_goToWindow`,
+  `_jumpElsewhere`, `_startRename`, `_finishRename`, `_closeWindow`, `_onKey`, `_dragStart`,
+  `_dragMove`, `_dragEnd`, `_publish`; `OverviewWindow._pressed/_moved/_released`;
+  `OverviewState.set`.
+- `tests/e2e/s7win.py`: `S7Window` (`client`, `address`, `workspace`, `focus`, `to_workspace`,
+  `close`), `spawn`, `close_all`, `active`, `switcher`, `overview`, `surface_open`, `type_text`,
+  `chord`, `drag`, `headless` (context manager), `shot`; `SHOT_MODE`, `SHOT_POSITION`.
+
+**Shared signatures (written in phase 7, each its own `S7 shared` commit):** `Hypr.focusOrder`
+(readonly, the MRU), `Hypr.toplevel(address)` (the `HyprlandToplevel` for `ScreencopyView`),
+`Hypr.refreshWindows()` (the clients once on open), `Hypr.focusMonitor(name)`; `Field.keyFilter`
+(`function(event): bool`, called before the TextInput handles a key); `Bar`/`WorkspaceStrip`
+`lent: bool` (pills hidden while the overview is loaded); `bar.js syncIds(model, ids, key)` (the
+key's name, default `wsId`; the switcher's rows sync by address); `Ipc` summaries `switcher`
+(`Switcher.summary()`) and `overview` (`OverviewState.monitors`); `Shortcuts` (`overview` out of
+`notBuilt`); `vpointer.py drag X0 Y0 X1 Y1 W H [HOLD_MS]`; tokens `surfaces.overview.newCardWidth`,
+`liveThumbMax`, `thumbRefreshMs` (P-09's fallback).
+
+**Planned tests:** `tst_switcherlogic.qml` (items and MRU, scope, scratch, badges, every state
+transition incl. commit while idle, wrap, app cycling, without, rows, geometry and scroll),
+`tst_overviewlogic.qml` (cards, labels, layout at 1920 × 1080, slots and scroll, window rects incl.
+floating order, fullscreen and clamping, reading order, filter incl. elsewhere, navigation,
+initial selection, firstFree in each monitor arrangement, drop target, digits, lerp, pill rects);
+e2e `test_s7_switcher.py`, `test_s7_overview.py`, `test_s7_scratch.py`, `test_s7_monitors.py`,
+`test_s7_budgets.py`.
+
+**Checked.** `tests/lint.sh` 0 warnings; `s7win.py` parses.
