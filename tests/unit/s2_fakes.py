@@ -159,7 +159,8 @@ def hyprland(home: Path, tmp: Path, signature: str = "aptus-test-sig") -> FakeHy
     s.listen(64)
     threading.Thread(target=_answer_ok, args=(s, d / "requests.log"), daemon=True).start()
     (d / "hyprland.lock").write_text(f"{proc.pid}\nwayland-test\n")
-    full = dict(os.environ, HYPRLAND_INSTANCE_SIGNATURE=signature, XDG_SESSION_ID="2")
+    full = dict(os.environ, HYPRLAND_INSTANCE_SIGNATURE=signature, XDG_SESSION_ID="2",
+                WAYLAND_DISPLAY="wayland-test")      # as hyprland.lock says (aptus-clipd, S4)
     return FakeHyprland(proc, s, signature, full)
 
 
