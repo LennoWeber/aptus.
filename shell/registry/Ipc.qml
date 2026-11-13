@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Io
 import qs.core
 import qs.services
+import qs.surfaces.spotlight
 import "../core/js/config.js" as ConfigLib
 
 Scope {
@@ -37,7 +38,15 @@ Scope {
             progress: { items: Progress.items.map(i => ({ id: i.id, fraction: i.fraction, cancellable: i.cancellable })) },
             media: { players: Media.players.length, active: Media.active ? Media.active.dbusName : "" },
             privacy: { mic: Privacy.mic.length, camera: Privacy.camera.length, screencast: Privacy.screencast },
-            bar: { strips: Hypr.monitors.reduce((o, m) => { o[m.name] = Hypr.stripFor(m.name).pills.map(p => p.id); return o; }, {}) }
+            bar: { strips: Hypr.monitors.reduce((o, m) => { o[m.name] = Hypr.stripFor(m.name).pills.map(p => p.id); return o; }, {}) },
+            // S4: Spotlight's state and 07 §12 timings, and its services (counts only, no contents)
+            spotlight: SpotlightState.summary(),
+            clipboard: { available: Clipboard.available, loaded: Clipboard.loaded, entries: Clipboard.entries.length,
+                         pins: Clipboard.pins.length },
+            calc: { ready: Calc.ready, pending: Calc.pending },
+            files: { recent: Files.recent.length, plocateUsable: Files.plocateUsable, searching: Files.searching },
+            frecency: { loaded: Frecency.loaded, revision: Frecency.revision },
+            apps: { entries: Apps.entries.length }
         };
     }
     // The answer of a service's IPC functions until its stage fills it (07 §7: never an empty answer).
@@ -90,7 +99,7 @@ Scope {
     IpcHandler {
         target: "spotlight"
         function open(query: string, scope: string): string {
-            return SurfaceManager.open("spotlight", { query: query || "", scope: scope || "" }) ? "ok" : "error: spotlight not opened";
+            return SurfaceManager.open("spotlight", { query: query || "", scope: scope || "", t0: Date.now() }) ? "ok" : "error: spotlight not opened";
         }
     }
 
