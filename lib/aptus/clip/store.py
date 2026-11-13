@@ -9,6 +9,9 @@ entries the store trimmed, keeps the database 0600 and touches <runtime>/clip.ch
 
 It is also the only writer of clip-pins.json: `aptus-clip-store pin <id>` / `unpin <id>` (run by
 the shell) and the re-store both change it under an flock on the pins file.
+
+`aptus-clip-store watch` is the aptus-clipd unit's command (aptus-session step 6, 02 §7): it
+becomes `wl-paste --watch aptus-clip-store` on the unit's WAYLAND_DISPLAY.
 """
 from __future__ import annotations
 
@@ -264,11 +267,13 @@ def _wl_list_types(paths: Paths) -> tuple[str, ...]:
 
 def main(argv: list[str]) -> int:
     """aptus-clip-store: read the offer, decide, store (0 also when the offer is skipped);
-    `pin <id>` / `unpin <id>`: change the pins."""
+    `pin <id>` / `unpin <id>`: change the pins; `watch`: become the watcher."""
     setup = log.setup_tool("clip-store")
     if setup is None:
         return 3
     paths, logger = setup
+    if argv == ["watch"]:
+        return watch(paths, os.environ, os.execv)
     try:
         if argv[:1] in (["pin"], ["unpin"]):
             if len(argv) != 2 or not (argv[1].isascii() and argv[1].isdigit()):
@@ -287,6 +292,20 @@ def main(argv: list[str]) -> int:
     except Exception as e:          # a failed store must not take wl-paste --watch down
         logger.error("%s: %s", type(e).__name__, e)
         return 1
+
+
+def watch(paths: Paths, env: Mapping[str, str], execv: Callable[[str, list[str]], object]) -> int:
+    """`aptus-clip-store watch`: exec `wl-paste --watch <bin>/aptus-clip-store` (text and images:
+    wl-paste offers each selection change). Under APTUS_TEST only the test bin's wl-paste. 1 when
+    there is no wl-paste or no WAYLAND_DISPLAY (the unit then fails and the history stays as it
+    is); execv returns only in tests."""
+    exe = system.tool(paths, "wl-paste")
+    if exe is None or not env.get("WAYLAND_DISPLAY"):
+        print("aptus-clip-store watch: " + ("no wl-paste" if exe is None else "no WAYLAND_DISPLAY"),
+              file=sys.stderr)
+        return 1
+    execv(exe, [exe, "--watch", str(paths.bin / "aptus-clip-store")])
+    return 0
 
 
 def _check(cond: object, message: str) -> None:

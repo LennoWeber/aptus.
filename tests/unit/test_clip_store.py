@@ -230,3 +230,20 @@ def test_pin_ids_are_ascii_digits():
     with pytest.raises(AssertionError):
         store.set_pinned(p, "²", True)
     assert store.main(["pin", "١٢"]) == 2
+
+
+def test_watch_execs_wl_paste_from_the_test_bin_only():
+    """`aptus-clip-store watch` (the aptus-clipd unit) becomes `wl-paste --watch
+    aptus-clip-store`; under APTUS_TEST only with the test bin's wl-paste, and never without a
+    display."""
+    p = paths_mod.get()
+    seen = []
+    execv = lambda exe, argv: seen.append(argv)        # noqa: E731
+    assert store.watch(p, {"WAYLAND_DISPLAY": "wayland-9"}, execv) == 1 and seen == []
+    p.test_bin.mkdir(parents=True, exist_ok=True)
+    fake = p.test_bin / "wl-paste"
+    fake.write_text("#!/bin/sh\nexit 0\n")
+    fake.chmod(0o755)
+    assert store.watch(p, {}, execv) == 1 and seen == []
+    assert store.watch(p, {"WAYLAND_DISPLAY": "wayland-9"}, execv) == 0
+    assert seen == [[str(fake), "--watch", str(p.bin / "aptus-clip-store")]]
