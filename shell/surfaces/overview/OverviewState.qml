@@ -15,9 +15,10 @@ Singleton {
     // (address, "" none), live: bool (the thumbnails capture live, P-09) }.
     property var monitors: ({})
 
-    // Set or remove (entry null) a monitor's entry.
+    // Set or remove (entry null) a monitor's entry. Removing "" (an overview that never
+    // published) changes nothing.
     function set(monitor: string, entry: var): void {
-        if (monitor === "") throw new Error("overview invariant: an OverviewState entry without a monitor");
+        if (monitor === "" && entry !== null) throw new Error("overview invariant: an OverviewState entry without a monitor");
         throw new Error("not implemented");
     }
 }

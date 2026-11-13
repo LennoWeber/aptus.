@@ -37,6 +37,8 @@
 //                                `index`: close that window (the card stays until "gone"),
 //             "gone"             a window of the list closed: address,
 //     items?: [item], monitor?: string, index?: int, address?: string }
+// A next/prev while idle with no items, or with monitor "" (Hypr's focused monitor is "" for a
+// moment after a workspace or fullscreen change), stays idle: nothing to switch, nowhere to open.
 // While idle, every event but next/prev changes nothing: the release bind's "commit" fires on
 // every Alt release, a "threshold" can be stale after a "disarm", "closed"/"gone" may arrive late.
 // An "opened" while not shown (a late queued open, an IPC open) closes the surface again.
@@ -106,6 +108,7 @@ function spansWorkspaces(items) {
 function step(state, event) {
     checkState(state)
     checkEvent(event)
+    // TODO(phase): next/prev while idle with no items or monitor "" stays idle (see the header).
     // TODO(phase): the result: checkState(result.state), every effect a known kind with its fields.
     throw new Error("not implemented")
 }
@@ -158,7 +161,9 @@ function dropRow(rows, address) {
 // maxWidth the caller passes tokens with maxWidth lowered to the room inside the frame.
 function geometry(count, index, tokens) {
     checkTokens(tokens)
-    invariant(isInt(count) && count >= 0 && isInt(index) && index >= -1 && index < Math.max(1, count), "geometry(" + count + ", " + index + ")")
+    // index may run ahead of count: the rows follow the items a moment later (SwitcherStrip).
+    invariant(isInt(count) && count >= 0 && isInt(index) && index >= -1, "geometry(" + count + ", " + index + ")")
+    // TODO(phase): index clamped to count − 1.
     // TODO(phase): the result: width ≤ maxWidth, 0 ≤ scroll ≤ contentWidth − the visible width.
     throw new Error("not implemented")
 }
@@ -174,7 +179,7 @@ function cardX(i, tokens) {
 // and the tokens are checked; Hyprland's records are taken as they come (a missing field reads as
 // empty, never refused).
 function invariant(cond, message) { if (!cond) throw new Error("switcher invariant: " + message) }
-function isInt(n) { return typeof n === "number" && Math.floor(n) === n }
+function isInt(n) { return typeof n === "number" && isFinite(n) && Math.floor(n) === n }
 
 // A list of items: objects with a string address, the addresses unique.
 function checkItems(items) {
@@ -222,7 +227,8 @@ function checkRows(rows) {
     var seen = {}
     for (var i = 0; i < rows.length; i++) {
         var r = rows[i]
-        invariant(r && typeof r.address === "string" && r.address !== "" && typeof r.leaving === "boolean" && r.item, "row " + i + " malformed")
+        invariant(r && typeof r.address === "string" && r.address !== "" && typeof r.leaving === "boolean" && r.item
+                  && r.item.address === r.address, "row " + i + " malformed")
         invariant(!seen[r.address], "row " + r.address + " twice")
         seen[r.address] = true
     }

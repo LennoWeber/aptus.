@@ -23,10 +23,12 @@ NotchMode {
     // keeps the selection centred.
     // TODO(phase): geometry(_rows.length, index): leaving cards keep their room until their row
     // goes, so the bulge does not shrink under a card still fading. Phase 5: maxWidth lowered to
-    // the monitor's room inside the frame (5 cards overflowed a 931 px monitor).
+    // the monitor's room inside the frame (5 cards overflowed a 931 px monitor), but at least
+    // cardPitch + padding (a monitor not yet sized gives 0).
     readonly property var _geometry: ({ width: 0, height: 0, contentWidth: 0, scroll: 0 })
     // The selection wash's x in content coordinates (follows the selected card on spring.snappy).
-    // TODO(phase): binds cardX(index) with a SnappySpring Behavior (M-13).
+    // TODO(phase): binds cardX(max(0, index)) with a SnappySpring Behavior (M-13); index is −1
+    // while the strip leaves after a commit or cancel.
     property real _highlightX: 0
     // The content's scroll offset (animated toward _geometry.scroll).
     // TODO(phase): binds _geometry.scroll with a Behavior (standard, surfaces.switcher.selectMs).

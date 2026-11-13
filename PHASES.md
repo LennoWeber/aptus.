@@ -2851,3 +2851,29 @@ the postconditions):
   `test_invariants_reject_broken_state` (19 + 20 refusals), run now and pass.
 
 How it was checked: qmllint 0 warnings (158 files); both test files pass with qmltestrunner.
+
+### Phase 6 review (fresh subagent, the phase-6 diff only)
+
+The reviewer saw the goal, the phase-6 rules and `git show 50f9842`; it confirmed the scope
+(checks, comments and markers only; every stub keeps its throw; no TODO removed) and that all 39
+refusals hit the check they aim at. Findings and what was done:
+1. *must* `geometry` refused `index ≥ count`, but the strip's rows follow the items a moment later
+   (`geometry(0, 1)` on the first evaluation): only `index ≥ −1` is checked; phase 7 clamps.
+2. *must* Hypr's focused monitor is `""` for a tick after a workspace or fullscreen change: a
+   next/prev while idle with monitor `""` (or no items) stays idle (header + marker).
+3. *should* `cardX(index)` while the strip leaves with index −1: the marker says `max(0, index)`.
+4. *should* the strip's maxWidth is at least `cardPitch + padding` (a monitor not yet sized).
+5. *should* `firstFree` no longer refuses a monitor missing from Hyprland's list (no fixed ids).
+6. *should* `layoutFor` clamps degenerate sizes so its result always passes `checkLayout` (marker).
+7. *should* `OverviewState.set("", null)` (an overview that never published) is a no-op.
+8. *should* `navigate` checks that the selection names a card of `cards` and a window of its
+   order (reconcile stays lenient).
+9. *should* positive controls: `test_invariants_take_legal_calls` in both files (idle no-ops,
+   next without items or monitor, empty lists, NONE with no cards, slotRect of one card, a
+   spring overshoot in lerpRect, a portrait layout, an unknown monitor in firstFree).
+10–13. *nits* `isInt` rejects Infinity; overview checks numbers with `isNum` (no coercion);
+   `checkSelection` refuses a card below NONE; `checkRows` checks `item.address`.
+14. tokens: `newCardWidth`, `liveThumbMax`, `thumbRetryMs` landed in the shared commit 3738300.
+
+How it was checked: both logic tests pass (2 + 2 functions; 22 + 26 refusals, 12 + 11 accepted
+calls); qmllint below.

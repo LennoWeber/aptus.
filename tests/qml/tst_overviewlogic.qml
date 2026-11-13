@@ -23,6 +23,30 @@ TestCase {
         return false
     }
 
+    // No invariant refuses the call (it may still throw for another reason, e.g. a stub).
+    function accepts(f) {
+        try { f() } catch (e) { return String(e.message).indexOf("overview invariant:") !== 0 }
+        return true
+    }
+
+    function test_invariants_take_legal_calls() {
+        const none = { card: -1, address: "" }
+        verify(accepts(() => O.cardIndex([], 1)))
+        verify(accepts(() => O.navigate(none, "right", [], {})))
+        verify(accepts(() => O.navigate({ card: 1, address: "0x1" }, "down", cards, { 1: ["0x1"] })))
+        verify(accepts(() => O.navigate({ card: 0, address: "" }, "left", cards, {})))
+        // reconcile takes a stale selection (its card gone)
+        verify(accepts(() => O.reconcile({ card: 7, address: "0x9" }, cards, cards, {})))
+        verify(accepts(() => O.slotRect(layout, 1, 0, 0)))
+        verify(accepts(() => O.scrollFor(layout, 0, -1)))
+        // the drop's spring overshoots
+        verify(accepts(() => O.lerpRect({ x: 0, y: 0, width: 10, height: 4 }, { x: 5, y: 5, width: 30, height: 20 }, 1.03)))
+        // a portrait monitor, and a monitor that Hyprland's list does not know yet
+        verify(accepts(() => O.layoutFor(1080, 1920, geo, t, 330)))
+        verify(accepts(() => O.firstFree([], cards, ["eDP-1"], "DP-1")))
+        verify(accepts(() => O.dropTarget(layout, cards, 0, -40, 2000)))
+    }
+
     function test_invariants_reject_broken_state() {
         // layout inputs
         verify(refuses(() => O.layoutFor(0, 1080, geo, t, 330)))
@@ -44,7 +68,12 @@ TestCase {
         verify(refuses(() => O.navigate({ card: 1, address: "" }, "left", cards, { 1: "0x1" })))
         // the rest
         verify(refuses(() => O.windowRects([], null, 0, layout, t, 10)))
-        verify(refuses(() => O.firstFree([], cards, ["eDP-1"], "DP-1")))
+        verify(refuses(() => O.firstFree([], cards, ["eDP-1"], null)))
+        verify(refuses(() => O.navigate({ card: 4, address: "" }, "left", cards, {})))
+        verify(refuses(() => O.navigate({ card: 1, address: "0x2" }, "up", cards, { 1: ["0x1"] })))
+        verify(refuses(() => O.navigate({ card: -5, address: "" }, "up", cards, {})))
+        verify(refuses(() => O.lerpRect({ x: 0, y: 0, width: 1, height: 1 }, { x: 0, y: 0, width: 1, height: 1 }, "0.5")))
+        verify(refuses(() => O.dropTarget(layout, cards, 0, null, 3)))
         verify(refuses(() => O.matches({ title: "a" }, "", null)))
         verify(refuses(() => O.digitWorkspace(1)))
         verify(refuses(() => O.lerpRect({ x: 0, y: 0, width: -1, height: 0 }, { x: 0, y: 0, width: 1, height: 1 }, 0.5)))

@@ -79,7 +79,8 @@ function layoutFor(width, height, geo, tokens, drop) {
     invariant(geo && geo.barHeight > 0 && geo.edge >= 0 && geo.padding >= 0 && geo.labelGap >= 0 && geo.labelHeight > 0, "layoutFor geometry incomplete")
     checkTokens(tokens)
     invariant(drop > geo.barHeight, "the dropped edge " + drop + " above the bar")
-    // TODO(phase): the result passes checkLayout.
+    // TODO(phase): degenerate sizes are clamped (row.x ≤ width / 2, row.width ≥ 1: the overview is
+    // created before its size arrives), so the result always passes checkLayout.
     throw new Error("not implemented")
 }
 
@@ -163,6 +164,11 @@ function navigate(selection, direction, cards, order) {
     invariant(DIRECTIONS.indexOf(direction) >= 0, "unknown direction " + direction)
     checkCards(cards)
     checkOrder(order)
+    // reconcile() has run after every change of the cards and the order, so the selection is one
+    // of theirs (reconcile itself takes stale selections).
+    invariant(selection.card === NONE || cards.some(function (c) { return c.id === selection.card }), "navigate from card " + selection.card + ", which is gone")
+    invariant(selection.address === "" || (order[selection.card] || []).indexOf(selection.address) >= 0,
+              "navigate from window " + selection.address + ", which is not on card " + selection.card)
     // TODO(phase): the result passes checkSelection and names a card (or NONE without cards).
     throw new Error("not implemented")
 }
@@ -199,7 +205,8 @@ function reconcile(selection, previousCards, cards, order) {
 function firstFree(workspaces, cards, monitorNames, monitor) {
     invariant(Array.isArray(workspaces) && Array.isArray(monitorNames), "firstFree without workspaces or monitors")
     checkCards(cards)
-    invariant(monitorNames.indexOf(monitor) >= 0, "firstFree on an unknown monitor " + monitor)
+    // a monitor missing from monitorNames (Hyprland's list lags a hotplug) has no fixed ids
+    invariant(typeof monitor === "string", "firstFree without a monitor")
     // TODO(phase): the result is ≥ 1, has no window and is no card.
     throw new Error("not implemented")
 }
@@ -208,7 +215,7 @@ function firstFree(workspaces, cards, monitorNames, monitor) {
 function dropTarget(layout, cards, scroll, x, y) {
     checkLayout(layout)
     checkCards(cards)
-    invariant(scroll >= 0 && isFinite(x) && isFinite(y), "dropTarget at " + x + ", " + y + " scrolled " + scroll)
+    invariant(scroll >= 0 && isNum(x) && isNum(y), "dropTarget at " + x + ", " + y + " scrolled " + scroll)
     throw new Error("not implemented")
 }
 
@@ -222,7 +229,8 @@ function digitWorkspace(text) {
 function lerpRect(a, b, t) {
     checkRect(a)
     checkRect(b)
-    invariant(isFinite(t), "lerpRect at " + t)
+    // t may overshoot 1 a little (the drop's spring)
+    invariant(isNum(t), "lerpRect at " + t)
     throw new Error("not implemented")
 }
 
@@ -241,7 +249,8 @@ function pillRect(pillRects, card, layout) {
 // the cards and the selection are checked; Hyprland's records are taken as they come (clamped
 // into the card, never refused).
 function invariant(cond, message) { if (!cond) throw new Error("overview invariant: " + message) }
-function isInt(n) { return typeof n === "number" && Math.floor(n) === n }
+function isNum(n) { return typeof n === "number" && isFinite(n) }
+function isInt(n) { return isNum(n) && Math.floor(n) === n }
 
 // Tokens.surfaces.overview as layout and windows read them.
 function checkTokens(t) {
@@ -271,7 +280,7 @@ function checkCards(cards) {
 
 // A selection: a card id (NEW, NONE or a workspace) and a window address ("" for the card).
 function checkSelection(s) {
-    invariant(s && isInt(s.card) && typeof s.address === "string", "selection malformed")
+    invariant(s && isInt(s.card) && s.card >= NONE && typeof s.address === "string", "selection malformed")
     invariant(s.card >= 1 || s.address === "", "a window selected on card " + s.card)
 }
 
@@ -283,5 +292,5 @@ function checkOrder(order) {
 
 // A rect with finite numbers and no negative size.
 function checkRect(r) {
-    invariant(r && isFinite(r.x) && isFinite(r.y) && r.width >= 0 && r.height >= 0, "rect malformed")
+    invariant(r && isNum(r.x) && isNum(r.y) && isNum(r.width) && isNum(r.height) && r.width >= 0 && r.height >= 0, "rect malformed")
 }
