@@ -17,4 +17,8 @@ Singleton {
     function stop(id: string): void { Log.info("service.timers", "stop: not available yet"); }
     function extend(id: string, ms: real): void { Log.info("service.timers", "extend: not available yet"); }
     function togglePause(id: string): void { Log.info("service.timers", "togglePause: not available yet"); }
+    // S4 Spotlight (spotlight.md §4): an alarm at "HH:MM" today (tomorrow when past), and a
+    // stopwatch.
+    function alarm(at: string, label: string): void { Log.info("service.timers", "alarm: not available yet"); }
+    function stopwatch(label: string): void { Log.info("service.timers", "stopwatch: not available yet"); }
 }
