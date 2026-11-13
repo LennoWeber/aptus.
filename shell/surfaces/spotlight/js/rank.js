@@ -91,7 +91,8 @@ function asciiMap(text) {
 }
 
 // Match a folded query against one text: the best of exact, prefix, word start or acronym,
-// substring and fuzzy subsequence (fewer gaps score higher, between fuzzyMin and fuzzyMax).
+// substring and fuzzy subsequence from a word start (fewer gaps score higher, between fuzzyMin
+// and fuzzyMax).
 // `scores` is w.matchScores. Returns { score, kind, ranges } (ranges in `text`) or null.
 function matchText(query, text, scores) {
     invariant(typeof query === "string" && typeof text === "string", "query and text must be strings")
@@ -116,9 +117,13 @@ function matchText(query, text, scores) {
     var at = ft.indexOf(query)
     if (at >= 0) return { score: scores.substring, kind: "substring", ranges: toRanges(span(at, query.length), fm, text) }
     if (query.length < 2) return null
-    // fuzzy: the greedy subsequence; each break between matched characters is a gap
-    var positions = [], from = 0
-    for (var c = 0; c < query.length; c++) {
+    // fuzzy: the greedy subsequence from a word start (`code` never matches inside "Record
+    // region"); each break between matched characters is a gap
+    var first = -1
+    for (var st = 0; st < starts.length && first < 0; st++) if (ft.charAt(starts[st]) === query.charAt(0)) first = starts[st]
+    if (first < 0) return null
+    var positions = [first], from = first + 1
+    for (var c = 1; c < query.length; c++) {
         if (query.charAt(c) === " ") continue
         var j = ft.indexOf(query.charAt(c), from)
         if (j < 0) return null

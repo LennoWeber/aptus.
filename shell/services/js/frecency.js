@@ -17,76 +17,135 @@
 // boostMax · (1 − e^(−Σ weights)); the global boost globalMax · (1 − e^(−Σ weights)) over all
 // choices of the result.
 .import "fold.js" as Fold
-
 var DAY_MS = 86400000
 
-// TODO(phase): { v: 1, results: {}, prefixes: {}, hidden: [] }.
 // An empty store.
-function empty() { throw new Error("not implemented") }
-// TODO(phase): obj.v === 1 else empty(); keep string-keyed arrays of finite numbers; hidden only
-//   strings; then prune.
+function empty() { return { v: 1, results: {}, prefixes: {}, hidden: [] } }
+// A list of finite timestamps (anything else dropped).
+function times(list) {
+    if (!Array.isArray(list)) return []
+    return list.filter(function (t) { return typeof t === "number" && isFinite(t) && t > 0 })
+}
 // A store from parsed JSON (anything malformed dropped, old entries pruned); `empty()` for junk.
-function normalise(obj, now, w) { throw new Error("not implemented") }
-// TODO(phase): drop t < now − frecencyDropDays · DAY_MS, keep the last frecencyKeepTimestamps
-//   sorted ascending, remove empty lists and empty prefix maps.
+function normalise(obj, now, w) {
+    var s = empty()
+    if (!obj || typeof obj !== "object" || obj.v !== 1) return s
+    var k
+    if (obj.results && typeof obj.results === "object")
+        for (k in obj.results) if (k.indexOf(":") > 0) s.results[k] = times(obj.results[k])
+    if (obj.prefixes && typeof obj.prefixes === "object")
+        for (var p in obj.prefixes) {
+            var m = obj.prefixes[p]
+            if (!m || typeof m !== "object" || Array.isArray(m)) continue
+            s.prefixes[p] = {}
+            for (k in m) if (k.indexOf(":") > 0) s.prefixes[p][k] = times(m[k])
+        }
+    if (Array.isArray(obj.hidden))
+        s.hidden = obj.hidden.filter(function (h, i, a) { return typeof h === "string" && h !== "" && a.indexOf(h) === i })
+    return prune(s, now, w)
+}
+// One timestamp list pruned: newer than `oldest`, sorted ascending, the last `keep`.
+function pruneList(list, oldest, keep) {
+    var out = list.filter(function (t) { return t >= oldest })
+    out.sort(function (a, b) { return a - b })
+    return out.length > keep ? out.slice(out.length - keep) : out
+}
 // Drop timestamps older than frecencyDropDays and empty entries; cap each list.
-function prune(store, now, w) { throw new Error("not implemented") }
-// TODO(phase): Fold.fold(query.trim()).slice(0, frecencyPrefixChars); "" when shorter than that.
+function prune(store, now, w) {
+    invariant(store && store.v === 1, "not a store")
+    invariant(w.frecencyDropDays > 0 && w.frecencyKeepTimestamps > 0, "frecency tokens missing")
+    var oldest = now - w.frecencyDropDays * DAY_MS
+    var keep = w.frecencyKeepTimestamps
+    var k
+    for (k in store.results) {
+        store.results[k] = pruneList(store.results[k], oldest, keep)
+        if (store.results[k].length === 0) delete store.results[k]
+    }
+    for (var p in store.prefixes) {
+        var m = store.prefixes[p]
+        for (k in m) {
+            m[k] = pruneList(m[k], oldest, keep)
+            if (m[k].length === 0) delete m[k]
+        }
+        if (Object.keys(m).length === 0) delete store.prefixes[p]
+    }
+    return store
+}
 // The frecency prefix of a query (its first frecencyPrefixChars folded characters; "" when
 // shorter).
-function prefixKey(query, w) { throw new Error("not implemented") }
-// TODO(phase): push now to results[id]; prefixKey non-empty → prefixes[key][id]; prune that id's
-//   lists; return store.
+function prefixKey(query, w) {
+    var f = Fold.fold(String(query || "").trim())
+    return f.length < w.frecencyPrefixChars ? "" : f.substring(0, w.frecencyPrefixChars)
+}
 // Record a choice of `id` after typing `query` (also with an empty query: global only).
 function record(store, id, query, now, w) {
     invariant(store && store.v === 1, "not a store")
     invariant(typeof id === "string" && id.indexOf(":") > 0, "not a row id")
     invariant(typeof now === "number" && now > 0, "now missing")
-    throw new Error("not implemented")
+    var keep = w.frecencyKeepTimestamps, oldest = now - w.frecencyDropDays * DAY_MS
+    store.results[id] = pruneList((store.results[id] || []).concat([now]), oldest, keep)
+    var key = prefixKey(query, w)
+    if (key !== "") {
+        var m = store.prefixes[key] = store.prefixes[key] || {}
+        m[id] = pruneList((m[id] || []).concat([now]), oldest, keep)
+    }
+    return store
 }
-// TODO(phase): Σ Math.pow(0.5, (now − t) / DAY_MS / frecencyHalfLifeDays).
 // Σ 0.5^(age_days / halfLife) over timestamps.
-function weightSum(times, now, w) {
-    invariant(Array.isArray(times), "times is not a list")
+function weightSum(list, now, w) {
+    invariant(Array.isArray(list), "times is not a list")
     invariant(w.frecencyHalfLifeDays > 0, "half-life missing")
-    throw new Error("not implemented")
+    var s = 0
+    for (var i = 0; i < list.length; i++) s += Math.pow(0.5, Math.max(0, now - list[i]) / DAY_MS / w.frecencyHalfLifeDays)
+    return s
 }
-// TODO(phase): times = prefixes[prefixKey(query)][id] || []; frecencyBoostMax · (1 −
-//   exp(−weightSum)).
 // The prefix boost of `id` for `query` (0 … frecencyBoostMax).
 function boost(store, id, query, now, w) {
     invariant(store && store.v === 1, "not a store")
-    throw new Error("not implemented")
+    var key = prefixKey(query, w)
+    if (key === "" || !store.prefixes[key] || !store.prefixes[key][id]) return 0
+    return w.frecencyBoostMax * (1 - Math.exp(-weightSum(store.prefixes[key][id], now, w)))
 }
-// TODO(phase): frecencyGlobalMax · (1 − exp(−weightSum(results[id]))).
 // The global boost of `id` (0 … frecencyGlobalMax).
 function globalBoost(store, id, now, w) {
     invariant(store && store.v === 1, "not a store")
-    throw new Error("not implemented")
+    var list = store.results[id]
+    if (!list) return 0
+    return w.frecencyGlobalMax * (1 - Math.exp(-weightSum(list, now, w)))
 }
-// TODO(phase): ids by their newest timestamp descending, filtered by prefix, first n (hidden
-//   excluded).
 // The ids chosen most recently (newest first), optionally only those starting with `prefix`.
 function recentIds(store, n, prefix) {
     invariant(n >= 0, "n is negative")
-    throw new Error("not implemented")
+    var ids = []
+    for (var k in store.results)
+        if ((!prefix || k.indexOf(prefix) === 0) && store.hidden.indexOf(k) < 0) ids.push(k)
+    var last = function (k) { var l = store.results[k]; return l.length ? l[l.length - 1] : 0 }
+    ids.sort(function (a, b) { return last(b) - last(a) })
+    return ids.slice(0, n)
 }
-// TODO(phase): ids by weightSum descending, filtered by prefix, first n (hidden excluded).
 // The ids by global weight (heaviest first), only those starting with `prefix` ("app:").
 function topIds(store, n, prefix, now, w) {
     invariant(n >= 0, "n is negative")
-    throw new Error("not implemented")
+    var ids = [], weight = {}
+    for (var k in store.results) {
+        if ((prefix && k.indexOf(prefix) !== 0) || store.hidden.indexOf(k) >= 0) continue
+        ids.push(k)
+        weight[k] = weightSum(store.results[k], now, w)
+    }
+    ids.sort(function (a, b) { return weight[b] - weight[a] || (a < b ? -1 : 1) })
+    return ids.slice(0, n)
 }
-// TODO(phase): add to hidden once.
 // Hide / show a result; whether it is hidden.
 function hide(store, id) {
     invariant(typeof id === "string" && id !== "", "no id")
-    throw new Error("not implemented")
+    if (store.hidden.indexOf(id) < 0) store.hidden.push(id)
+    return store
 }
-// TODO(phase): remove from hidden.
-function unhide(store, id) { throw new Error("not implemented") }
-// TODO(phase): hidden.indexOf(id) >= 0 (a small list).
-function isHidden(store, id) { throw new Error("not implemented") }
+function unhide(store, id) {
+    store.hidden = store.hidden.filter(function (h) { return h !== id })
+    return store
+}
+function isHidden(store, id) { return store.hidden.indexOf(id) >= 0 }
 
 // Invariants (phase 6): they throw "frecency invariant: …".
 function invariant(cond, message) { if (!cond) throw new Error("frecency invariant: " + message) }

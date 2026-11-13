@@ -245,7 +245,7 @@ function actionRows(query, parsed, ctx) {
                               risk: e.risk, confirm: e.confirm,
                               enter: act("run-action", "Run", { id: e.id, arg: argValue }),
                               shift: e.shift ? act("run-action-shift", e.shift.label, { id: e.id, arg: argValue }) : null,
-                              frecency: !c.arg || FRECENT_ARGS.indexOf(e.arg) >= 0, data: e }),
+                              frecency: !c.arg || c.arg.text === "" || FRECENT_ARGS.indexOf(e.arg) >= 0, data: e }),
                         c.match, c.verbHit, query, ctx))
     }
     return out
@@ -301,10 +301,11 @@ function withTone(chars, tone) {
     invariant(tone >= 0 && tone <= 5, "tone out of range")
     var base = String(chars).replace(TONES, "")
     if (tone === 0) return base
-    var cps = Array.from(base)
-    var first = cps.shift()
-    if (cps.length && cps[0] === "️") cps.shift()
-    return first + String.fromCodePoint(0x1F3FA + tone) + cps.join("")
+    var hi = base.charCodeAt(0)
+    var n = hi >= 0xD800 && hi <= 0xDBFF ? 2 : 1                 // the first code point (a surrogate pair)
+    var rest = base.substring(n)
+    if (rest.charAt(0) === "\uFE0F") rest = rest.substring(1)    // the modifier replaces the presentation selector
+    return base.substring(0, n) + "\uD83C" + String.fromCharCode(0xDFFA + tone) + rest
 }
 function clipRows(query, sources, ctx) {
     var out = []
