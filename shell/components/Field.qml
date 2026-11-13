@@ -14,6 +14,9 @@ Item {
     property bool password: false
     property string glyph: ""
     readonly property Item input: textInput
+    // Asked first for every key the input gets (function(event) → bool, true = taken): an owner
+    // that gives keys a meaning before they type (the overview's digits, Ctrl+Delete).
+    property var keyFilter: null
     signal accepted()
     signal edited(string text)
 
@@ -77,6 +80,10 @@ Item {
         onAccepted: root.accepted()
         onTextEdited: root.edited(text)
         Keys.onPressed: event => {
+            if (root.keyFilter && root.keyFilter(event)) {
+                event.accepted = true;
+                return;
+            }
             if (event.key === Qt.Key_Backspace && (event.modifiers & Qt.ControlModifier)) {
                 root.clear();
                 event.accepted = true;
