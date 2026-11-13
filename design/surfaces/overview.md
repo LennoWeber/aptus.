@@ -42,7 +42,9 @@ scratch workspace are included with a `terminal` badge.
 - Selected card: `current` wash, thumbnail lifts 2 px; workspace number badge (`micro`) at the
   thumbnail's top-left on every card when windows span workspaces.
 - Thumbnails: `ScreencopyView` of the toplevel, captured once when the switcher opens (not live) to
-  keep it light (probe P-09); minimised/hidden windows show the app icon on `raised`.
+  keep it light (probe P-09), scaled to cover the thumbnail (centred, cropped); minimised/hidden
+  windows show the app icon on `raised`. A capture that ends because the window resized meanwhile
+  starts again (once at once, then after `thumbRetryMs`).
 
 ### Implementation of Alt
 Hyprland binds `ALT, Tab` → `global aptus:switcher-next` and `ALT SHIFT, Tab` →
@@ -83,6 +85,9 @@ workspaces, name workspaces.
   horizontally with the selected card kept visible.
 - Inside a card, each window is drawn at its real position and size × the card scale, as a live
   `ScreencopyView` (live while the overview is open, probe P-09) with radius 10 × scale (min 4).
+  With more than `liveThumbMax` (10) windows on this monitor the thumbnails are captured once on
+  open and again after the window resizes; only the selected window stays live (P-09: a 1 s
+  refresh per window cost as much as live capture).
   Floating windows above tiled ones, as on screen.
 - The active workspace's card has a 2 px accent ring; the focused window inside it a 1.5 px accent
   ring.
@@ -120,6 +125,8 @@ Workspace names: `~/.local/state/aptus/workspaces.json`, applied with `renamewor
   search with no match here offers "3 matches on DP-1" (Enter jumps there).
 - A fullscreen window: drawn filling its card, with a `fullscreen` badge.
 - Thumbnail capture failing (protocol missing): app icon centred on the window's rectangle.
+- A capture ending because the window resized while captured (a tiled neighbour opened):
+  Quickshell logs a warning and emits nothing; the window's size change restarts the capture.
 
 ## 3. Scratch terminal (`Super+minus`)
 

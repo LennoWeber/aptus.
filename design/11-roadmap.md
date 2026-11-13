@@ -16,7 +16,7 @@ has a fallback that is already designed.
 | P-06 | kitty honours `KITTY_CONFIG_DIRECTORY` with a symlink mirror (relative `include`s resolve inside the mirror) | kitty in Hyprland shows aptus colours, in Umbriel Noctalia's | lease `themes/noctalia.conf` (tracked in dotfiles, D-03) | S2 |
 | P-07 | Ghostty reloads its config on `SIGUSR2` | live colour change | next start | S2 |
 | P-08 | Layer blur behind `aptus-shell` with `ignore_alpha` on the UHD 630 | frame time + < 2 ms | glass setting hidden | S11 |
-| P-09 | `ScreencopyView` of toplevels: once for the switcher, live for ≤ 10 windows in the overview | 60 fps held, < 40 MB extra | overview thumbnails captured on open, refreshed every 1 s | S7 |
+| P-09 | `ScreencopyView` of toplevels: once for the switcher, live for ≤ 10 windows in the overview | 60 fps held, < 40 MB extra | overview thumbnails captured on open, refreshed every 1 s (S7: once on open and after a resize, the selected window live; see probes.md) | S7 |
 | P-10 | `ALT + Alt_L` release bind reaches the shell while the switcher holds the keyboard | commit on release in 100 tries | commit on `Enter`, click, or a 1.2 s pause | S7 |
 | P-11 | One full-monitor Overlay layer with a changing input mask: clicks outside the mask reach windows; `keyboardFocus` None ↔ Exclusive without remapping | no stuck pointer or keyboard in 30 min of use | one layer per drawer, each at its maximum size | S1 |
 | P-12 | Killing `qs` while locked keeps Hyprland locked, and the restarted shell re-locks (`allow_session_lock_restore`) | 10/10 | hyprlock takes over at the first crash while locked | S6 |

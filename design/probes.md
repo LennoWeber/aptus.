@@ -281,3 +281,51 @@ property, so a `FontLoader` must not have the id `font`.)
   names the other server otherwise).
 
 **Path:** no doctor check is needed (it was the fallback if another server could take the name).
+
+## P-09 · `ScreencopyView` of toplevels — **pass for ≤ 10 windows; a cheaper fallback above** (2026-11-13, nested, S7)
+
+A nested session with a headless output `S7SHOT` (1920 × 1080 @ 60), kitty test windows that print
+at about 60 Hz on three workspaces, the S7 shell. Numbers from the shell's perf log (07 §12), its
+`/proc/<pid>/smaps_rollup` and `stat`, and a frame counter on the overview's window (probe only).
+
+| Case | Result |
+|---|---|
+| overview open, 10 live captures | 60 fps held; shell CPU ≈ 370 ms/s while open, ≈ 0 closed |
+| memory | Pss + 10 MB on the first open (components compiled), + 0–1 MB on later opens (< 40 MB) |
+| first frame, captures created with the overview | 18–30 ms (over the 16.7 ms budget) |
+| first frame, windows created after the first `frameSwapped` | 3–11 ms after open (created → frame 11–13 ms warm, 26–35 ms cold) |
+| thumbnails (first content) | 32–78 ms warm (budget 120 ms); 253–354 ms on the very first, cold open |
+| 11–13 windows, `live: false` + `captureFrame()` every 1 s each (the designed fallback) | ≈ 40 fps, ≈ 300 ms/s CPU: a one-shot capture costs ≈ 23 ms CPU, no saving over live |
+| the same without a periodic refresh | 0 fps at rest, ≈ 0 CPU, thumbnails 44–66 ms |
+| the overview open on an empty monitor | 0 fps at rest |
+| switcher (one-shot captures, 5–10 cards) | thumbnails within the strip's entrance |
+
+Two behaviours of Quickshell 0.3.2's `ScreencopyView`:
+- It paints aspect-fit inside its own size; the switcher sizes it from `sourceSize` to cover its
+  thumbnail.
+- A capture whose window resizes meanwhile (a tiled neighbour opens) ends with
+  `WARN … Ending recording due to screencopy failure` and no `stopped` signal; `captureFrame()`
+  without a context logs "Cannot capture frame, as no recording context is ready". Both are
+  Quickshell's warnings. aptus restarts the capture when the window's size changes (the
+  `Hypr.windows` record), once at once and then after `thumbRetryMs`.
+
+**Path:** live captures for ≤ `liveThumbMax` (10) windows on the monitor, created one turn after
+the overview's first frame. Above that, captured once on open and after a resize, with the
+selected window live (overview.md §2); the 1 s refresh of 11-roadmap is not used.
+
+## P-10 · the `ALT + Alt_L` release bind while the switcher holds the keyboard — **pass, with a focus replay** (2026-11-13, nested, S7)
+
+- Lenno's real `hyprland.lua` (read only) binds no `Alt+Tab`, `Super+Tab` or `Super+minus`, so the
+  aptus binds act inside the nested window.
+- Automated (the binds fired with `hl.dsp.global`, as virtual keyboards trigger no binds):
+  `switcher-next`, wait for the strip, `Tab` typed into it with `wtype`, `switcher-commit`. The
+  commit arrives, but the focus dispatched while the shell's exclusive-keyboard layer still holds
+  the keyboard is refused; when the layer lets go, Hyprland refocuses the window focused before
+  (socket2: `activewindow>>,` then the old window). Without a fix 1 of 100 commits focused the
+  selection; `Qt.callLater` before the dispatch does not help.
+- Fix (`Hypr.focusWindow`): remember the wanted window for 500 ms; the first focus change to
+  another window in that time dispatches the focus once more. With it: 100 of 100.
+- The physical release (hold Alt, Tab twice, let go) is a manual check for Lenno (PHASES.md S7).
+
+**Path:** commit on the `Alt_L` release as designed; `Enter`, a click and `Esc` work as well. The
+1.2 s pause fallback is not used.
