@@ -53,6 +53,9 @@ FUNCTIONS = ("sqrt", "cbrt", "abs", "round", "floor", "ceil", "ln", "log", "log2
 CONSTANTS = ("pi", "e", "tau")
 
 
+# TODO(phase): limits.max_input first; replace ×·→*, ÷→/, −→-, ^→**, ',' between digits → '.',
+#   'x' between numbers → '*'; `(\d+(?:\.\d+)?)% of (expr)` → '(a/100*(b))'; trailing `n%` →
+#   '(n/100)'; `fn number` → 'fn(number)'; only [0-9.+\-*/%() a-z_] may remain.
 def normalise(q: str) -> str:
     """The query as a Python expression: × · ÷ − ^ and `,` decimal marks replaced, `15% of 80` and
     `x%` rewritten, implicit calls (`sqrt 2`) parenthesised. Raises CalcError for anything that is
@@ -60,17 +63,27 @@ def normalise(q: str) -> str:
     raise NotImplementedError
 
 
+# TODO(phase): ast.parse(expr, mode='eval'); count nodes and depth; walk: Expression, BinOp (Add
+#   Sub Mult Div FloorDiv Mod Pow), UnaryOp (UAdd USub), Constant (int/float as Decimal(str(v))),
+#   Call (Name in FUNCTIONS, one arg, no keywords), Name in CONSTANTS; everything else CalcError;
+#   Pow: |exponent| ≤ max_exponent and the estimated digits (log10|base|·exp) ≤ max_digits;
+#   division by zero → CalcError; decimal localcontext(prec=precision, traps
+#   Overflow/InvalidOperation → CalcError).
 def evaluate(expr: str, limits: Limits = DEFAULT_LIMITS) -> Decimal:
     """Evaluate a normalised expression with the ast walker. Raises CalcError / LimitError."""
     raise NotImplementedError
 
 
+# TODO(phase): normalize(); integral and < 1e15 → full digits; else round to digits significant;
+#   strip trailing zeros; scientific beyond ±1e15 or below 1e-6.
 def format_number(value: Decimal, digits: int) -> str:
     """A result as shown: integers in full (thin-space thousands groups only in titles), others
     rounded to `digits` significant digits, exponent notation beyond ±1e15."""
     raise NotImplementedError
 
 
+# TODO(phase): expr = normalise(q); value = evaluate(expr); Answer('number', '= ' + shown, shown,
+#   plain, pretty expr, detail: hex/bin for integers < 2^64, the exact value when rounded).
 def answer(q: str, limits: Limits = DEFAULT_LIMITS) -> Answer:
     """The arithmetic answer of a query (kind "number"); raises CalcError when it is not one."""
     raise NotImplementedError

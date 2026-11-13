@@ -39,6 +39,10 @@ class Conversion:
     target: Unit | None
 
 
+# TODO(phase): rows per dimension (base units: m, kg, K, B, s, m/s, m², m³): length mm cm m km in
+#   ft yd mi nmi; mass mg g kg t oz lb st; temperature °C °F K (offsets); data b B kB MB GB TB KiB
+#   MiB GiB TiB bit kbit Mbit Gbit; time ms s min h d wk mo(30.436875 d) y(365.2425 d); speed m/s
+#   km/h mph kn; area mm² cm² m² ha km² in² ft² ac; volume ml cl l m³ tsp tbsp cup floz gal pt.
 # The table, built once from (symbol, dimension, factor, offset, names) rows.
 UNITS: tuple[Unit, ...] = ()
 
@@ -46,28 +50,38 @@ UNITS: tuple[Unit, ...] = ()
 CONNECTORS = ("in", "to", "as", "into", "=")
 
 
+# TODO(phase): lower-case lookup in a names dict built once; case-sensitive pairs only for data
+#   (b bit vs B byte) and m/M? (m metre, M not a unit).
 def find(name: str) -> Unit | None:
     """The unit typed as `name` (case-insensitive except where case matters: `MB` vs `Mb` is not
     distinguished, `m` is metre, `min` minute, `mi` mile)."""
     raise NotImplementedError
 
 
+# TODO(phase): regex `^(-?[\d.,]+)\s*([^\d\s].*?)(?:\s+(?:in|to|as|into|=)\s+(.+))?$`; both units
+#   must exist and share the dimension (target optional only when the source has a unit and the
+#   query has more than the number).
 def parse_conversion(q: str) -> Conversion | None:
     """`<number> <unit> [in|to|as <unit>]`; None when the query is not a conversion."""
     raise NotImplementedError
 
 
+# TODO(phase): (v·f_src + o_src − o_dst) / f_dst in Decimal with prec 30.
 def convert(value: Decimal, source: Unit, target: Unit) -> Decimal:
     """The value in another unit of the same dimension; CalcError across dimensions."""
     raise NotImplementedError
 
 
+# TODO(phase): Answer('unit', f'{v} {src} = {r} {dst}', r, r, expr, detail: the same value in the
+#   dimension's 4–6 common units).
 def answer(q: str, digits: int) -> Answer | None:
     """The conversion answer (kind "unit") with the preview listing the dimension's common units;
     None when the query is not a conversion."""
     raise NotImplementedError
 
 
+# TODO(phase): `0x…`/`0b…`/`0o…` literal alone, or `<int> in
+#   hex|bin|oct|dec|binary|octal|decimal`; ints up to 2^128; detail rows dec/hex/bin/oct.
 def base_answer(q: str) -> Answer | None:
     """`0x1f`, `0b1010`, `0o17`, `255 in hex|bin|oct|dec`: kind "base", the preview lists all four
     bases; None when the query is not one."""

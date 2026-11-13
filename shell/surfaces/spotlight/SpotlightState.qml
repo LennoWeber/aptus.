@@ -29,8 +29,11 @@ Singleton {
     // Files answers carry it, and they outlive one Spotlight).
     property int lastSeq: 0
 
+    // TODO(phase): return ++lastSeq.
     // The next keystroke sequence number.
     function nextSeq(): int { throw new Error("not implemented"); }
+    // TODO(phase): { open, monitor, query, scope, rows (first 20), selected, selectedId,
+    //   preview, quickLook, confirmId, openToFrameMs, keyToRowsMs, keyToRowsMaxMs }.
     // The summary as one object (`shell state`: Ipc.serviceSummary's "spotlight").
     function summary(): var { throw new Error("not implemented"); }
 }

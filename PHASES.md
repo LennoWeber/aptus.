@@ -2675,3 +2675,31 @@ separately ("phase 2: review fixes").
 | 13 | naming drift: Calc `error` kind, "type app", `confirmText` vs `confirm`, menu key format, `alt`/`⌥↵` without a source | fixed: no `error` kind; "provider apps"; `confirm`; menu rows use Menu.qml's text keys; `alt` dropped (Alt+Enter acts as Enter: spotlight.md defines none, the brief says "as spotlight.md says") |
 | 14 | the phase-2 note on `clipboard.terminalClasses` is wrong: the schema equals 10-settings | agreed (an inspection filter hid `kitty` and `foot`); no shared change |
 | 15 | Execute repeats Spotlight's monitor/previousWindow; timings twice | Execute binds to Spotlight's values (no own state); timings only in SpotlightState (see 8) |
+
+### Phase 4 · TODO markers (2026-11-13)
+
+**Done.** `TODO(phase): …` markers (how each piece will be built) above every placeholder and every
+property that needs wiring in the owned files: the four spotlight libraries, `fold.js` and the four
+service libraries, the five services, the eleven surface types, the calc package, the clip store
+and the emoji generator (≈ 280 markers). Written with a small generator from per-file specs kept in
+the worktree's ignored `.claude/s4/` (the scratchpad in /tmp was wiped during the pause).
+
+**Shared change points** (no markers in shared files; each becomes its own `S4 shared:` commit
+when phase 7 needs it):
+1. `shell/registry/Shortcuts.qml`: `spotlight` leaves `notBuilt`; the spotlight routes pass
+   `t0: Date.now()` in their args (07 §12 measurement start).
+2. `shell/registry/Ipc.qml`: `spotlight open` passes `t0`; `serviceSummary()` gains
+   `spotlight: SpotlightState.summary()`.
+3. `shell/core/Run.qml`: `stop()` (SIGTERM to the running program; `finished` still comes once)
+   with a `tst_run` case; 07 §2/§6 mention it.
+4. `lib/aptus/session.py`: the `aptus-clipd` transient unit bound to the guard (02 §7), with a unit
+   test; `lib/aptus/paths.py`: `clip_pins`, `clip_cache`.
+5. `shell/surfaces/notch/Notch.qml` (S3's): whether M-09/M-10/M-11 need the mode's `sizeSpring`
+   honoured and the rest group (date, compact activities) faded — decided by the phase-5 probe.
+6. Stubs of other stages Spotlight calls, only if phase 5 shows a gap (e.g. `Timers` alarms and
+   stopwatch, a shell-restart entry point outside the registry): smallest additions, logged.
+
+**Tests to write in phase 7:** `tests/qml/tst_spotlight_{query,rank,providers,actions,frecency,
+files,clip,apps}.qml`, `tests/unit/test_calc_{evaluate,units,dates,cli}.py`,
+`tests/unit/test_clip_store.py`, `tests/unit/test_s4_emoji.py`,
+`tests/e2e/test_s4_{spotlight,clipboard,launch,probes}.py`.

@@ -36,31 +36,50 @@ var PRIVATE_FLAGS = [
     { match: "brave", flag: "--incognito" }
 ]
 
+// TODO(phase): id without .desktop; keywords/categories as arrays (QList → Array.from); command
+//   = Array.from(entry.command); actions mapped to { id, name, icon, command }.
 // The App record of a DesktopEntry-like object (id, name, genericName, comment, icon, keywords,
 // categories, execString, runInTerminal, workingDirectory, startupClass, noDisplay, actions).
 function record(entry) { throw new Error("not implemented") }
+// TODO(phase): skip noDisplay and entries without a name; sort by name (localeCompare).
 // App records of every shown entry, sorted by name.
 function records(entries) { throw new Error("not implemented") }
+// TODO(phase): remove %[fFuUick] tokens (with surrounding space), keep %%→%.
 // The exec line without its field codes (%f %F %u %U %i %c %k; %% stays a percent).
 function stripFieldCodes(exec) { throw new Error("not implemented") }
+// TODO(phase): first word after env and VAR=value words, its basename; quotes respected.
 // The program's basename from an exec line ("env FOO=1 /usr/bin/zen-browser %u" → "zen-browser").
 function executable(exec) { throw new Error("not implemented") }
+// TODO(phase): '' + s.replace(/'/g, "'\\''") + ''.
 // A POSIX shell single-quoted word.
 function shQuote(s) { throw new Error("not implemented") }
+// TODO(phase): per UTF-8 byte: printable ASCII except " and \ as is, else \ddd decimal escape;
+//   wrapped in double quotes.
 // A Lua string literal (double-quoted, decimal escapes).
 function luaString(s) { throw new Error("not implemented") }
+// TODO(phase): systemd-escape-like: [A-Za-z0-9:_.] kept, others \xNN; 'app-aptus-' + id + '-' +
+//   random.
 // The systemd unit name: "app-aptus-<id escaped for systemd>-<random hex>".
 function unitName(id, random) { throw new Error("not implemented") }
+// TODO(phase): words = action ? action.command : app.command; terminal app →
+//   terminalCommand(joined words); cmd = words.map(shQuote).join(' '); scopes → systemd-run --user
+//   --scope --slice=app.slice --unit=<unitName> --quiet -- <cmd>.
 // The Launch for an app (or one of its desktop actions). opts: { scopes: bool, random: string,
 // systemdRun: string (the program path) }.
 function launchCommand(app, actionId, opts) { throw new Error("not implemented") }
+// TODO(phase): TERMINAL [--class=cls] -e sh -c '<cmd>; exec "${SHELL:-sh}"' when hold, else
+//   TERMINAL -e sh -c '<cmd>'.
 // A command in a terminal: hold → the terminal stays open after it ends (Commands: Enter);
 // cls → a window class (the scratch terminal).
 function terminalCommand(cmd, hold, cls) { throw new Error("not implemented") }
+// TODO(phase): first PRIVATE_FLAGS entry whose match is contained in the lower-case id.
 // The private-window flag for a browser desktop id ("" none known).
 function privateFlag(browserId) { throw new Error("not implemented") }
+// TODO(phase): aliases[folded query] with .desktop stripped; "" when none.
 // The desktop id an alias names (spotlight.aliases, case-insensitive), "" none.
 function resolveAlias(aliases, query) { throw new Error("not implemented") }
+// TODO(phase): windows whose class equals (case-insensitive) app.startupClass, app.id or the
+//   id's last dotted part; sort by focusHistoryId ascending.
 // The windows of an app (class equal to its startupClass or id, case-insensitive), most recently
 // focused first.
 function windowsOf(app, windows) { throw new Error("not implemented") }

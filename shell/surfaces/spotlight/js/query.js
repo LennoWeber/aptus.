@@ -41,35 +41,57 @@ var SCOPES = [
 // The everything scope's placeholder (§2).
 var PLACEHOLDER = "Search apps, files, actions…"
 
+// TODO(phase): SCOPES.find(s => s.id === id) || null.
 // The Scope record of an id ("" or unknown: null).
 function scopeById(id) { throw new Error("not implemented") }
 
+// TODO(phase): first char in `/ : > + ?` → that scope, rest = text.slice(1) with one leading space dropped; `v
+//   ` → clipboard; `/` followed by a path-like rest stays the files scope (decision 10, the open-
+//   path row comes from parsePath on '/' + rest).
 // The scope a field text engages as typed: { scope: id, rest: string } when `text` starts with a
 // scope prefix (`/ : > + ?` alone or before more text; `v` only followed by a space), else null.
 function detectScope(text) { throw new Error("not implemented") }
 
+// TODO(phase): trim-start; long = /\n/ or length > opts.longChars; in the everything scope: `= ` → mode calc,
+//   `ws ` / `ws` → workspaces, parseWeb → web; patterns only in the everything scope (calc also
+//   in mode calc); verb = first folded word; folded = Fold.fold(text).
 // Parse the field text in a scope into a Parsed record. opts: { webShortcuts: { key: url },
 // longChars: int (longQueryChars), home: string ($HOME, for `~` paths) }.
 function parse(text, scope, opts) { throw new Error("not implemented") }
 
+// TODO(phase): digits with an operator or unit word, `0x`/`0b`/`0o`, `% of`, a function name + number (sqrt
+//   2), `days until|since`, `today ±`, `week N`, `HH:MM in`, `time in`; never for a lone number
+//   or plain words.
 // The plain-text patterns of §4 (each null/false when the text is not one).
 // Arithmetic, units, bases, dates or time zones: worth asking aptus-calc.
 function looksLikeCalc(text) { throw new Error("not implemented") }
+// TODO(phase): `#rgb`/`#rrggbb` (hex), `rgb(r g b)` / `rgb(r, g, b)` 0..255, `hsl(h s% l%)`; return the
+//   canonical lower-case #rrggbb (core colour.js rgbToHex).
 // `#9acfae`, `#9cf`, `rgb(154 207 174)`, `rgb(154, 207, 174)`, `hsl(…)`: { hex, input }.
 function parseColour(text) { throw new Error("not implemented") }
+// TODO(phase): `<n>s|m|min|h|hr` (also `1h30`, `1h 30m`), optional `timer ` before, the rest is the label;
+//   `alarm H:MM [label]` → at zero-padded; reject 0 and > 24 h.
 // `10m`, `25 min tea`, `timer 25 min tea`, `1h30`: { ms, label, alarm: false };
 // `alarm 7:30 [label]`: { at: "07:30", label, alarm: true }.
 function parseDuration(text) { throw new Error("not implemented") }
+// TODO(phase): folded text === 'stopwatch' (or 'stop watch').
 // `stopwatch`.
 function isStopwatch(text) { throw new Error("not implemented") }
+// TODO(phase): `` → { minutes: 0, intent: '' }; `<n> [intent]` with 1 ≤ n ≤ 600; anything else null.
 // The argument after "focus" (`40`, `40 write the spec`, ""): { minutes (0 = the default
 // length), intent }; the Focus action of js/actions.js parses its argument with it (focus has one
 // home: the catalogue).
 function parseFocus(text) { throw new Error("not implemented") }
+// TODO(phase): scheme http(s)/file → as is; bare `host.tld[/path]` without spaces (tld letters ≥ 2, no `..`) →
+//   'https://' + text; never for a number like 1.5.
 // `https://…`, `http://…`, `github.com/x/y` (a dotted host with a letters-only TLD and a path or
 // nothing after it): the URL with its scheme.
 function parseUrl(text) { throw new Error("not implemented") }
+// TODO(phase): starts with `~/` or `~` alone → home + rest; starts with `/` and has no spaces at the end → as
+//   is; else null.
 // `~/…`, `/…` (absolute; `./…` is not a path): the expanded path.
 function parsePath(text, home) { throw new Error("not implemented") }
+// TODO(phase): first word (folded) is a key of shortcuts and more text follows → { key, url: shortcuts[key],
+//   terms: rest }.
 // A web shortcut: `<key> <terms>` with key in webShortcuts: { key, url, terms }, else null.
 function parseWeb(text, shortcuts) { throw new Error("not implemented") }

@@ -27,30 +27,47 @@ var TEXT_EXT = ["txt", "md", "markdown", "rst", "org", "log", "csv", "tsv", "jso
                 "bash", "zsh", "fish", "lua", "c", "h", "cc", "cpp", "hpp", "rs", "go", "java", "kt", "rb", "pl", "php",
                 "sql", "tex", "bib", "diff", "patch", "service", "desktop", "nix", "vim", "el", "zig", "swift"]
 
+// TODO(phase): regex over <bookmark ...> blocks: href (file:// only, decodeURIComponent),
+//   visited || modified (ISO → ms), mime type; dedupe by path; newest first.
 // The File records of a recently-used.xbel text (only file:// hrefs, decoded), newest first.
 function parseXbel(text, home) { throw new Error("not implemented") }
+// TODO(phase): name = basename, dir = shortDir(parent), mime '' unless known.
 // A File record for a path.
 function fileRecord(path, home, isDir, source, visited) { throw new Error("not implemented") }
+// TODO(phase): replace home with ~; more than 4 components → first two, …, last one.
 // "~/Code/…/design" for a directory (home shortened, middle elided past three components).
 function shortDir(dir, home) { throw new Error("not implemented") }
+// TODO(phase): ~ → home; strip trailing /; dedupe; drop roots inside another root.
 // files.roots with `~` expanded, normalised, without duplicates or roots inside other roots.
 function expandRoots(roots, home) { throw new Error("not implemented") }
+// TODO(phase): path === root or startsWith(root + '/').
 // The path is under one of the roots.
 function underRoots(path, roots) { throw new Error("not implemented") }
+// TODO(phase): entry containing / → expanded prefix match; else any path component equal to the
+//   entry.
 // files.exclude hits the path: an entry with a `/` (after `~` expansion) is a path prefix,
 // anything else a folder name at any depth.
 function excluded(path, excludes, home) { throw new Error("not implemented") }
+// TODO(phase): a component after the root starts with '.'.
 // A component of the path below its root starts with ".".
 function hidden(path, roots) { throw new Error("not implemented") }
+// TODO(phase): keep underRoots && !excluded && (showHidden || !hidden), stop at max.
 // The search hits that stay (roots, excludes, hidden), in input order, at most `max`.
 function filter(paths, opts) { throw new Error("not implemented") }
+// TODO(phase): ['--ignore-case', '--limit', String(limit), '--basename', ...words].
 // plocate's argument list for the query's terms (every word must match: plocate ANDs patterns).
 function plocateArgs(query, limit) { throw new Error("not implemented") }
+// TODO(phase): ['--ignore-case', '--max-depth', d, '--max-results', n, '--absolute-path', '--
+//   color', 'never', (showHidden ? '--hidden' : ''), ...excludes.flatMap(e => ['--exclude', e]),
+//   pattern (words joined by '.*', regex-escaped), ...roots].
 // fd's argument list (case-insensitive, files and folders, hidden per setting, the excludes,
 // every root as a search path).
 function fdArgs(query, roots, excludes, showHidden, w) { throw new Error("not implemented") }
+// TODO(phase): isDir → folder; ext in IMAGE_EXT or mime image/* → image; pdf → pdf; TEXT_EXT or
+//   mime text/* → text; else file.
 // The preview kind of a file record.
 function previewKind(file) { throw new Error("not implemented") }
+// TODO(phase): map by path, newer visited wins, sort by visited desc, slice n.
 // Recent files: aptus-opened files and xbel entries merged by path (newest visit wins), only
 // existing ones are checked later; newest first, at most n.
 function mergeRecent(xbel, opened, n) { throw new Error("not implemented") }

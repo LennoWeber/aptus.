@@ -30,32 +30,44 @@ CLDR_ANNOTATIONS = Path("/usr/share/unicode/cldr/common/annotations/en.xml")
 CLDR_DERIVED = Path("/usr/share/unicode/cldr/common/annotationsDerived/en.xml")
 EMOJI_DATA = Path("/usr/share/unicode/ucd/emoji/emoji-data.txt")
 
+# TODO(phase): ≈ 40 kaomoji: shrug ¯\_(ツ)_/¯, table flip (╯°□°)╯︵ ┻━┻, lenny ( ͡° ͜ʖ ͡°), happy
+#   (◕‿◕), …
 # Kaomoji with their names (searchable like emoji).
 KAOMOJI: tuple[tuple[str, str, tuple[str, ...]], ...] = ()
 
 
+# TODO(phase): xml.etree: <annotation cp=… type=tts> → name; without type → keywords split on ' |
+#   '.
 def parse_annotations(xml_text: str) -> dict[str, tuple[str, tuple[str, ...]]]:
     """CLDR annotations: character sequence → (short name, keywords)."""
     raise NotImplementedError
 
 
+# TODO(phase): lines 'XXXX..YYYY ; Property # …' → expand ranges; Emoji_Presentation ∪
+#   Extended_Pictographic → emoji; Emoji_Modifier_Base → bases.
 def parse_emoji_data(text: str) -> tuple[set[str], set[str]]:
     """emoji-data.txt: (characters with Emoji_Presentation or Extended_Pictographic emoji,
     Emoji_Modifier_Base characters)."""
     raise NotImplementedError
 
 
+# TODO(phase): version from the <identity><version number> or the file path; annotations order
+#   (emoji and symbols); derived: skip sequences containing U+1F3FB..1F3FF; g = 'emoji' when the
+#   first code point is an emoji else 'symbol'; t when the base is a modifier base; then KAOMOJI
+#   with g 'kaomoji'.
 def build(annotations: Path, derived: Path, emoji_data: Path) -> tuple[str, list[Item]]:
     """(CLDR version, the items in CLDR order: annotations, then derived sequences, then
     kaomoji); skin-tone variants (sequences with a modifier) are left out, their bases get t."""
     raise NotImplementedError
 
 
+# TODO(phase): json, one item per line, ensure_ascii False, atomic.write_text.
 def write(version: str, items: list[Item], path: Path) -> None:
     """emoji.json, compact (one item per line), atomically."""
     raise NotImplementedError
 
 
+# TODO(phase): out = argv[0] or paths.shell / 'assets/emoji.json'; build; write; print the count.
 def main(argv: list[str]) -> int:
     """python3 -m aptus.emoji_data [out]: rebuild shell/assets/emoji.json."""
     raise NotImplementedError

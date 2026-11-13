@@ -18,16 +18,26 @@
 // Code heuristic (§7, the mono preview): at least previewCodeIndicatorMin of { a line ending in
 // one of `{};=()`, a line with leading indentation }.
 
+// TODO(phase): split lines, 'id\tpreview' (skip malformed), image via parseImage; pinned = ids
+//   in pins; order pinned (pin order) then the rest as listed.
 // The Clip entries of `cliphist list` output with the pinned ids: pinned first (pin order), then
 // newest first.
 function parseList(text, pins) { throw new Error("not implemented") }
+// TODO(phase): /^\[\[ binary data (.+?) (\w+) (\d+)x(\d+) \]\]$/ → { size, format, width, height
+//   }.
 // An image preview line's { format, size, width, height }, or null for text.
 function parseImage(preview) { throw new Error("not implemented") }
+// TODO(phase): JSON.parse; v 1 and ids array of strings else [].
 // The pinned ids of clip-pins.json's text ([] for junk).
 function parsePins(text) { throw new Error("not implemented") }
+// TODO(phase): JSON.stringify({ v: 1, ids }).
 // clip-pins.json's text for ids.
 function pinsText(ids) { throw new Error("not implemented") }
+// TODO(phase): count lines ending in one of {};=() and lines starting with 2+ spaces or a tab; ≥
+//   min indicators (each kind counts once).
 // The text looks like code (§7).
 function looksLikeCode(text, min) { throw new Error("not implemented") }
+// TODO(phase): image → 'Image · w × h'; text → first non-empty line, whitespace collapsed, ≤ 200
+//   chars.
 // The row title of a clip entry (first line, whitespace collapsed; images: "Image · 640 × 480").
 function title(entry) { throw new Error("not implemented") }

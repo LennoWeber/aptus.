@@ -14,12 +14,20 @@ Item {
     // The Row record (js/providers.js) and its place, from the Repeater's model (the rows array).
     required property var modelData
     required property int index
+    // TODO(phase): icon slot (rowIconSize): AppIcon for icon, Glyph for glyph, Label emoji (Noto
+    //   Color Emoji via Tokens.font('emoji')?) for emoji, Swatch for swatch; title Label
+    //   bodyStrong with StyledText: matched ranges in ink.main, the rest ink.sec (escape the text
+    //   first); subtitle micro ink.meta; trailing: Switch for toggle, Keycap quickKey, or
+    //   typeLabel ink.meta; radius 8; Wash current/hover.
     readonly property var row: modelData
     property bool selected: false
+    // TODO(phase): title becomes row.confirm, glyph 'warning' in Tokens.crit; reverts when
+    //   false.
     // Waiting for the second Enter of a destructive action.
     property bool confirming: false
     // "⌃1" … "⌃9" for the first nine rows, "" otherwise.
     property string quickKey: ""
+    // TODO(phase): opacity 0 → 1 after staggerIndex · Motion.staggerStep (reduced motion: none).
     // Stagger in (a row that was not visible before, M-10), with its delay.
     property bool stagger: false
     property int staggerIndex: 0

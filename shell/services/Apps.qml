@@ -8,6 +8,7 @@ import Quickshell
 Singleton {
     id: root
 
+    // TODO(phase): AJ.records(DesktopEntries.applications.values) in _rebuild.
     // The App records of every shown desktop entry (js/apps.js), rebuilt when the desktop files
     // change (§10: in the background; Spotlight sees them on its next keystroke).
     property var entries: []
@@ -42,24 +43,40 @@ Singleton {
         _byClass[c] = r;        // a cache: no binding reads it
         return r;
     }
+    // TODO(phase): AJ.windowsOf(byId[id], Hypr.windows).
     // S4: launching and running apps (surfaces/spotlight.md §5 Apps, §9 Launching).
     // The open windows of an app (window records, most recently focused first).
     function windowsOf(id: string): var { throw new Error("not implemented"); }
+    // TODO(phase): running && !newInstance → Hypr.focusWindow(most recent); else
+    //   exec(AJ.launchCommand(app, actionId, { scopes: Config.get('apps.launchInScopes'), random,
+    //   systemdRun: _tool('systemd-run') }).cmd).
     // Launch an app (newInstance false and running: focus its most recent window instead); one of
     // its desktop actions with actionId. Records frecency through the caller, not here.
     function launch(id: string, newInstance: bool, actionId: string): void { throw new Error("not implemented"); }
+    // TODO(phase): Hypr.dispatch('hl.dsp.exec_cmd(' + AJ.luaString(cmd) + ')'); under APTUS_TEST
+    //   a missing fake for the program (systemd-run, xdg-open, gio) → Log.warn and no exec.
     // Run a shell command through Hyprland's exec (scoped when apps.launchInScopes; `name` names
     // the scope unit).
     function exec(cmd: string, name: string): void { throw new Error("not implemented"); }
+    // TODO(phase): exec(AJ.terminalCommand(cmd, true, '')).
     // `> cmd` (§5 Commands): in a new terminal window that stays open; in the background with a
     // toast of the exit status and last output line; in the scratch terminal.
     function runInTerminal(cmd: string): void { throw new Error("not implemented"); }
+    // TODO(phase): Run sh -c cmd (a Run per call, destroyed after); finished →
+    //   SurfaceManager.post('toast', { summary: cmd, body: 'exit n · last line', glyph }).
     function runInBackground(cmd: string): void { throw new Error("not implemented"); }
+    // TODO(phase): exec(AJ.terminalCommand(cmd, true, 'aptus.scratch')) and Hypr.toggleScratch()
+    //   when the scratch workspace is not shown.
     function runInScratch(cmd: string): void { throw new Error("not implemented"); }
+    // TODO(phase): privateWindow → the default browser's desktop id (xdg-settings get default-
+    //   web-browser, cached) + AJ.privateFlag; else exec(xdg-open url).
     // Open a URL in the default browser (xdg-open), or in a private window of it.
     function openUrl(url: string, privateWindow: bool): void { throw new Error("not implemented"); }
+    // TODO(phase): Qt.callLater-free: a 0 ms Timer after valuesChanged (coalesces bursts);
+    //   entries, byId, revision++.
     // Rebuild entries/byId from DesktopEntries (§10: on change, in the background).
     function _rebuild(): void { throw new Error("not implemented"); }
+    // TODO(phase): Paths.test ? (exists(Paths.testBin + '/' + name) ? that : '') : name.
     // A program's path: under APTUS_TEST only from $HOME/.aptus-test/bin ("" when it has no fake).
     function _tool(name: string): string { throw new Error("not implemented"); }
 

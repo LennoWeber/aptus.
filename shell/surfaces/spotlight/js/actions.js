@@ -35,12 +35,20 @@ var CATALOGUE = []
 // The accent names Theme.setAccent takes (08-theming §3; the catalogue offers "Accent <name>").
 var ACCENTS = []
 
+// TODO(phase): duration: query.parseDuration; focus: query.parseFocus; percent: 0..100 (with or without %);
+//   kelvin: 1000..10000 (with or without K); accent/page/vpn/sink/source/window: prefix match on
+//   the context's names; workspace: 1..10 or a name; name: any non-empty text.
 // Parse the text after an action's name as its argument kind; null when it is not one.
 function parseArg(kind, text, ctx) { throw new Error("not implemented") }
 
+// TODO(phase): for every entry whose `when` holds: match the folded query against title and keywords
+//   (rank.matchCandidate); if the query starts with one of its verbs (or its title) and the rest
+//   parses as its arg → a candidate with the arg in the title; argRequired entries only with an
+//   arg; verbHit when the query's first word is a verb.
 // Every catalogue entry the folded query reaches (by title, keywords or a verb followed by an
 // argument), with its argument parsed: [Candidate]. ctx: the catalogue's context.
 function candidates(query, ctx) { throw new Error("not implemented") }
 
+// TODO(phase): CATALOGUE.find by id (memoised map).
 // The entry with this id, or null.
 function byId(id) { throw new Error("not implemented") }

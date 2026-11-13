@@ -20,28 +20,46 @@
 
 var DAY_MS = 86400000
 
+// TODO(phase): { v: 1, results: {}, prefixes: {}, hidden: [] }.
 // An empty store.
 function empty() { throw new Error("not implemented") }
+// TODO(phase): obj.v === 1 else empty(); keep string-keyed arrays of finite numbers; hidden only
+//   strings; then prune.
 // A store from parsed JSON (anything malformed dropped, old entries pruned); `empty()` for junk.
 function normalise(obj, now, w) { throw new Error("not implemented") }
+// TODO(phase): drop t < now − frecencyDropDays · DAY_MS, keep the last frecencyKeepTimestamps
+//   sorted ascending, remove empty lists and empty prefix maps.
 // Drop timestamps older than frecencyDropDays and empty entries; cap each list.
 function prune(store, now, w) { throw new Error("not implemented") }
+// TODO(phase): Fold.fold(query.trim()).slice(0, frecencyPrefixChars); "" when shorter than that.
 // The frecency prefix of a query (its first frecencyPrefixChars folded characters; "" when
 // shorter).
 function prefixKey(query, w) { throw new Error("not implemented") }
+// TODO(phase): push now to results[id]; prefixKey non-empty → prefixes[key][id]; prune that id's
+//   lists; return store.
 // Record a choice of `id` after typing `query` (also with an empty query: global only).
 function record(store, id, query, now, w) { throw new Error("not implemented") }
+// TODO(phase): Σ Math.pow(0.5, (now − t) / DAY_MS / frecencyHalfLifeDays).
 // Σ 0.5^(age_days / halfLife) over timestamps.
 function weightSum(times, now, w) { throw new Error("not implemented") }
+// TODO(phase): times = prefixes[prefixKey(query)][id] || []; frecencyBoostMax · (1 −
+//   exp(−weightSum)).
 // The prefix boost of `id` for `query` (0 … frecencyBoostMax).
 function boost(store, id, query, now, w) { throw new Error("not implemented") }
+// TODO(phase): frecencyGlobalMax · (1 − exp(−weightSum(results[id]))).
 // The global boost of `id` (0 … frecencyGlobalMax).
 function globalBoost(store, id, now, w) { throw new Error("not implemented") }
+// TODO(phase): ids by their newest timestamp descending, filtered by prefix, first n (hidden
+//   excluded).
 // The ids chosen most recently (newest first), optionally only those starting with `prefix`.
 function recentIds(store, n, prefix) { throw new Error("not implemented") }
+// TODO(phase): ids by weightSum descending, filtered by prefix, first n (hidden excluded).
 // The ids by global weight (heaviest first), only those starting with `prefix` ("app:").
 function topIds(store, n, prefix, now, w) { throw new Error("not implemented") }
+// TODO(phase): add to hidden once.
 // Hide / show a result; whether it is hidden.
 function hide(store, id) { throw new Error("not implemented") }
+// TODO(phase): remove from hidden.
 function unhide(store, id) { throw new Error("not implemented") }
+// TODO(phase): hidden.indexOf(id) >= 0 (a small list).
 function isHidden(store, id) { throw new Error("not implemented") }

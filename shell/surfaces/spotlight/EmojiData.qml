@@ -19,8 +19,14 @@ Singleton {
     // Folded search keys per item (name and keywords, services/js/fold.js), built once on load.
     property var _keys: []
 
+    // TODO(phase): FileView (blockLoading true) of Paths.emojiFile once; JSON.parse; items;
+    //   _keys = items.map(i => Fold.fold(i.n + ' ' + i.k.join(' '))); loaded; measure the load
+    //   (Log perf) and the RSS cost in phase 5.
     // Read emoji.json once (synchronously: the first `:` keystroke needs it at once).
     function load(): void { throw new Error("not implemented"); }
+    // TODO(phase): empty query → the first max items; else rank.matchText on the folded name
+    //   (ranges for the title) and keywords (× matchKeywordFactor); sort by score, CLDR order on
+    //   ties; first max.
     // The items whose folded name or keywords match a folded query, best first, at most `max`:
     // [{ item, match }] (js/rank.js Match on the name; keywords × matchKeywordFactor).
     function search(query: string, max: int, w: var): var { throw new Error("not implemented"); }
