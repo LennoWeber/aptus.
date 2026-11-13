@@ -41,6 +41,8 @@ Singleton {
     function hide(id: string): void { throw new Error("not implemented"); }
     // TODO(phase): FJ.isHidden(store, id).
     function hidden(id: string): bool { throw new Error("not implemented"); }
+    // TODO(phase): FJ.unhide; _changed() (Settings › Spotlight lists hidden results, S9).
+    function unhide(id: string): void { throw new Error("not implemented"); }
     // TODO(phase): atomic write through WatchedFile.setText (atomicWrites true) of
     //   JSON.stringify(FJ.prune(store)); _dirty = false; also on Quickshell aboutToQuit?
     //   (Singleton Component.onDestruction).

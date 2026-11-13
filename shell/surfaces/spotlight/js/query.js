@@ -28,6 +28,8 @@
 //     url: null | string (with a scheme added when it had none),
 //     path: null | string (expanded `~`),
 //     verb: string (the first word, folded, for the action-verb bias of §6) }
+.import "../../../services/js/fold.js" as Fold
+.import "../../../core/js/colour.js" as Colour
 
 // The scopes in footer-hint order (§2 footer: `/ files  : emoji  v clipboard  > run  + jot  ? keys`).
 var SCOPES = [
@@ -93,5 +95,13 @@ function parseUrl(text) { throw new Error("not implemented") }
 function parsePath(text, home) { throw new Error("not implemented") }
 // TODO(phase): first word (folded) is a key of shortcuts and more text follows → { key, url: shortcuts[key],
 //   terms: rest }.
+// TODO(phase): colour.js hexToRgb / hexToOklab → oklabToOklch for oklch; hsl via the standard
+//   formulas (hexToHsl, hslToHex below).
+// The colour preview's rows (§7): [{ label: 'HEX'|'RGB'|'HSL'|'OKLCH', value }] (CSS syntax).
+function colourFormats(hex) { throw new Error("not implemented") }
+// TODO(phase): the CSS formulas; h 0…360, s and l 0…100 rounded to 1 decimal.
+// "#rrggbb" ↔ [h, s, l].
+function hexToHsl(hex) { throw new Error("not implemented") }
+function hslToHex(h, s, l) { throw new Error("not implemented") }
 // A web shortcut: `<key> <terms>` with key in webShortcuts: { key, url, terms }, else null.
 function parseWeb(text, shortcuts) { throw new Error("not implemented") }

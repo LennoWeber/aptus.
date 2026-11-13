@@ -84,6 +84,7 @@ def format_number(value: Decimal, digits: int) -> str:
 
 # TODO(phase): expr = normalise(q); value = evaluate(expr); Answer('number', '= ' + shown, shown,
 #   plain, pretty expr, detail: hex/bin for integers < 2^64, the exact value when rounded).
-def answer(q: str, limits: Limits = DEFAULT_LIMITS) -> Answer:
-    """The arithmetic answer of a query (kind "number"); raises CalcError when it is not one."""
+def answer(q: str, limits: Limits = DEFAULT_LIMITS) -> Answer | None:
+    """The arithmetic answer of a query (kind "number"); None when it is not arithmetic,
+    LimitError when a limit refuses it (every answer() of the package has this form)."""
     raise NotImplementedError

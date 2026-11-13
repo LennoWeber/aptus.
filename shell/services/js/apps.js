@@ -64,9 +64,10 @@ function unitName(id, random) { throw new Error("not implemented") }
 // TODO(phase): words = action ? action.command : app.command; terminal app →
 //   terminalCommand(joined words); cmd = words.map(shQuote).join(' '); scopes → systemd-run --user
 //   --scope --slice=app.slice --unit=<unitName> --quiet -- <cmd>.
-// The Launch for an app (or one of its desktop actions). opts: { scopes: bool, random: string,
+// The Launch for an app (or one of its desktop actions), with files/URIs to open (Open with ▸:
+// placed at the exec line's %f/%F/%u/%U, appended when it has none; [] none). opts: { scopes: bool, random: string,
 // systemdRun: string (the program path) }.
-function launchCommand(app, actionId, opts) { throw new Error("not implemented") }
+function launchCommand(app, actionId, uris, opts) { throw new Error("not implemented") }
 // TODO(phase): TERMINAL [--class=cls] -e sh -c '<cmd>; exec "${SHELL:-sh}"' when hold, else
 //   TERMINAL -e sh -c '<cmd>'.
 // A command in a terminal: hold → the terminal stays open after it ends (Commands: Enter);

@@ -2703,3 +2703,24 @@ when phase 7 needs it):
 files,clip,apps}.qml`, `tests/unit/test_calc_{evaluate,units,dates,cli}.py`,
 `tests/unit/test_clip_store.py`, `tests/unit/test_s4_emoji.py`,
 `tests/e2e/test_s4_{spotlight,clipboard,launch,probes}.py`.
+
+### Review of phase 3 (fresh reviewer, diff `e30166d..714d3f2`, f4c9ab2 read too)
+
+The reviewer stopped at the usage limit and was resumed; its report arrived after phase 4 was
+committed, so the fixes are committed separately ("phase 3: review fixes") with their TODOs.
+
+| # | Finding | Result |
+|---|---|---|
+| 1 | Open with ▸ cannot launch: `launchCommand` has no file argument and `command` lost the field codes | fixed: `launchCommand(app, actionId, uris, opts)` places URIs at `%f %F %u %U` of the exec line, appends otherwise; `Files.openWith` uses it |
+| 2 | the open-with list is asynchronous but the menu is synchronous; `ctx.openWith`/`ctx.pinned` undocumented | fixed: Spotlight asks `Files.appsFor` when a file row is selected (cached per mime type) and passes `ctx.openWith`; both documented in Context |
+| 3 | the colour preview has no producer; core colour.js has no HSL | fixed: `query.colourFormats`, `hexToHsl`, `hslToHex` (query.js imports colour.js and fold.js) |
+| 4 | `Timers` (S8 stub) has no alarm or stopwatch | accepted: a smallest `S4 shared:` stub addition (`alarm(at, label)`, `stopwatch(label)`) in phase 7 |
+| 5 | catalogue sinks/sources lack Audio's `id`; `ACCENTS` duplicates `ctx.accents` | fixed: `{ id, label }`; `ACCENTS` removed |
+| 6 | `candidates` gets only the folded query and lacks imports | fixed: `candidates(parsed, ctx)`; actions.js imports query.js and rank.js |
+| 7 | destructive confirm returned by Execute but state lives in Spotlight | fixed: Spotlight decides before calling Execute; `Outcome.confirm` dropped |
+| 8 | EmptyView emits rows, the list emits indices | fixed: EmptyView emits the index (tiles then rows) |
+| 9 | emoji matching twice; no skin-tone helper | fixed: `sources.emoji` is `EmojiData.search` output (folded once); `providers.withTone(chars, tone)` for ZWJ sequences |
+| 10 | calc `answer` contracts differ (raise vs None) | fixed: every `answer` returns `Answer | None`, only `LimitError` raises; `now` is timezone-aware |
+| 11 | "Restart shell" needs the registry's restart flag | rejected the shared change: Execute runs `<repo>/bin/aptus msg shell restart`, the same path as the CLI |
+| 12 | "Show desktop file" has no path (DesktopEntry exposes none: checked in the 0.3.2 qmltypes) | fixed: `Apps.desktopFile(id, done)` searches the XDG data dirs |
+| 13 | minor: no `unhide` in the service, `alt` naming, Apps lacks `import qs.core`, store not testable without cliphist/socket, `filter` opts undocumented | fixed: `Frecency.unhide`; catalogue `shift`, `_action(…, shift)`; import added; `focused_class(sig)`, `store(…, run=)`; opts documented |

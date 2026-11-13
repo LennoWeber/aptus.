@@ -80,7 +80,7 @@ def load_settings(paths: Paths) -> Settings:
 
 
 # TODO(phase): hypr.request_json('activewindow') → 'class'; any HyprError/OSError → ''.
-def focused_class() -> str:
+def focused_class(sig: str | None = None) -> str:
     """The active window's class from the Hyprland socket ("" when unknown)."""
     raise NotImplementedError
 
@@ -116,10 +116,12 @@ def cliphist(paths: Paths, *args: str, data: bytes | None = None) -> bytes:
 #   maxItems ids (list before); cliphist store (data on stdin, -max-items); afterwards each pinned
 #   id missing from `list` → store its bytes again and map old → new id (the newest list line with
 #   the same preview); save pins; os.chmod(db, 0o600); paths.make_runtime(); touch clip_changed.
-def store(offer: Offer, settings: Settings, paths: Paths) -> None:
+def store(offer: Offer, settings: Settings, paths: Paths,
+          run: Callable[..., bytes] | None = None) -> None:
     """Store the offer (cliphist store with -max-items), re-store pinned entries that fell out
     (decoded before, stored again after; their pin ids updated), chmod the db 0600, touch
-    <runtime>/clip.changed."""
+    <runtime>/clip.changed. `run(*args, data=)` runs cliphist (default: cliphist(); tests pass a
+    fake)."""
     raise NotImplementedError
 
 

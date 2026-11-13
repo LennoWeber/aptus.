@@ -4,6 +4,7 @@ pragma Singleton
 // spotlight.md §5 Apps, §9 Launching). Records: services/js/apps.js.
 import QtQuick
 import Quickshell
+import qs.core
 
 Singleton {
     id: root
@@ -48,7 +49,7 @@ Singleton {
     // The open windows of an app (window records, most recently focused first).
     function windowsOf(id: string): var { throw new Error("not implemented"); }
     // TODO(phase): running && !newInstance → Hypr.focusWindow(most recent); else
-    //   exec(AJ.launchCommand(app, actionId, { scopes: Config.get('apps.launchInScopes'), random,
+    //   exec(AJ.launchCommand(app, actionId, [], { scopes: Config.get('apps.launchInScopes'), random,
     //   systemdRun: _tool('systemd-run') }).cmd).
     // Launch an app (newInstance false and running: focus its most recent window instead); one of
     // its desktop actions with actionId. Records frecency through the caller, not here.
@@ -74,6 +75,10 @@ Singleton {
     function openUrl(url: string, privateWindow: bool): void { throw new Error("not implemented"); }
     // TODO(phase): Qt.callLater-free: a 0 ms Timer after valuesChanged (coalesces bursts);
     //   entries, byId, revision++.
+    // TODO(phase): Run sh -c over $XDG_DATA_HOME and $XDG_DATA_DIRS (…/applications/<id>.desktop,
+    //   dashes as subdirectories) → done(path) | done('') (DesktopEntry has no file path).
+    // The desktop file of an app (Show desktop file, §5.2), delivered to `done(path)`.
+    function desktopFile(id: string, done: var): void { throw new Error("not implemented"); }
     // Rebuild entries/byId from DesktopEntries (§10: on change, in the background).
     function _rebuild(): void { throw new Error("not implemented"); }
     // TODO(phase): Paths.test ? (exists(Paths.testBin + '/' + name) ? that : '') : name.

@@ -8,7 +8,6 @@
 //                          files for …),
 //     scope: string|undefined   a new scope (Search files for …: "files"),
 //     menu: var|undefined  rows for the action menu (Ctrl+Enter on an app, Open with ▸),
-//     confirm: bool        a destructive row asks for its second Enter,
 //     keep: bool           the row stays (a toggled setting, a pin) }
 import QtQuick
 import qs.core
@@ -27,7 +26,7 @@ QtObject {
 
     // TODO(phase): action = modifiers & Ctrl ? row.ctrl : modifiers & Shift ? row.shift :
     //   row.enter (fall back to enter); perform(action, row).
-    // What Enter with these modifiers does to a row (Row.enter / shift / ctrl / alt): an Outcome.
+    // What Enter with these modifiers does to a row (Row.enter / shift / ctrl; Alt+Enter is Enter): an Outcome.
     function run(row: var, modifiers: int): var { throw new Error("not implemented"); }
     // TODO(phase): the menu id's verb and argument (split at the first ':') → perform({ do, arg
     //   }, row).
@@ -63,5 +62,5 @@ QtObject {
     //   Hypr window ops, Files folders (Files.open of XDG dirs), Files.emptyTrash; stubs log 'not
     //   available yet' and keep.
     // A catalogue action (§5.1) with its argument: an Outcome.
-    function _action(id: string, arg: var, alt: bool): var { throw new Error("not implemented"); }
+    function _action(id: string, arg: var, shift: bool): var { throw new Error("not implemented"); }
 }

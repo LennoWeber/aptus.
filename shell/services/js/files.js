@@ -52,7 +52,8 @@ function excluded(path, excludes, home) { throw new Error("not implemented") }
 // A component of the path below its root starts with ".".
 function hidden(path, roots) { throw new Error("not implemented") }
 // TODO(phase): keep underRoots && !excluded && (showHidden || !hidden), stop at max.
-// The search hits that stay (roots, excludes, hidden), in input order, at most `max`.
+// The search hits that stay (roots, excludes, hidden), in input order, at most `max`. opts:
+// { roots: [abs path] (expandRoots), excludes: [string], home, showHidden: bool, max: int }.
 function filter(paths, opts) { throw new Error("not implemented") }
 // TODO(phase): ['--ignore-case', '--limit', String(limit), '--basename', ...words].
 // plocate's argument list for the query's terms (every word must match: plocate ANDs patterns).

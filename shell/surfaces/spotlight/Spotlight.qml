@@ -50,7 +50,8 @@ NotchMode {
     property int pendingEnter: -1
     property real pendingEnterAt: 0
     // The id of a destructive row waiting for its second Enter (§5.1), "" none, and when the
-    // first Enter came (ms).
+    // first Enter came (ms). Spotlight decides this before calling Execute (menu rows confirm
+    // inside Menu.qml).
     property string confirmId: ""
     property real confirmAt: 0
     // TODO(phase): rows.some(r => r.preview) (§7: the width never changes while moving).

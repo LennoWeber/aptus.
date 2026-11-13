@@ -15,7 +15,8 @@
 //     argRequired: bool (without the argument the row is not offered),
 //     risk: bool (Log out, Restart, Shut down, Force quit, Empty trash),
 //     confirm: string ("Press Enter again to restart"),
-//     alt: null | { label: string, do: string } (Shift+Enter: "Focus 50" → choose an intent),
+//     shift: null | { label: string, do: string } (Shift+Enter, the alternative: "Focus 50" →
+//       choose an intent),
 //     when: "" | "power.allowSuspend" | "vpn" | "recording" | … (a condition the context must
 //       meet for the row to exist) }
 //
@@ -27,13 +28,13 @@
 //
 // The catalogue's context (from Spotlight): { allowSuspend: bool, vpns: [name],
 //   vpnActive: bool, recording: bool, accents: [name], pages: [{ id, label }],
-//   sinks: [{ name, label }], sources: [{ name, label }], windows: [window record] }
+//   sinks: [{ id, label }], sources: [{ id, label }] (Audio's records: setDefaultSink takes the
+//   id), windows: [window record] }
+.import "query.js" as Query
+.import "rank.js" as Rank
 
 // The catalogue (§5.1), in group order.
 var CATALOGUE = []
-
-// The accent names Theme.setAccent takes (08-theming §3; the catalogue offers "Accent <name>").
-var ACCENTS = []
 
 // TODO(phase): duration: query.parseDuration; focus: query.parseFocus; percent: 0..100 (with or without %);
 //   kelvin: 1000..10000 (with or without K); accent/page/vpn/sink/source/window: prefix match on
@@ -45,9 +46,10 @@ function parseArg(kind, text, ctx) { throw new Error("not implemented") }
 //   (rank.matchCandidate); if the query starts with one of its verbs (or its title) and the rest
 //   parses as its arg → a candidate with the arg in the title; argRequired entries only with an
 //   arg; verbHit when the query's first word is a verb.
-// Every catalogue entry the folded query reaches (by title, keywords or a verb followed by an
+// Every catalogue entry the Parsed query (js/query.js: `folded` to match, `text` for argument
+// values such as names and intents) reaches (by title, keywords or a verb followed by an
 // argument), with its argument parsed: [Candidate]. ctx: the catalogue's context.
-function candidates(query, ctx) { throw new Error("not implemented") }
+function candidates(parsed, ctx) { throw new Error("not implemented") }
 
 // TODO(phase): CATALOGUE.find by id (memoised map).
 // The entry with this id, or null.

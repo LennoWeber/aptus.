@@ -50,12 +50,14 @@
 //     focusedClass: string, focusedAddress: string, focusedApp: string (its desktop id),
 //     settings: { … the spotlight.*, files.*, clipboard.*, apps.*, power.allowSuspend values … },
 //     weights: Tokens.surfaces.spotlight, catalogue: js/actions.js context,
-//     frecency: { boost(id, query): number, global(id): number, hidden(id): bool } }
+//     frecency: { boost(id, query): number, global(id): number, hidden(id): bool },
+//     pinned: [desktop id] (spotlight.pinned, normalised), openWith: [App] (the apps for the
+//       selected file's type, filled asynchronously by Files.appsFor; [] until then) }
 //
 // Sources (the services' records, handed in by Spotlight.qml):
 //   { apps: [App], windows: [window record], workspaces: [workspace record],
 //     schema: { key: settings-schema entry }, values: { key: value }, binds: [Binds record],
-//     emoji: EmojiData.items, clips: [Clip entry], recentFiles: [File], commands: [string],
+//     emoji: [{ item, match }] (EmojiData.search of the query: folded once at load), clips: [Clip entry], recentFiles: [File], commands: [string],
 //     recentIds: [row id] (Frecency.recent) }
 .import "../../../services/js/fold.js" as Fold
 .import "rank.js" as Rank
@@ -107,6 +109,11 @@ function settingRows(query, sources, ctx) { throw new Error("not implemented") }
 // TODO(phase): EmojiData.search via sources.emoji (already folded keys); title = name, emoji = c; enter type,
 //   shift copy, ctrl skin-tone menu when t.
 function emojiRows(query, sources, ctx) { throw new Error("not implemented") }
+// TODO(phase): strip existing U+1F3FB…1F3FF; insert the modifier after the first code point of
+//   each person part of a ZWJ sequence that is a modifier base (emoji.json t marks the base),
+//   before any U+FE0F; tone 0 = none.
+// The emoji with a skin tone (1…5, Ctrl+Enter menu), ZWJ sequences included.
+function withTone(chars, tone) { throw new Error("not implemented") }
 // TODO(phase): match the folded preview text (substring/fuzzy) or all entries for an empty query; pinned
 //   first; image entries get preview kind image; enter copy, shift paste, keys ctrl+s pin,
 //   ctrl+delete delete, ctrl+c copy.

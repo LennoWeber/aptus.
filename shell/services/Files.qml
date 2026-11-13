@@ -40,8 +40,8 @@ Singleton {
     //   bin; missing → Log.warn and nothing runs); _noteOpened.
     // Open a file or folder with its default app (xdg-open via Hyprland exec); remembers it.
     function open(path: string): void { throw new Error("not implemented"); }
-    // TODO(phase): the app's command with the path appended (gio launch <desktop file> <path>
-    //   when gio exists, else the app's exec with %f replaced).
+    // TODO(phase): Apps.exec(AJ.launchCommand(app, '', [path], …).cmd) (the field codes of its
+    //   exec line take the path).
     // Open with a given app (its desktop id; Open with ▸).
     function openWith(path: string, appId: string): void { throw new Error("not implemented"); }
     // TODO(phase): Run gdbus call --session --dest org.freedesktop.FileManager1 --object-path
@@ -61,8 +61,9 @@ Singleton {
     function trash(path: string): void { throw new Error("not implemented"); }
     // TODO(phase): Run gio trash --empty; event 'Trash emptied'.
     function emptyTrash(): void { throw new Error("not implemented"); }
-    // TODO(phase): Run gio mime <type> (xdg-mime query filetype for the type) → the recommended
-    //   desktop ids; done(ids).
+    // TODO(phase): xdg-mime query filetype → gio mime <type> → the registered desktop ids,
+    //   cached per mime type; done(ids). Spotlight asks when a file row is selected, so the
+    //   synchronous menu (Ctrl+Enter, Ctrl+K) finds them in ctx.openWith.
     // The apps that open the file's type (Open with ▸), delivered to `done([desktop id])`.
     function appsFor(path: string, done: var): void { throw new Error("not implemented"); }
     // TODO(phase): text → Run head -c 65536 | first previewTextLines lines; folder → Run find

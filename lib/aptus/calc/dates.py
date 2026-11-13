@@ -2,7 +2,7 @@
 `today + 90 days`, `week 12`, `14:00 in tokyo`, `time in new york`).
 
 Dates are local calendar dates (datetime.date) relative to an injectable `now`, so tests are
-deterministic. Time zones come from zoneinfo; places are found by a small city table plus the
+deterministic (`now` is timezone-aware, in the local zone). Time zones come from zoneinfo; places are found by a small city table plus the
 last component of every IANA zone name (`tokyo` → Asia/Tokyo, `new york` → America/New_York).
 """
 from __future__ import annotations

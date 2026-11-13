@@ -24,9 +24,9 @@ Item {
     property bool firstShow: true
 
     // A tile or row was activated (click, or Enter from Spotlight) with these modifiers.
-    signal activated(var row, int modifiers)
+    signal activated(int index, int modifiers)
     // Right click on a tile or row: the action menu at (x, y) in this item.
-    signal menuRequested(var row, real x, real y)
+    signal menuRequested(int index, real x, real y)
     // The pointer chose an item (hover selects, §2 rows).
     signal hovered(int index)
 
