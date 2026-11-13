@@ -26,36 +26,45 @@
 //             "threshold"        the armed timer ran out,
 //             "commit"           Alt released (the release bind), Enter,
 //             "cancel"           Esc,
-//             "closed"           the switcher surface closed from outside (another surface, the
-//                                active monitor changed, the monitor left),
-//             "refused"          opening the surface was refused (locked, behind polkit),
+//             "opened"           the switcher surface opened on `monitor` (SurfaceManager), also
+//                                one that was queued behind a polkit prompt and opens late,
+//             "closed"           the switcher surface closed on `monitor` (our own close, or from
+//                                outside: another surface, the monitor left),
+//             "refused"          opening the surface was refused or queued (locked, polkit),
 //             "pick"             a card was clicked: index (select it and commit),
 //             "cycleApp"         Alt+` / Alt+^: the next card of the selected card's app,
-//             "close"            Q, or a middle click on card `index` (−1: the selected card):
-//                                close that window (the card stays until "gone"),
+//             "close"            Q (no index: the selected card) or a middle click on card
+//                                `index`: close that window (the card stays until "gone"),
 //             "gone"             a window of the list closed: address,
 //     items?: [item], monitor?: string, index?: int, address?: string }
+// While idle, every event but next/prev changes nothing: the release bind's "commit" fires on
+// every Alt release, a "threshold" can be stale after a "disarm", "closed"/"gone" may arrive late.
+// An "opened" while not shown (a late queued open, an IPC open) closes the surface again.
 //
 // A step's result: { state, effects: [effect] }, an effect being
 //   { kind: "arm" }                      start the threshold timer,
 //   { kind: "disarm" }                   stop it,
 //   { kind: "open" }                     open the switcher surface on state.monitor,
-//   { kind: "close" }                    close it (before a focus: the shell gives the keyboard
+//   { kind: "close", monitor }           close it there (state.monitor, or where a stray "opened"
+//                                        happened; before a focus: the shell gives the keyboard
 //                                        back first, as the away catcher does),
 //   { kind: "focus", address }           focus that window (Hyprland switches workspace and monitor),
 //   { kind: "closeWindow", address }     ask Hyprland to close that window
+// Switcher.qml writes the new state before it runs the effects, so an event an effect causes
+// synchronously (a "close" makes SurfaceManager report "closed") meets the new state.
 //
 // The strip's rows (SwitcherStrip's model, synced by address): the items in order, plus the
 // cards still leaving after their window closed, at the place they had:
 //   [{ address, item, leaving: bool }]
 //
-// The strip's geometry (tokens surfaces.switcher): { width, height, contentWidth, scroll } in px;
-// item i's card sits at padding / 2 + i × cardPitch + (cardPitch − cardWidth) / 2 within the
-// content (leaving rows take no place once their gap has closed).
+// The strip's geometry (tokens surfaces.switcher): { width, height, contentWidth, scroll } in px.
+// The content starts padding / 2 inside the strip; item i's card sits at cardX(i) in it, and a
+// leaving card keeps the x it had while the others move into its gap.
 
 // The phases and the event kinds step() takes.
 var PHASES = ["idle", "armed", "shown"]
-var EVENTS = ["next", "prev", "threshold", "commit", "cancel", "closed", "refused", "pick", "cycleApp", "close", "gone"]
+var EVENTS = ["next", "prev", "threshold", "commit", "cancel", "opened", "closed", "refused", "pick", "cycleApp", "close",
+              "gone"]
 // switcher.scope (10-settings): the current monitor's workspaces, or every monitor's.
 var SCOPES = ["monitor", "all"]
 
@@ -84,9 +93,10 @@ function wrap(index, delta, count) { throw new Error("not implemented") }
 // the app has no other window.
 function nextOfApp(items, index) { throw new Error("not implemented") }
 
-// The list after the window `address` closed: its card leaves, the selection stays on the same
-// index (so it moves to the card that was right of it), the last card when it was the last.
-// { items, index }; index −1 when no item is left.
+// The list after the window `address` closed: its card leaves. The selection stays on its window
+// when another card left (index − 1 when that card was left of it); when the selected card left,
+// the selection moves to the card that was right of it (the same index), the last card when it
+// was the last. { items, index }; index −1 when no item is left.
 function without(items, index, address) { throw new Error("not implemented") }
 
 // The strip's rows after the items changed: every item in order; a row whose address is no

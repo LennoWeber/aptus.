@@ -32,8 +32,8 @@ Item {
     // A click: go to the window. A middle click: close it (05 §4).
     signal clicked()
     signal middleClicked()
-    // A drag past Tokens.dragThreshold: started, moved, released (overview coordinates of the
-    // pointer).
+    // A drag past Tokens.dragThreshold: started, moved, released (the pointer in scene
+    // coordinates, which are the overview's: its layer covers the monitor).
     signal dragStarted(real x, real y)
     signal dragMoved(real x, real y)
     signal dragEnded(real x, real y)
@@ -41,7 +41,7 @@ Item {
     // TODO(phase): _hasThumb: the ScreencopyView has content.
     // The thumbnail has a captured frame (else the app icon shows).
     readonly property bool _hasThumb: false
-    // Where the press started (overview coordinates) and whether it went past the threshold.
+    // Where the press started (scene coordinates) and whether it went past the threshold.
     property real _pressX: 0
     property real _pressY: 0
     property bool _pastThreshold: false
@@ -58,5 +58,5 @@ Item {
     // TODO(phase): the rings: focused 1.5 px accent (focusedWindowRingWidth), matched 1.5 px
     // ink.sec, selected the FocusRing geometry in accent.
     // TODO(phase): a MouseArea (left, middle): press → _pressed, position changes → _moved,
-    // release → _released (scene → overview coordinates); middle click → middleClicked.
+    // release → _released (mapped to scene coordinates); middle click → middleClicked.
 }

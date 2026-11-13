@@ -2701,3 +2701,39 @@ commit in phase 7):
 | `hypr/*.lua` | only if the scratch check finds a defect |
 
 **Checked.** `tests/lint.sh` 0 warnings.
+
+### Phase 3 review (fresh subagent, the phase-3 diff only; arrived after the phase-4 commit)
+
+One must-fix, ten should-fix, nits. All taken (fixed under the rules of phases 2–4, one commit):
+1. (must) OverviewCard had no way to hold or report its windows: it gets a default property
+   `windows` (alias of its window layer); the Overview puts a Repeater of OverviewWindows into
+   each card, binds their state and handles their signals itself (header says so).
+2. `SurfaceManager.open` returns false also when the open is queued behind polkit; a late queued
+   open would show the switcher while idle: event `opened` (from `surfaceOpened`), which closes a
+   switcher that is not `shown`; `close` effects carry their monitor; `closed` carries the
+   monitor too, so Switcher.qml forwards every event without deciding.
+3. Re-entrancy: `_apply` writes the state before it runs the effects (documented in both
+   files); the header lists the idle no-ops (commit from the release bind, a stale threshold,
+   late closed/gone).
+4. `without`: the selection stays on its window when another card left (index − 1 when that one
+   was left of it); only when the selected card left does it move right.
+5. New `reconcile(selection, previousCards, cards, order)`: a stale selection after Ctrl+Delete,
+   a drop that empties a workspace, a window closed from outside; Overview `_previousCards` and a
+   TODO.
+6. `layoutFor` loses `count` (unused) and states the rule for tall monitors: the scale shrinks so
+   the row fits above `drop`; the layout carries `width`, `height` and `top`.
+7. `scrollFor` decides by "content wider than the row" (the token `maxCardsBeforeScroll` is what
+   that means at 1920 px); `i = −1` keeps 0. `pillRect`'s fallback uses `layout.top`.
+8. `SwitcherStrip._rowX` dropped: a card sits at `cardX(item index)`, a leaving card keeps its x
+   (header and TODO say so).
+9. The focused window comes from the moment the overview opened: `Overview._focused`
+   (`Hypr.activeWindow`, else `Hypr.focusOrder[0]`), since Hyprland may report none while the
+   overview holds the keyboard.
+10. `Switcher.closeSelected()` (Q) beside `closeWindow(index)` (middle click): no −1 sentinel.
+11. Nits: `_apply`'s effect list; `windowRects(…, monitorRecord, …)`; `initialSelection` args
+    `{ workspace, rename, query }`; "new" → `firstFree` for Enter, click, digits; OverviewCard's
+    default card id −1; OverviewWindow's signals in scene coordinates (= the overview's);
+    `badges` in `Switcher.summary()`.
+12. s7win.py: `S7Window.address` is a field cached at spawn; every wtype/grim call goes through
+    `nested_env()` (refuses a missing or real display); `drag`'s hold is in seconds. Noted:
+    `Nested.screenshot` (shared) has no such check; S7 does not call it.

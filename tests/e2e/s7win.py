@@ -30,6 +30,8 @@ class S7Window:
     nested: Nested
     name: str
     title: str
+    # Cached by spawn(): still known after the window has gone (a test asserts it left a list).
+    address: str = ""
 
     @property
     def cls(self) -> str:
@@ -37,10 +39,6 @@ class S7Window:
 
     def client(self) -> dict | None:
         """Its `hyprctl clients` record, None once it is gone."""
-        raise NotImplementedError
-
-    @property
-    def address(self) -> str:
         raise NotImplementedError
 
     def workspace(self) -> int:
@@ -75,7 +73,7 @@ def active(nested: Nested) -> str:
 
 
 def switcher(nested: Nested) -> dict:
-    """The Switcher's summary from `shell state` ({ phase, index, monitor, items })."""
+    """The Switcher's summary from `shell state` ({ phase, index, monitor, badges, items })."""
     raise NotImplementedError
 
 
@@ -86,6 +84,12 @@ def overview(nested: Nested, monitor: str | None = None) -> dict | None:
 
 def surface_open(nested: Nested, surface: str, monitor: str | None = None) -> bool:
     """Whether `surface` ("switcher", "overview") is open on `monitor` (default: active)."""
+    raise NotImplementedError
+
+
+def nested_env(nested: Nested) -> dict[str, str]:
+    """The environment of every wtype and grim call: WAYLAND_DISPLAY = the nested socket. Refuses
+    (RuntimeError) when there is no nested display or it is the real session's."""
     raise NotImplementedError
 
 
@@ -101,8 +105,8 @@ def chord(nested: Nested, mods: list[str], keysym: str) -> None:
 
 
 def drag(nested: Nested, x0: int, y0: int, x1: int, y1: int, hold: float = 0.0) -> None:
-    """Press at (x0, y0), move in steps to (x1, y1), optionally hold there, release (vpointer.py
-    drag, layout pixels)."""
+    """Press at (x0, y0), move in steps to (x1, y1), hold there `hold` seconds, release
+    (vpointer.py drag, layout pixels; vpointer takes the hold in ms)."""
     raise NotImplementedError
 
 
@@ -115,5 +119,5 @@ def headless(nested: Nested, name: str) -> Iterator[str]:
 
 
 def shot(nested: Nested, output: str, path: Path) -> Path:
-    """grim of one output of the nested session."""
+    """grim of one output of the nested session (nested_env)."""
     raise NotImplementedError

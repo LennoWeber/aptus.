@@ -25,10 +25,11 @@
 //
 // The layout of one monitor's overview (overview coordinates = monitor-local logical px;
 // tokens surfaces.overview and motion.catalogue.overview):
-//   { scale: card px per logical monitor px (cardScale), cardWidth, cardHeight, newWidth, gap,
-//     bodyHeight (from the bar's lower edge down to the dropped edge), field: rect, row: rect (the
-//     visible strip of cards, x/width inside the frame's edges, height = card + label),
-//     labelHeight, labelGap }
+//   { width, height (the monitor's logical size), scale: card px per logical monitor px
+//     (cardScale, or less when the row would not fit), cardWidth, cardHeight, newWidth, gap,
+//     top (the bar's lower edge), bodyHeight (from there down to the dropped edge), field: rect,
+//     row: rect (the visible strip of cards, x/width inside the frame's edges, height = card +
+//     label), labelHeight, labelGap }
 //
 // A card's slot (slotRect): the card body's rect in overview coordinates with the row's scroll
 // applied; its label sits labelGap below it, labelHeight high, as wide as the body.
@@ -61,10 +62,12 @@ function cardLabel(record) { throw new Error("not implemented") }
 // then the "new" card (workspace records of hypr.js).
 function cardsFor(workspaces, monitor) { throw new Error("not implemented") }
 
-// The layout for a monitor of width × height (logical px) showing `count` cards (the "new" card
-// included). geo: { barHeight, edge (the frame's side band), labelHeight (bodyStrong line) };
-// tokens: Tokens.surfaces.overview; drop: motion.catalogue.overview.drop (the edge's y).
-function layoutFor(width, height, count, geo, tokens, drop) { throw new Error("not implemented") }
+// The layout for a monitor of width × height (logical px). geo: { barHeight, edge (the frame's
+// side band), padding (the drawer padding), labelGap, labelHeight (bodyStrong line) }; tokens:
+// Tokens.surfaces.overview; drop: motion.catalogue.overview.drop (the dropped edge's y). The
+// card scale is cardScale, or less when a card row at that scale would not fit between the field
+// and the dropped edge (a tall or portrait monitor): the edge stays at `drop`.
+function layoutFor(width, height, geo, tokens, drop) { throw new Error("not implemented") }
 
 // The index of the card with workspace id `id` in `cards`, or −1.
 function cardIndex(cards, id) { throw new Error("not implemented") }
@@ -76,15 +79,16 @@ function contentWidth(layout, count) { throw new Error("not implemented") }
 // scrolled by `scroll` (content narrower than the row: centred, scroll ignored).
 function slotRect(layout, count, i, scroll) { throw new Error("not implemented") }
 
-// The scroll that keeps card i visible: 0 while everything fits; beyond maxCardsBeforeScroll the
-// selected card is centred, clamped to the content's ends.
+// The scroll that keeps card i visible: 0 while the content fits the row (at 1920 px that is
+// maxCardsBeforeScroll workspace cards plus "new"); beyond, card i is centred, clamped to the
+// content's ends; i = −1 keeps 0.
 function scrollFor(layout, count, i) { throw new Error("not implemented") }
 
 // The windows of `workspaceId` drawn into its card (window rects, drawing order: tiled below
 // floating, older focus below newer; a fullscreen window fills the card; radius windowRadius ×
-// scale, at least tokens.windowRadiusMin). monitor: Hypr's record (x, y: the monitor's logical
-// origin); tokens: Tokens.surfaces.overview; windowRadius: Tokens.geometry.windowRadius.
-function windowRects(windows, monitor, workspaceId, layout, tokens, windowRadius) { throw new Error("not implemented") }
+// scale, at least tokens.windowRadiusMin). monitorRecord: Hypr's record (x, y: the monitor's
+// logical origin); tokens: Tokens.surfaces.overview; windowRadius: Tokens.geometry.windowRadius.
+function windowRects(windows, monitorRecord, workspaceId, layout, tokens, windowRadius) { throw new Error("not implemented") }
 
 // The addresses of a card's window rects in reading order (top to bottom, then left to right).
 function readingOrder(rects) { throw new Error("not implemented") }
@@ -104,9 +108,18 @@ function navigate(selection, direction, cards, order) { throw new Error("not imp
 
 // The selection when the overview opens: the card of args.workspace (Rename…), else the active
 // workspace's card with the focused window selected when it is there, else the first card.
+// args: the overview's open args { workspace?, rename?, query? } (query: set by the caller,
+// filter.first then wins). focusedAddress: the window focused when the overview opened.
 function initialSelection(cards, order, args, focusedAddress) { throw new Error("not implemented") }
 
-// The first free workspace of `monitor` for a drop on "new": the first of its fixed ids
+// A selection made valid again after the cards or windows changed (a window closed or moved, a
+// workspace emptied and its card gone): the same card and window when both still exist; the
+// card alone when its window left it; else the card now at the old card's position (the one
+// before it when it was the last); NONE only without cards.
+function reconcile(selection, previousCards, cards, order) { throw new Error("not implemented") }
+
+// The first free workspace of `monitor` for "new" (a drop on it, Shift+Enter, Enter or a click
+// on it, which go to that empty workspace): the first of its fixed ids
 // (hypr.js fixedIds) that has no window and is not a card; without fixed ids (or all taken),
 // the first id above 10 that no workspace uses. monitorNames in Hyprland's order.
 function firstFree(workspaces, cards, monitorNames, monitor) { throw new Error("not implemented") }
@@ -120,7 +133,8 @@ function digitWorkspace(text) { throw new Error("not implemented") }
 // The rectangle between a (t = 0) and b (t = 1).
 function lerpRect(a, b, t) { throw new Error("not implemented") }
 
-// Where card i comes from in M-14: its pill's rectangle (Bar.pillRects, monitor coordinates)
+// Where a card comes from in M-14: its pill's rectangle (Bar.pillRects, monitor coordinates)
 // when the strip has one, else a zero-width rectangle at the right end of the pills (the "new"
-// card, a workspace with no pill), else at the row's centre on the bar.
+// card, a workspace with no pill), else at the row's centre in the bar (layout.top: the bar's
+// lower edge).
 function pillRect(pillRects, card, layout) { throw new Error("not implemented") }

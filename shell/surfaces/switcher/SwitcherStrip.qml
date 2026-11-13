@@ -44,13 +44,11 @@ NotchMode {
     function _syncRows(): void { throw new Error("not implemented"); }
     // A leaving card's exit ended: its row goes (switcher.js dropRow).
     function _dropRow(address: string): void { throw new Error("not implemented"); }
-    // The x of the card of row `row` in the content (leaving rows before it whose gap closed
-    // take no place).
-    function _rowX(row: int): real { throw new Error("not implemented"); }
 
-    // TODO(phase): the content: a clipped Item (padding / 2 inset) holding the selection wash
-    // (`current`, x = _highlightX on SnappySpring, M-13) and a Repeater over _model of
-    // SwitcherCard at _rowX(row) − _scroll (x animated: the gap closes after a leaving card's
-    // fade, dismiss.closeGap); clicks → Switcher.pick, middle clicks → Switcher.closeWindow.
+    // TODO(phase): the content (padding / 2 inset, clipped, shifted by −_scroll): the selection
+    // wash (`current`, x = _highlightX on SnappySpring, M-13) and a Repeater over _model of
+    // SwitcherCard at switcher.js cardX(its item index); a leaving card keeps its x, the others
+    // close its gap after dismiss.fade (standard, dismiss.closeGap). Clicks → Switcher.pick,
+    // middle clicks → Switcher.closeWindow.
     // TODO(phase): Keys.onPressed → _onKey (focus item inside the mode).
 }

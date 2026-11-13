@@ -29,7 +29,7 @@ Drawer {
     property int renaming: -1
 
     // TODO(phase): the derived properties below as bindings: monitorRecord Hypr.monitor(
-    // monitorName); layout overview.js layoutFor(width, height, cards.length, geo, tokens, drop);
+    // monitorName); layout overview.js layoutFor(width, height, geo, tokens, drop);
     // cards cardsFor(Hypr.workspaces, monitorName); windowsByCard / orderByCard windowRects /
     // readingOrder per card; filter filterFor(query, …); progress _drop / layout.bodyHeight.
     // This monitor's Hyprland record ({ name, x, y, width, height, scale, activeWorkspace }).
@@ -64,17 +64,23 @@ Drawer {
     property var _flyFrom: null
     // When the overview opened (ms; the perf log of 07 §12: first frame, thumbnails).
     property real _openedAt: 0
+    // The window focused when the overview opened (Hypr.activeWindow, else Hypr.focusOrder[0]):
+    // while the overview holds the keyboard Hyprland may report no active window. The focused
+    // ring, the initial selection and Shift+Enter use it.
+    property string _focused: ""
+    // The cards before the last change (reconcile() keeps the selection near where it was).
+    property var _previousCards: []
 
     // The Esc ladder (05 §3): a rename in progress is cancelled first; then the overview closes.
     function back(): bool { throw new Error("not implemented"); }
 
-    // Enter: go to the selected window (or the card's workspace) and close; with a filter that
-    // matches only on another monitor, jump there (overview.js filter elsewhere).
+    // Enter: go to the selected window (or the card's workspace; "new": the first free one) and
+    // close; with a filter that matches only on another monitor, jump there (filter elsewhere).
     function _activate(): void { throw new Error("not implemented"); }
-    // Shift+Enter: move the focused window to the selected card's workspace (onto "new": the
-    // first free one); the overview stays.
+    // Shift+Enter: move the window focused at open (_focused) to the selected card's workspace
+    // (onto "new": the first free one); the overview stays.
     function _moveFocusedHere(): void { throw new Error("not implemented"); }
-    // Go to a workspace (a card click, a digit key) and close.
+    // Go to a workspace (a card click, a digit key; NEW: the first free one) and close.
     function _goToWorkspace(id: int): void { throw new Error("not implemented"); }
     // Go to a window (a window click, Enter) and close: the surface closes first, then the
     // focus is dispatched (the keyboard is back with Hyprland by then).
@@ -101,7 +107,9 @@ Drawer {
 
     // TODO(phase): bulge (dock "topFull", shown while _drop > 0, height _drop, shadow false);
     // busy: _drop > 0 (DrawerSlot unloads after the close); keys (the "?" rows).
-    // TODO(phase): onOpenChanged: open → _openedAt, Hypr's refresh of the clients, selection =
+    // TODO(phase): onCardsChanged (and the reading order) → selection = reconcile(selection,
+    // _previousCards, cards, orderByCard), _previousCards = cards.
+    // TODO(phase): onOpenChanged: open → _openedAt, _focused, Hypr's refresh of the clients, selection =
     // initialSelection (args.workspace, args.rename → _startRename, args.query → query), _drop
     // springs to layout.bodyHeight (NotchSpring), the field / thumbnail timers start; close →
     // _fieldShown / _thumbShown false, _drop to 0 over overview.out (`exit`).
