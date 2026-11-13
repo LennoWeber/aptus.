@@ -2737,3 +2737,35 @@ One must-fix, ten should-fix, nits. All taken (fixed under the rules of phases 2
 12. s7win.py: `S7Window.address` is a field cached at spawn; every wtype/grim call goes through
     `nested_env()` (refuses a missing or real display); `drag`'s hold is in seconds. Noted:
     `Nested.screenshot` (shared) has no such check; S7 does not call it.
+
+### Phase 4 review (fresh subagent, the phase-4 diff; it ran before the phase-3 fixes landed)
+
+3 must-fix, 11 should-fix, 3 nits. Fixed (markers 27 → 79, each one change point):
+1. (must) A card's window slot: already the phase-3 fix (default property `windows`).
+2. (must) The card row was "a clipped Item (layout.row)", but the cards start on the pills in
+   the bar, outside the row: the clip now spans row.x to its right edge and y 0 to the row's
+   bottom, the cards stay in overview coordinates.
+3. (must) Clicks between the cards fell through to the away catcher (closing the overview and
+   focusing a window under the body): a MouseArea over the dropped body eats them; the strip
+   likewise over its padding.
+4. The strip syncs its rows also in `Component.onCompleted` (the items exist before it does).
+5. Markers for `_highlightX` (cardX(index), SnappySpring) and `_scroll` (standard, selectMs);
+   `_geometry` counts the rows (a leaving card keeps its room); `_rowX` was already gone.
+6. Delegate and signal wiring marked for SwitcherCard, OverviewCard, OverviewWindow ("new"
+   clicked → the first free workspace).
+7. Selection upkeep: query → `filter.first`; cards / order changes → `reconcile`, a vanished
+   rename or drag target ends; a finished rename gives the field its focus back.
+8. Publishing: `_entry` (new readonly property) binds everything OverviewState shows, its change
+   publishes; the perf marker names its sources (first `frameSwapped`, all thumbnails in).
+9. P-09's fallback has its place: `_live` (new readonly property: window count against
+   `liveThumbMax`) and a refresh Timer per window (`thumbRefreshMs`).
+10. Reduced motion (04 §7) marked in Overview and SwitcherCard.
+11. The fly waits for the moved window in its new card; it stays hidden there until it lands.
+12. Tokens: the dragged original fades to `filterDimAlpha` (no "faint" alpha); the card's icon
+    is `surfaces.switcher.iconSize`, the overview's `appIcon.overview`; focused compares the
+    address with `_focused`. OverviewCard gets `labelGap` / `labelHeight` from the layout.
+13. Every marker is now one change point with at most two lines.
+14. `_apply`'s doc: `closeWindow`, and a refused or queued open feeds `refused`.
+15. The Switcher markers describe the calls instead of spelling out JS.
+16. `bar.js syncIds(…, key)` stays a shared change (reuse over a second copy, rule 7).
+17. The window layer clips to the card body (pill and slot differ in aspect during the morph).

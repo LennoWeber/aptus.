@@ -38,13 +38,18 @@ Item {
     // The thumbnail has a captured frame (else the app icon shows).
     readonly property bool _hasThumb: false
 
-    // TODO(phase): size cardWidth × cardHeight; the hover wash; the thumbnail (thumbWidth ×
-    // thumbHeight, thumbRadius, ClippingRectangle on `raised`) lifting selectedLift when selected
-    // (snappy) holding a ScreencopyView (captureSource Hypr.toplevel(item.address).wayland,
-    // live false) or the app icon (Apps.iconFor, appIcon.switcher); the badge (workspace number,
-    // or the `terminal` glyph for scratch); icon 20 + app name (bodyStrong) and the title (micro,
-    // ink.meta), elided.
-    // TODO(phase): the entrance (_appear 0 → 1 after position × staggerMs, `enter`) and the
-    // leave (fade dismiss.fade + slide dismiss.slide, `exit`, then exited()); a MouseArea
-    // (left → clicked, middle → middleClicked, hover).
+    // TODO(phase): size surfaces.switcher cardWidth × cardHeight; the hover wash.
+    // TODO(phase): the thumbnail: thumbWidth × thumbHeight, thumbRadius, clipped, on `raised`;
+    // it lifts selectedLift when selected (SnappySpring).
+    // TODO(phase): in it a ScreencopyView of Hypr.toplevel(item.address) (live false: captured
+    // once, P-09), or the app icon (Apps.iconFor, appIcon.switcher) when !_hasThumb.
+    // TODO(phase): the badge at the thumbnail's top-left: the workspace number (when
+    // workspaceBadge), the `terminal` glyph for scratch (always).
+    // TODO(phase): below: the app icon (surfaces.switcher.iconSize) + app name (bodyStrong) and
+    // the title (micro, ink.meta), both elided.
+    // TODO(phase): the entrance: _appear 0 → 1 after position × staggerMs (`enter`); reduced
+    // motion (04 §7): no stagger, a crossfade.
+    // TODO(phase): the leave: fade dismiss.fade and slide dismiss.slide right (`exit`), then
+    // exited(); reduced motion: the fade only.
+    // TODO(phase): a MouseArea (left → clicked, middle → middleClicked, hover).
 }

@@ -51,12 +51,17 @@ Item {
     function _moved(x: real, y: real): void { throw new Error("not implemented"); }
     function _released(x: real, y: real): void { throw new Error("not implemented"); }
 
-    // TODO(phase): x, y, width, height from rect; a ClippingRectangle (rect.radius, `raised`)
-    // with a ScreencopyView (captureSource Hypr.toplevel(window.address).wayland, live), opacity
-    // thumbShown (fade, from overview.thumbDelay) × (dimmed ? filterDimAlpha : 1) × (dragging ?
-    // faint : 1); the app icon centred when !_hasThumb; the `fullscreen` badge.
-    // TODO(phase): the rings: focused 1.5 px accent (focusedWindowRingWidth), matched 1.5 px
-    // ink.sec, selected the FocusRing geometry in accent.
-    // TODO(phase): a MouseArea (left, middle): press → _pressed, position changes → _moved,
-    // release → _released (mapped to scene coordinates); middle click → middleClicked.
+    // TODO(phase): x, y, width, height bind rect's.
+    // TODO(phase): a clip (rect.radius, on `raised`) holding a ScreencopyView of
+    // Hypr.toplevel(window.address), `live` as given.
+    // TODO(phase): P-09's fallback: while !live, a Timer every surfaces.overview.thumbRefreshMs
+    // asks the view for a new frame (captured once on creation).
+    // TODO(phase): opacity: thumbShown (fade), × filterDimAlpha when dimmed, × filterDimAlpha
+    // when dragging (the proxy carries it); reduced motion: no fade delay.
+    // TODO(phase): the app icon (appIcon.overview, at most the rect) centred when !_hasThumb; a
+    // `fullscreen` badge when rect.fullscreen.
+    // TODO(phase): rings: focused focusedWindowRingWidth accent; matched the same width in
+    // ink.sec; selected the FocusRing geometry in accent.
+    // TODO(phase): a MouseArea (left, middle): press / move / release → _pressed / _moved /
+    // _released in scene coordinates; a middle click → middleClicked.
 }
