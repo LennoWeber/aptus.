@@ -1,14 +1,20 @@
 pragma Singleton
 // Apps: desktop entries, icons, running-app lookup.
-// Owner: S3 (class → icon lookup for the bar), S4 (entries, launch, running apps).
+// Owner: S3 (class → icon lookup for the bar), S4 (entries, launch, running apps: surfaces/
+// spotlight.md §5 Apps, §9 Launching). Records: services/js/apps.js.
 import QtQuick
 import Quickshell
 
 Singleton {
     id: root
 
-    // desktop entries
+    // The App records of every shown desktop entry (js/apps.js), rebuilt when the desktop files
+    // change (§10: in the background; Spotlight sees them on its next keystroke).
     property var entries: []
+    // App record by desktop id.
+    property var byId: ({})
+    // Bumped when entries are rebuilt.
+    property int revision: 0
     // The service works (S3: the class → icon and name lookup).
     readonly property bool available: true
     // Window class → { icon, name } looked up once (desktop entries change rarely; cleared when

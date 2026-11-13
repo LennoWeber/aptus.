@@ -1,0 +1,28 @@
+pragma ComponentBehavior: Bound
+// Spotlight with no query (surfaces/spotlight.md §2 "Empty"): 8 pinned tiles (64 × 72, icon 32,
+// name `micro`), then 5 recent rows (44 high), staggered in from 140 ms after open, 18 ms apart
+// (M-09). The selection walks the tiles (Left/Right) and the rows (Up/Down); index 0 … pinned
+// count − 1 are tiles, the rest rows.
+import QtQuick
+import qs.core
+import qs.components
+
+Item {
+    id: root
+
+    // Row records (js/providers.js) of the pinned apps and the recent results.
+    property var pinned: []
+    property var recent: []
+    // The selected item (-1 none): tiles first, then rows.
+    property int selected: -1
+    // The empty view appears for the first time in this open (the M-09 stagger runs; later
+    // returns to the empty view show it at once).
+    property bool firstShow: true
+
+    // A tile or row was activated (click, or Enter from Spotlight) with these modifiers.
+    signal activated(var row, int modifiers)
+    // Right click on a tile or row: the action menu at (x, y) in this item.
+    signal menuRequested(var row, real x, real y)
+    // The pointer chose an item (hover selects, §2 rows).
+    signal hovered(int index)
+}

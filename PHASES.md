@@ -2562,3 +2562,40 @@ Spotlight over a fullscreen window, typing during the open, clipboard history wi
 image entry, paste-back into nested terminals; screenshots at 1920 × 1080 dark and light (empty
 view, results with preview, action menu, clipboard scope with an image) compared with §2; the
 07 §12 Spotlight budgets measured; `hyprctl configerrors` empty; no shell-log line above `info`.
+
+### Phase 2 · structures (2026-11-13)
+
+**Done** (types, properties, signals and record shapes only; nothing wired, nothing built):
+- Record shapes as header comments of the pure-JS libraries: `surfaces/spotlight/js/query.js`
+  (Scope, Parsed query, Patterns), `js/rank.js` (Match, Candidate, score parts, tie order, the
+  stability merge), `js/providers.js` (the one Row shape with its stable ids, Action, footer
+  action, menu row, Context), `js/actions.js` (catalogue entry, parsed argument);
+  `services/js/apps.js` (App record, Launch, Lua quoting), `frecency.js` (the store with
+  `hidden`, command history as `cmd:` results, weights), `files.js` (File record, xbel, preview
+  kinds, search arguments), `clip.js` (cliphist lines, Clip entry, pins file, code heuristic).
+- Surface types: `Spotlight` (query, scope, parsed, rows, selection, `selectionMoved`, `seq`,
+  `editedAt`, `pendingEnter`, the destructive `confirmId`, `previewable`, `quickLook`, empty-view
+  records, `previousWindow`, `typed`, the 07 §12 timings; `takesClock`, `sizeSpring`),
+  `SearchField` (chip, placeholder, caret; `keyPressed(event)`, `edited`, `scopeRemoved`),
+  `EmptyView`, `PinnedTile`, `ResultList`, `ResultRow`, `Footer`, `Preview` (its kinds),
+  `Execute` (the Outcome record), singletons `SpotlightState` (the IPC/test summary and timings)
+  and `EmojiData` (emoji.json shape); `spotlight/qmldir` lists them.
+- Services: `Calc` (request and Answer shapes, `answer`, `asked`, `pending`, `answered`),
+  `Clipboard` (`available`, `entries`, `pins`, `loaded`, `pasting`), `Files` (`recent`, `opened`,
+  `searchSeq`, `results`, `searching`, `plocateUsable`, `searched`), `Frecency` (`store`,
+  `loaded`, `revision`; S0's unused `scores` placeholder replaced), `Apps` (`entries` as App
+  records, `byId`, `revision`; S3's lookup untouched).
+- Python: `lib/aptus/calc/` (`Answer`, `CalcError`, `LimitError`, `Limits`; `Unit`, `Quantity`,
+  `Conversion`; `Place`; the JSON-lines protocol in `cli.py`), `lib/aptus/clip/store.py`
+  (`Verdict`, `Offer`, `Pins`, `Settings`), `lib/aptus/emoji_data.py` (`Item`, the sources).
+
+**Changes to the plan found while writing.**
+- The SearchField hands every key to Spotlight first (`keyPressed(event)`, the handler sets
+  `accepted`), so navigation, Enter, Ctrl+K and the Esc ladder live in one place and the field
+  keeps focus from the first frame.
+- The empty view's selection spans tiles and rows (tiles first): Left/Right walk the tiles,
+  Up/Down move between tiles and rows; Enter activates what is selected.
+- Row ids gained `colour:`, `timer:`, `focus:`, `url:`, `path:`, `jot:` and `none:` for the
+  pattern rows of §4 and the special rows of §10, so frecency and the selection key on them too.
+- `clipboard.terminalClasses` in the schema (`ghostty`, `Alacritty`, `aptus.scratch`) differs from
+  10-settings.md (also `kitty`, `foot`): noted for phase 4; the schema is shared.

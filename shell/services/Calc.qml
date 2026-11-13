@@ -1,11 +1,30 @@
 pragma Singleton
-// Calc: the persistent aptus-calc child.
-// Owner: S4. Stub until its stage fills it.
+// Calc: the persistent aptus-calc child (surfaces/spotlight.md §9). Started on the first Spotlight
+// open and kept running; JSON lines on stdin/stdout, every request carries the keystroke's
+// sequence number and answers to older sequences are dropped.
+//
+// A request: { seq: int, q: string }
+// An Answer (Calc.answer, answered()):
+//   { seq: int, kind: "number" | "unit" | "base" | "date" | "time" | "none" | "error",
+//     title: string (the row title, e.g. "= 84"), value: string (the exact result as shown),
+//     copy: string (what Enter copies), expr: string (the normalised expression),
+//     detail: [{ label: string, value: string }] (the preview's other units / bases / forms) }
+// Owner: S4.
 import QtQuick
 import Quickshell
+import qs.core
 
 Singleton {
     id: root
 
+    // The helper runs and answers.
     property bool ready: false
+    // The newest answer (null before the first), and the newest sequence number asked.
+    property var answer: null
+    property int asked: -1
+    // A request is in flight for `asked` (Enter waits for it on a calc-shaped query, §10).
+    readonly property bool pending: false
+
+    // A fresh answer for the newest request (never a stale one).
+    signal answered(var answer)
 }

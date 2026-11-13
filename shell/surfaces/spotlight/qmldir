@@ -1,2 +1,12 @@
 module qs.surfaces.spotlight
 Spotlight 1.0 Spotlight.qml
+singleton SpotlightState 1.0 SpotlightState.qml
+singleton EmojiData 1.0 EmojiData.qml
+SearchField 1.0 SearchField.qml
+EmptyView 1.0 EmptyView.qml
+PinnedTile 1.0 PinnedTile.qml
+ResultList 1.0 ResultList.qml
+ResultRow 1.0 ResultRow.qml
+Footer 1.0 Footer.qml
+Preview 1.0 Preview.qml
+Execute 1.0 Execute.qml
