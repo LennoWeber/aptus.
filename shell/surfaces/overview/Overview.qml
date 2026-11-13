@@ -132,6 +132,8 @@ Drawer {
     // TODO(phase): busy while _drop > 0, so DrawerSlot unloads the overview after its close.
     // TODO(phase): keys: the "?" rows (type, ← →, ↑ ↓, Enter, Shift+Enter, F2, Ctrl+Delete, 1–0,
     // Esc).
+    // Phase 6: reconcile() and navigate() check the selection and cards they get (overview
+    // invariant); the selection Overview writes is always one of theirs.
     // TODO(phase): onCardsChanged / onOrderByCardChanged → selection = reconcile(…),
     // _previousCards = cards; a renaming or dragged target that is gone ends (−1 / null).
     // TODO(phase): onQueryChanged → selection = filter.first when there is one (the first match

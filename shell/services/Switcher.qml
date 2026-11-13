@@ -45,7 +45,12 @@ Singleton {
     // (arm, disarm, open, close, focus, closeWindow) in order (an effect may feed an event back
     // synchronously: a close reports "closed"; an open SurfaceManager refuses or queues feeds
     // "refused").
-    function _apply(event: var): void { throw new Error("not implemented"); }
+    function _apply(event: var): void {
+        // Phase 6: step() checks the state it gets and the event (switcher invariant).
+        // TODO(phase): a step that throws is logged (Log.error) and the switcher drops to idle
+        // (disarm, close where it is open), so a broken state never sticks.
+        throw new Error("not implemented");
+    }
     // The snapshot of the first Alt+Tab: switcher.js itemsFor on the focused monitor.
     function _snapshot(): var { throw new Error("not implemented"); }
     // Hypr.windows changed: a "gone" event per item whose window is no longer there.

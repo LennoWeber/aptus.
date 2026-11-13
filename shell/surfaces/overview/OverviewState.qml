@@ -16,5 +16,8 @@ Singleton {
     property var monitors: ({})
 
     // Set or remove (entry null) a monitor's entry.
-    function set(monitor: string, entry: var): void { throw new Error("not implemented"); }
+    function set(monitor: string, entry: var): void {
+        if (monitor === "") throw new Error("overview invariant: an OverviewState entry without a monitor");
+        throw new Error("not implemented");
+    }
 }

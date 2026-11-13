@@ -2828,3 +2828,26 @@ Gaps found and filled into phases 2–4 here (structures, signatures, markers; n
 14. Quickshell's own WARN lines ("Ending recording due to screencopy failure") appear when a
     window resizes during a capture; they cannot be silenced from QML (noted for the clean-log
     check).
+
+### Phase 6 · invariants (2026-11-13)
+
+**Done** (checks only; the stubs keep their `throw`, no TODO removed, new `TODO(phase)` markers for
+the postconditions):
+- `switcher.js`: `invariant()` ("switcher invariant: …"), `checkState` (a known phase; idle holds
+  no snapshot, selection or monitor; armed / shown hold a non-empty snapshot with unique
+  addresses, the selection inside it and a monitor), `checkEvent` (a known kind with its fields:
+  next/prev carry items and monitor, pick an index, close an optional integer index, gone an
+  address, opened/closed a monitor), `checkItems`, `checkRows`, `checkTokens`. Every public
+  function checks its arguments before the stub's throw; `step` checks state and event.
+- `overview.js`: `invariant()` ("overview invariant: …"), `checkTokens`, `checkLayout` (positive
+  sizes, the row inside the monitor, a dropped body), `checkCards` (workspaces ascending and once,
+  exactly one "new" last), `checkSelection` (no window selected on "new" or none), `checkOrder`,
+  `checkRect`. Every public function checks its arguments; Hyprland's records are clamped, not
+  refused.
+- QML: Switcher._apply gets the marker for a throwing step (logged, back to idle); OverviewState
+  refuses an entry without a monitor; Overview notes that its selections come from
+  reconcile / navigate only.
+- Tests: `tests/qml/tst_switcherlogic.qml` and `tst_overviewlogic.qml`,
+  `test_invariants_reject_broken_state` (19 + 20 refusals), run now and pass.
+
+How it was checked: qmllint 0 warnings (158 files); both test files pass with qmltestrunner.
