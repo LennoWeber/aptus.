@@ -215,7 +215,9 @@ catcher's focus replay.
 Singletons in `shell/services/`. Each exposes properties (bindable) and methods; none touches the UI.
 A service runs a program to its end through `core/Run`: one `finished(stdout, stderr, code)` per
 run, after both the exit and the end of stdout (Quickshell reports them in either order), and
-code −1 when the program cannot start (Quickshell then only turns `running` off).
+code −1 when the program cannot start (Quickshell then only turns `running` off). `stop()` ends a
+run early (SIGTERM; Spotlight's file search on the next keystroke): `finished` comes at once with
+code −1 and no output, and the program's late exit is ignored.
 
 | Service | Responsibility | Source | Updates |
 |---|---|---|---|

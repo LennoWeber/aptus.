@@ -63,4 +63,18 @@ TestCase {
         run._proc.exited(0);
         compare(spy.count, 1);
     }
+
+    function test_stop() {
+        run.stop();                                 // nothing runs: nothing
+        compare(spy.count, 0);
+        run.start();
+        run._proc.stdout.text = "partial";
+        run.stop();
+        verify(!run._proc.running && !run.running);
+        compare(spy.count, 1);
+        compare(args(0), ["", "", -1]);
+        run._proc.exited(143);                      // the stopped program's late exit: ignored
+        run._proc.stdout.streamFinished();
+        compare(spy.count, 1);
+    }
 }
