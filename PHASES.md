@@ -2672,3 +2672,32 @@ e2e `test_s7_switcher.py`, `test_s7_overview.py`, `test_s7_scratch.py`, `test_s7
 `test_s7_budgets.py`.
 
 **Checked.** `tests/lint.sh` 0 warnings; `s7win.py` parses.
+
+### Phase 4 · TODO markers (2026-11-13)
+
+**What.** `TODO(phase)` markers (27) at every place of the owned code that changes: the
+Switcher's stub bodies, its timer and connections; the strip's derived properties, bulge size,
+keys, content and key handling; the cards' look, entrance, leave and pointer handling; the
+Overview's derived properties, bulge and `busy`, open/close sequence, dimmed area, field, card
+row, drag proxy and fly, OverviewState publishing and perf log; OverviewCard's morph, window
+layer, rings and rename field; OverviewWindow's capture, rings and press handling.
+
+**Shared change points** (not marked in the shared files: a marker there would be a shared
+change of its own and collide with the parallel S4 worktree; each becomes one `S7 shared`
+commit in phase 7):
+
+| File | Change |
+|---|---|
+| `shell/services/Hypr.qml` | readonly `focusOrder` (= `_focusOrder`); `toplevel(address)` (the `HyprlandToplevel` of a window, for `ScreencopyView.captureSource`); `refreshWindows()` (queue a toplevel refresh, `_refresh(["toplevels"])`, the overview's "once on open"); `focusMonitor(name)` (`hl.dsp.focus({ monitor = … })`) |
+| `shell/components/Field.qml` | `keyFilter` (a function(event) → bool the TextInput's `Keys.onPressed` asks first; digits with no text, Ctrl+Delete) |
+| `shell/surfaces/bar/Bar.qml`, `WorkspaceStrip.qml` | `lent: bool`: the pills and the capsule fade out (opacity, geometry kept) while the overview is loaded, since its cards are the pills then (M-14) |
+| `shell/windows/MonitorShell.qml` | `Bar { lent: overview.item !== null }` |
+| `shell/surfaces/bar/js/bar.js` | `syncIds(model, ids, key)`: the key's name (default `wsId`), so the switcher's rows sync by `address` |
+| `shell/registry/Ipc.qml` | `switcher: Switcher.summary()` and `overview: OverviewState.monitors` in `serviceSummary` |
+| `shell/registry/Shortcuts.qml` | `overview` out of `notBuilt` |
+| `theme/tokens.json` (+ `tests/qml/mock` copy via mkmock) | `surfaces.overview.newCardWidth`, `liveThumbMax`, `thumbRefreshMs` |
+| `tests/e2e/vpointer.py` | `drag X0 Y0 X1 Y1 W H [HOLD_MS]` (press, stepped motion, hold, release in one connection) |
+| `design/probes.md`, `design/surfaces/overview.md`, `design/09-hyprland.md` | P-09 and P-10 results; spec updates where a fallback applies |
+| `hypr/*.lua` | only if the scratch check finds a defect |
+
+**Checked.** `tests/lint.sh` 0 warnings.

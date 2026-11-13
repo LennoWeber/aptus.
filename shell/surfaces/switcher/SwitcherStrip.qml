@@ -11,6 +11,8 @@ import qs.components
 NotchMode {
     id: root
 
+    // TODO(phase): items, index: Switcher.items / Switcher.index; badges: switcher.js
+    // spansWorkspaces(items); _geometry: switcher.js geometry(items.length, index, tokens).
     // The cards: Switcher.items (switcher.js items) and the selection Switcher.index.
     readonly property var items: []
     readonly property int index: -1
@@ -30,6 +32,9 @@ NotchMode {
     property var _rows: []
     readonly property ListModel _model: ListModel {}
 
+    // TODO(phase): bulgeWidth / bulgeHeight from _geometry; keys (the "?" rows: Tab, ` , Q,
+    // Enter, Esc); onItemsChanged → _syncRows; Component.onCompleted takes the keyboard focus.
+
     // Esc: cancel the switcher (focus stays). True: the switcher closes itself.
     function back(): bool { throw new Error("not implemented"); }
     // A key while shown: Tab / Shift+Tab / ← → move, the key above Tab cycles the app, Q closes
@@ -42,4 +47,10 @@ NotchMode {
     // The x of the card of row `row` in the content (leaving rows before it whose gap closed
     // take no place).
     function _rowX(row: int): real { throw new Error("not implemented"); }
+
+    // TODO(phase): the content: a clipped Item (padding / 2 inset) holding the selection wash
+    // (`current`, x = _highlightX on SnappySpring, M-13) and a Repeater over _model of
+    // SwitcherCard at _rowX(row) − _scroll (x animated: the gap closes after a leaving card's
+    // fade, dismiss.closeGap); clicks → Switcher.pick, middle clicks → Switcher.closeWindow.
+    // TODO(phase): Keys.onPressed → _onKey (focus item inside the mode).
 }

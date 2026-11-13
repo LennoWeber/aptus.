@@ -9,6 +9,8 @@ import qs.core
 Singleton {
     id: root
 
+    // TODO(phase): import qs.services' Hypr (same module: by name) and js/switcher.js as S; the
+    // four state properties are written only by _apply (from S.step's state).
     // The state machine (switcher.js state): "idle" | "armed" | "shown".
     property string phase: "idle"
     // The cards (switcher.js items), snapshot of the first Alt+Tab; [] when idle.
@@ -19,9 +21,13 @@ Singleton {
     property string monitor: ""
 
     // Alt+Tab: first press arms the 150 ms threshold, later presses move the selection.
+    // TODO(phase): next/previous: _apply({ kind: "next"|"prev", items: _snapshot(), monitor:
+    // Hypr.focusedMonitor }); the log lines go.
     function next(): void { Log.info("service.switcher", "next: not available yet"); }
     function previous(): void { Log.info("service.switcher", "previous: not available yet"); }
     // Alt released (the release bind; also Enter): focus the selected window and close.
+    // TODO(phase): _apply({ kind: "commit" }) (a no-op while idle: the bind fires on every Alt
+    // release); cancel: _apply({ kind: "cancel" }).
     function commit(): void { Log.info("service.switcher", "commit: not available yet"); }
     // Esc: close without switching.
     function cancel(): void { Log.info("service.switcher", "cancel: not available yet"); }
@@ -42,4 +48,9 @@ Singleton {
     function _snapshot(): var { throw new Error("not implemented"); }
     // Hypr.windows changed: a "gone" event per item whose window is no longer there.
     function _onWindows(): void { throw new Error("not implemented"); }
+
+    // TODO(phase): the threshold Timer (Tokens.surfaces.switcher.altThresholdMs, once) →
+    // _apply({ kind: "threshold" }); P-10's fallback (a pause commits) only if the probe fails.
+    // TODO(phase): Connections to Hypr (onWindowsChanged → _onWindows) and SurfaceManager
+    // (onSurfaceClosed of "switcher" on `monitor` → _apply({ kind: "closed" })).
 }

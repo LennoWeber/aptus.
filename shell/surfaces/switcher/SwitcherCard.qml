@@ -33,6 +33,18 @@ Item {
 
     // 0 → 1 entrance (staggered), 1 → 0 exit while leaving.
     property real _appear: 0
+    // TODO(phase): _hasThumb: !item.hidden && the ScreencopyView has content; hovered: the
+    // MouseArea's containsMouse.
     // The thumbnail has a captured frame (else the app icon shows).
     readonly property bool _hasThumb: false
+
+    // TODO(phase): size cardWidth × cardHeight; the hover wash; the thumbnail (thumbWidth ×
+    // thumbHeight, thumbRadius, ClippingRectangle on `raised`) lifting selectedLift when selected
+    // (snappy) holding a ScreencopyView (captureSource Hypr.toplevel(item.address).wayland,
+    // live false) or the app icon (Apps.iconFor, appIcon.switcher); the badge (workspace number,
+    // or the `terminal` glyph for scratch); icon 20 + app name (bodyStrong) and the title (micro,
+    // ink.meta), elided.
+    // TODO(phase): the entrance (_appear 0 → 1 after position × staggerMs, `enter`) and the
+    // leave (fade dismiss.fade + slide dismiss.slide, `exit`, then exited()); a MouseArea
+    // (left → clicked, middle → middleClicked, hover).
 }

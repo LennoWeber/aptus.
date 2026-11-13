@@ -35,4 +35,16 @@ Item {
     signal clicked()
     // The rename field's Enter, with the text.
     signal renameAccepted(string text)
+
+    // TODO(phase): x, y, width, height: overview.js lerpRect(pillRect, slotRect, progress); the
+    // pill's look (its wash and label) crossfading into the card's (`raised`, cardRadius) over
+    // the first half of the morph; the `+` for "new".
+    // TODO(phase): the windows layer: an Item of the slot's size scaled by width / slotRect.width
+    // that holds the card's OverviewWindows (the Overview fills it through a default property
+    // alias or a `windows` slot); dimmed (filterDimAlpha); the active card's 2 px accent ring
+    // (activeCardRingWidth); the selection ring (FocusRing geometry, accent); dropTarget's
+    // accentWash.
+    // TODO(phase): the label below (labelGap, bodyStrong, ink.sec; ink.main when active), a Field
+    // in its place while renaming (forceFocus, text = card.name, selectAll; accepted →
+    // renameAccepted); a MouseArea on the body → clicked.
 }

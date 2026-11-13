@@ -38,6 +38,7 @@ Item {
     signal dragMoved(real x, real y)
     signal dragEnded(real x, real y)
 
+    // TODO(phase): _hasThumb: the ScreencopyView has content.
     // The thumbnail has a captured frame (else the app icon shows).
     readonly property bool _hasThumb: false
     // Where the press started (overview coordinates) and whether it went past the threshold.
@@ -49,4 +50,13 @@ Item {
     function _pressed(x: real, y: real): void { throw new Error("not implemented"); }
     function _moved(x: real, y: real): void { throw new Error("not implemented"); }
     function _released(x: real, y: real): void { throw new Error("not implemented"); }
+
+    // TODO(phase): x, y, width, height from rect; a ClippingRectangle (rect.radius, `raised`)
+    // with a ScreencopyView (captureSource Hypr.toplevel(window.address).wayland, live), opacity
+    // thumbShown (fade, from overview.thumbDelay) × (dimmed ? filterDimAlpha : 1) × (dragging ?
+    // faint : 1); the app icon centred when !_hasThumb; the `fullscreen` badge.
+    // TODO(phase): the rings: focused 1.5 px accent (focusedWindowRingWidth), matched 1.5 px
+    // ink.sec, selected the FocusRing geometry in accent.
+    // TODO(phase): a MouseArea (left, middle): press → _pressed, position changes → _moved,
+    // release → _released (scene → overview coordinates); middle click → middleClicked.
 }
