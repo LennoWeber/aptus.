@@ -57,6 +57,17 @@ TestCase {
         compare(model.count, 0);
     }
 
+    ListModel { id: keyed }
+    function test_sync_ids_by_another_role() {
+        // S7: the switcher's and the overview's rows are keyed by "address"
+        B.syncIds(keyed, ["0xa", "0xb"], "address");
+        B.syncIds(keyed, ["0xb", "0xc", "0xa"], "address");
+        const out = [];
+        for (let i = 0; i < keyed.count; i++) out.push(keyed.get(i).address);
+        compare(out, ["0xb", "0xc", "0xa"]);
+        compare(keyed.get(0).wsId, undefined);
+    }
+
     function test_pills_survive_a_rebuild_and_nudge_on_the_urgent_edge() {
         const s = createTemporaryObject(stripComponent, testCase, { strip: strip([rec(1, { active: true }), rec(2, {})]) });
         verify(s);
