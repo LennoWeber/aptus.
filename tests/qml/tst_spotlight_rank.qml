@@ -44,7 +44,8 @@ TestCase {
         app("lockbox", "Lockbox"),
         app("com.mitchellh.ghostty", "Ghostty", { startupClass: "com.mitchellh.ghostty" }),
         app("darktable", "darktable"),
-        app("thermometer", "Thermometer")
+        app("thermometer", "Thermometer"),
+        app("notes", "Notes", { comment: "Write quickly" })
     ]
     readonly property var schema: ({ pages: [{ id: "look", label: "Look" }], keys: {
         "appearance.mode": { type: "enum", page: "look", section: "Theme", label: "Appearance mode", keywords: ["dark", "light"] },
@@ -99,6 +100,9 @@ TestCase {
             { tag: "fuzzy with few gaps", q: "thndr", first: "app:thunderbird" },
             { tag: "scattered letters are noise", q: "tbd", absent: "app:thunderbird" },
             { tag: "fuzzy starts at a word", q: "code", absent: "action:rec-region" },
+            { tag: "one letter matches word starts only", q: "o", absent: "app:code" },
+            { tag: "descriptions need three letters", q: "qu", absent: "app:notes" },
+            { tag: "descriptions match from three letters", q: "qui", order: ["app:notes", "web::qui"] },
             { tag: "diacritics folded", q: "zurich", first: "app:zurich-maps" },
             { tag: "case folded", q: "FIREFOX", first: "app:org.mozilla.firefox" },
             { tag: "keyword below the name", q: "browser", first: "app:org.mozilla.firefox" },

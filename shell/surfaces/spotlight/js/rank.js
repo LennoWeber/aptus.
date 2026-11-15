@@ -70,7 +70,8 @@ function span(start, count) {
 }
 
 // foldMap memo: candidate texts (app names, setting labels, …) repeat on every keystroke, so
-// their folding is kept (bounded; cleared when full).
+// their folding is kept (bounded; cleared when full), and with it their word starts (startsOf).
+// 07 §12: keystroke → rows ≤ 8 ms over a few hundred apps and settings.
 var FOLD_CACHE_MAX = 20000
 var foldCache = Object.create(null)
 var foldCacheSize = 0
@@ -82,6 +83,11 @@ function foldCached(text) {
     foldCache[text] = fm
     foldCacheSize++
     return fm
+}
+// The word starts of a cached fold map (computed on first use).
+function startsOf(fm, text) {
+    if (fm.starts === undefined) fm.starts = wordStarts(fm, text)
+    return fm.starts
 }
 // The fold map of an ASCII text: lower case, one character per character.
 function asciiMap(text) {
@@ -95,14 +101,17 @@ function asciiMap(text) {
 // and fuzzyMax).
 // `scores` is w.matchScores. Returns { score, kind, ranges } (ranges in `text`) or null.
 function matchText(query, text, scores) {
-    invariant(typeof query === "string" && typeof text === "string", "query and text must be strings")
-    invariant(scores && scores.exact === 1 && scores.fuzzyMin <= scores.fuzzyMax, "matchScores malformed")
+    // the invariants inline: matchText runs a few thousand times per keystroke (07 §12)
+    if (typeof query !== "string" || typeof text !== "string") invariant(false, "query and text must be strings")
+    if (!scores || scores.exact !== 1 || !(scores.fuzzyMin <= scores.fuzzyMax)) invariant(false, "matchScores malformed")
     if (query === "" || text === "") return null
     var fm = foldCached(text)
     var ft = fm.text
+    // every kind below needs the query's first character somewhere in the text
+    if (ft.indexOf(query.charAt(0)) < 0) return null
     if (ft === query) return { score: scores.exact, kind: "exact", ranges: [[0, text.length]] }
     if (ft.indexOf(query) === 0) return { score: scores.prefix, kind: "prefix", ranges: toRanges(span(0, query.length), fm, text) }
-    var starts = wordStarts(fm, text)
+    var starts = startsOf(fm, text)
     for (var i = 0; i < starts.length; i++) {
         if (starts[i] > 0 && ft.substr(starts[i], query.length) === query)
             return { score: scores.wordStart, kind: "wordStart", ranges: toRanges(span(starts[i], query.length), fm, text) }
@@ -114,9 +123,10 @@ function matchText(query, text, scores) {
             if (ft.charAt(starts[w]) === query.charAt(k)) { pos.push(starts[w]); k++ }
         if (pos.length === query.length) return { score: scores.wordStart, kind: "wordStart", ranges: toRanges(pos, fm, text) }
     }
+    // one character inside a word is noise (every text with an `f`): word starts only
+    if (query.length < 2) return null
     var at = ft.indexOf(query)
     if (at >= 0) return { score: scores.substring, kind: "substring", ranges: toRanges(span(at, query.length), fm, text) }
-    if (query.length < 2) return null
     // fuzzy: the greedy subsequence from a word start (`code` never matches inside "Record
     // region"); each break between matched characters is a gap
     var first = -1
@@ -138,24 +148,55 @@ function matchText(query, text, scores) {
 }
 
 // The best Match of a folded query over a Candidate's name, keywords and paths, with the field
-// factors of w. Null when nothing matches.
+// factors of w. Null when nothing matches. A candidate built once per record may carry `blob`
+// (blobOf: its folded texts joined): every match kind needs the query's characters in order in one
+// text, so a query that is no subsequence of the blob is rejected with a few native indexOf calls
+// instead of a matchText per text (07 §12). Paths (descriptions, comments, file paths) count from
+// pathMinChars query characters on: a word start of one or two letters somewhere in a sentence
+// is noise, and it would fill the list (07 §12).
+var PATH_MIN_CHARS = 3
 function matchCandidate(query, candidate, w) {
-    invariant(candidate && typeof candidate.name === "string", "a candidate without a name")
-    invariant(w && w.matchKeywordFactor > 0 && w.matchPathFactor > 0, "weights missing")
+    if (!candidate || typeof candidate.name !== "string") invariant(false, "a candidate without a name")
+    if (!w || !(w.matchKeywordFactor > 0) || !(w.matchPathFactor > 0)) invariant(false, "weights missing")
     if (query === "") return null
+    if (candidate.blob !== undefined && !subsequence(query, candidate.blob)) return null
     var best = null
     var m = matchText(query, candidate.name, w.matchScores)
-    if (m) best = { score: m.score, kind: m.kind, field: "name", ranges: m.ranges }
-    if (best && best.kind === "exact") return best
-    var lists = [[candidate.keywords || [], w.matchKeywordFactor, "keyword"], [candidate.paths || [], w.matchPathFactor, "path"]]
-    for (var l = 0; l < lists.length; l++) {
-        var items = lists[l][0]
-        for (var i = 0; i < items.length; i++) {
-            if (!items[i]) continue
-            var k = matchText(query, String(items[i]), w.matchScores)
-            if (k && (!best || k.score * lists[l][1] > best.score))
-                best = { score: k.score * lists[l][1], kind: k.kind, field: lists[l][2], ranges: [] }
-        }
+    if (m) {
+        if (m.kind === "exact") return { score: m.score, kind: m.kind, field: "name", ranges: m.ranges }
+        best = { score: m.score, kind: m.kind, field: "name", ranges: m.ranges }
+    }
+    best = bestOf(query, candidate.keywords, w.matchKeywordFactor, "keyword", best, w.matchScores)
+    if (query.length >= PATH_MIN_CHARS) best = bestOf(query, candidate.paths, w.matchPathFactor, "path", best, w.matchScores)
+    return best
+}
+// The folded texts of a candidate joined by newlines (its `blob`).
+function blobOf(candidate) {
+    var parts = [candidate.name].concat(candidate.keywords || [], candidate.paths || [])
+    var out = []
+    for (var i = 0; i < parts.length; i++) if (parts[i]) out.push(foldCached(String(parts[i])).text)
+    return out.join("\n")
+}
+// The query's characters (spaces aside) appear in this order in `s`.
+function subsequence(query, s) {
+    var from = 0
+    for (var i = 0; i < query.length; i++) {
+        var ch = query.charAt(i)
+        if (ch === " ") continue
+        var j = s.indexOf(ch, from)
+        if (j < 0) return false
+        from = j + 1
+    }
+    return true
+}
+function bestOf(query, items, factor, field, best, scores) {
+    if (!items) return best
+    for (var i = 0; i < items.length; i++) {
+        var it = items[i]
+        if (!it) continue
+        var k = matchText(query, typeof it === "string" ? it : String(it), scores)
+        if (k && (best === null || k.score * factor > best.score))
+            best = { score: k.score * factor, kind: k.kind, field: field, ranges: [] }
     }
     return best
 }
@@ -163,8 +204,8 @@ function matchCandidate(query, candidate, w) {
 // typeBias of §6 for a provider: the type's bias, +typeBiasActionVerb for an action whose verb
 // starts the query, plus providerBoostWeight × the provider's boost setting (−2 … +2).
 function typeBias(provider, verbHit, providerBoost, w) {
-    invariant(typeof provider === "string" && provider !== "", "no provider")
-    invariant(typeof providerBoost === "number", "providerBoost is not a number")
+    if (typeof provider !== "string" || provider === "") invariant(false, "no provider")
+    if (typeof providerBoost !== "number") invariant(false, "providerBoost is not a number")
     var b = 0
     switch (provider) {
     case "apps": b = w.typeBiasApps; break
@@ -180,8 +221,8 @@ function typeBias(provider, verbHit, providerBoost, w) {
 // context of §6: windows on the current workspace, files used in the last 24 h, the focused
 // window's app. ctx: providers.js Context.
 function context(row, ctx, w) {
-    invariant(row && typeof row.provider === "string", "row without provider")
-    invariant(ctx && typeof ctx.now === "number", "ctx.now missing")
+    if (!row || typeof row.provider !== "string") invariant(false, "row without provider")
+    if (!ctx || typeof ctx.now !== "number") invariant(false, "ctx.now missing")
     var d = row.data || {}
     if (row.provider === "windows" && d.workspace === ctx.workspace) return w.contextWindowCurrentWs
     if (row.provider === "files" && d.visited > 0 && ctx.now - d.visited < w.contextRecentFileHours * 3600000) return w.contextRecentFile
@@ -192,9 +233,10 @@ function context(row, ctx, w) {
 // Fill row.score and row.parts from its match, bias, frecency (the Frecency boosts, given) and
 // context; returns the row.
 function score(row, match, bias, frecency, contextPart, w) {
-    invariant(row && typeof row.id === "string" && row.id !== "", "a row without id")
-    invariant(Number.isFinite(bias) && Number.isFinite(frecency) && Number.isFinite(contextPart), "a score part is not finite")
-    invariant(frecency >= 0, "frecency is negative")
+    // the invariants inline (once per matched row, 07 §12); NaN and ±Infinity fail `x - x === 0`
+    if (!row || typeof row.id !== "string" || row.id === "") invariant(false, "a row without id")
+    if (bias - bias !== 0 || frecency - frecency !== 0 || contextPart - contextPart !== 0) invariant(false, "a score part is not finite")
+    if (frecency < 0) invariant(false, "frecency is negative")
     var m = row.topHit ? 1 : (match ? match.score : 0)
     row.parts = { match: w.matchWeight * m, typeBias: bias, frecency: frecency, context: contextPart }
     row.score = row.parts.match + bias + frecency + contextPart

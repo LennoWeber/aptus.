@@ -15,6 +15,7 @@ import qs.components
 import "js/query.js" as Q
 import "js/rank.js" as R
 import "js/providers.js" as P
+import "../../services/js/frecency.js" as FJ
 
 NotchMode {
     id: root
@@ -76,8 +77,11 @@ NotchMode {
     property string _calcFor: ""
     // The bulge grew past the field (M-09: openStartHeight until the empty view's stagger).
     property bool _grown: false
-    // A keystroke's time waiting for the frame that shows its rows (07 §12).
+    // A keystroke's time waiting for the frame that shows its rows, and when the in-memory
+    // providers' rows were ready (07 §12: keystroke → rows is the providers' work, before the
+    // list builds its delegates; keystroke → frame includes those).
     property real _frameFor: 0
+    property real _rowsAt: 0
     readonly property var _selectedRow: empty ? emptyView.rowAt(selected) : (selected >= 0 && selected < rows.length ? rows[selected] : null)
     readonly property bool _previewOn: previewable && Config.get("spotlight.preview") !== false
     readonly property real _contentW: bulgeWidth - _t.padding * 2
@@ -281,9 +285,10 @@ NotchMode {
         const files = P.enabled("files", _ctx) && ((scope === "files" && text !== "")
                       || (scope === "" && p.mode === "" && !p.long && p.folded.length >= 3));
         Files.search(files ? text : "", seq);
-        const ms = Date.now() - t0;
+        const ms = _rowsAt - t0;
         SpotlightState.keyToRowsMs = ms;
         if (ms > SpotlightState.keyToRowsMaxMs) SpotlightState.keyToRowsMaxMs = ms;
+        Log.debug("perf", "spotlight: rows " + ms + " ms, list and slow providers asked " + (Date.now() - t0) + " ms");
         _frameFor = t0;
     }
     // Recompute the rows of the current query from the in-memory providers.
@@ -291,9 +296,12 @@ NotchMode {
         if (!parsed) return;
         _ctx.now = Date.now();
         _ctx.scope = scope;
+        _ctx.frecency.store = Frecency.store;
+        _ctx.frecency.now = _ctx.now;
         const src = _sources();
         if (empty) {
             const v = P.emptyView(src, _ctx);
+            _rowsAt = Date.now();
             pinned = v.pinned;
             recent = v.recent;
             rows = [];
@@ -310,6 +318,7 @@ NotchMode {
             _calcRow = null;
             _calcFor = "";
         }
+        _rowsAt = Date.now();
         rows = list;
         previewable = list.some(r => !!r.preview);
         selected = _firstSelectable(list);
@@ -424,12 +433,23 @@ NotchMode {
                 sources: (Audio.sources || []).map(s => ({ id: s.id, label: label(s) })),
                 windows: Hypr.windows, weights: _t
             },
-            frecency: { boost: (id, q) => Frecency.boost(id, q), global: id => Frecency.globalBoost(id),
-                        hidden: id => Frecency.hidden(id), topApps: n => Frecency.topApps(n) }
+            frecency: _frecencyAccess(_t)
         };
+    }
+    // The providers' frecency accessors: plain JS over Frecency's store (a QML method call per
+    // matched row would cost more than the ranking itself, 07 §12). _refresh points `store` at
+    // the current store and `now` at the keystroke.
+    function _frecencyAccess(w: var): var {
+        const f = { store: Frecency.store, now: Date.now() };
+        f.boost = (id, q) => FJ.boost(f.store, id, q, f.now, w);
+        f.global = id => FJ.globalBoost(f.store, id, f.now, w);
+        f.hidden = id => FJ.isHidden(f.store, id);
+        f.topApps = n => Frecency.topApps(n);
+        return f;
     }
     // Mirror the state into SpotlightState.
     function _publish(): void {
+        SpotlightState.monitor = monitorName;
         SpotlightState.query = query;
         SpotlightState.scope = scope;
         const shown = empty ? pinned.concat(recent) : rows;

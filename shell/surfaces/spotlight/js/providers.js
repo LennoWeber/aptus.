@@ -84,12 +84,14 @@ var FILE_GLYPHS = { folder: "folder", image: "image", pdf: "picture_as_pdf", tex
 
 // A Row with every field present.
 function row(o) {
-    var r = { id: "", provider: "", title: "", subtitle: "", typeLabel: "", icon: "", glyph: "", emoji: "", swatch: "",
-              ranges: [], score: 0, parts: null, selectable: true, slow: false, seq: 0, preview: null, toggle: null,
-              risk: false, confirm: "", enter: null, shift: null, ctrl: null, keys: {}, frecency: false, topHit: false,
-              data: null }
-    for (var k in o) r[k] = o[k]
-    return r
+    // one literal of a fixed shape (a for-in copy over defaults cost more than the ranking, 07 §12)
+    return { id: o.id || "", provider: o.provider || "", title: o.title || "", subtitle: o.subtitle || "",
+             typeLabel: o.typeLabel || "", icon: o.icon || "", glyph: o.glyph || "", emoji: o.emoji || "",
+             swatch: o.swatch || "", ranges: o.ranges || [], score: o.score || 0, parts: o.parts || null,
+             selectable: o.selectable !== false, slow: o.slow === true, seq: o.seq || 0, preview: o.preview || null,
+             toggle: o.toggle || null, risk: o.risk === true, confirm: o.confirm || "", enter: o.enter || null,
+             shift: o.shift || null, ctrl: o.ctrl || null, keys: o.keys || {}, frecency: o.frecency === true,
+             topHit: o.topHit === true, data: o.data === undefined ? null : o.data }
 }
 // An Action.
 function act(verb, label, arg) { return { do: verb, label: label, arg: arg === undefined ? null : arg } }
@@ -189,6 +191,28 @@ function appRow(app, sources, ctx, match) {
                  frecency: true, data: app })
 }
 
+// The match Candidates of apps and settings, built once per record (the records are replaced
+// when their service rebuilds them, so a WeakMap never holds a stale one): 07 §12's 8 ms.
+var candidates = new WeakMap()
+function appCandidate(app) {
+    var c = candidates.get(app)
+    if (c === undefined) {
+        c = { name: app.name, keywords: [app.genericName, app.executable].concat(app.keywords), paths: [app.comment] }
+        c.blob = Rank.blobOf(c)
+        candidates.set(app, c)
+    }
+    return c
+}
+function settingCandidate(entry, sources) {
+    var c = candidates.get(entry)
+    if (c === undefined) {
+        c = { name: entry.label, keywords: entry.keywords || [], paths: [entry.description || "", pageLabel(entry.page, sources)] }
+        c.blob = Rank.blobOf(c)
+        candidates.set(entry, c)
+    }
+    return c
+}
+
 // Per-provider row builders (rows matched against the folded query, scored by rank.js).
 function appRows(query, sources, ctx) {
     var w = ctx.weights, out = []
@@ -201,9 +225,10 @@ function appRows(query, sources, ctx) {
     for (var i = 0; i < sources.apps.length; i++) {
         var app = sources.apps[i]
         var al = aliased[app.id] || []
+        var c = appCandidate(app)
         var m = al.indexOf(query) >= 0 ? { score: 1, kind: "exact", field: "keyword", ranges: [] }
-              : Rank.matchCandidate(query, { name: app.name, keywords: [app.genericName, app.executable].concat(app.keywords, al),
-                                             paths: [app.comment] }, w)
+              : Rank.matchCandidate(query, al.length ? { name: c.name, keywords: c.keywords.concat(al), paths: c.paths } : c, w)
+        // (an aliased app's candidate is built per keystroke without a blob: aliases are few)
         if (m) out.push(finish(appRow(app, sources, ctx, m), m, false, query, ctx))
     }
     return out
@@ -272,8 +297,7 @@ function settingRows(query, sources, ctx) {
     for (var key in keys) {
         var e = keys[key]
         if (!e.label || e.hidden) continue
-        var m = Rank.matchCandidate(query, { name: e.label, keywords: e.keywords || [],
-                                             paths: [e.description || "", pageLabel(e.page, sources)] }, ctx.weights)
+        var m = Rank.matchCandidate(query, settingCandidate(e, sources), ctx.weights)
         if (m) out.push(finish(settingRow(key, e, sources, ctx, m), m, false, query, ctx))
     }
     return out

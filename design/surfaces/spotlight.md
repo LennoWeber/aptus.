@@ -165,6 +165,9 @@ score = 100 · match  +  typeBias  +  frecency  +  context
 - **match** (0–1): exact name 1.0 · name prefix 0.9 · word-start or acronym (`vsc` → *Visual Studio
   Code*) 0.8 · substring 0.6 · fuzzy subsequence 0.3–0.5 (fewer gaps scores higher). Matches on
   keywords/generic name × 0.85; on descriptions or paths × 0.5. Case- and diacritic-insensitive.
+  A fuzzy match begins at a word start; a one-character query matches only at word starts
+  (exact, prefix, word start), so `f` does not list every text containing an f; descriptions and
+  paths are searched from three characters on (07 §12: keystroke → rows ≤ 8 ms).
 - **typeBias**: apps +8, actions +5 (+15 when the query starts with the action's verb: `wifi off`),
   windows +6, settings +2, files 0, clipboard −5, web −1000 (always last); plus 5 × the provider's
   `spotlight.providers.<id>.boost` (−2 … +2).
