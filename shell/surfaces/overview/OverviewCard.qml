@@ -10,6 +10,10 @@ pragma ComponentBehavior: Bound
 // window's state and handles its signals itself.
 // Owner: S7.
 import QtQuick
+import Quickshell.Widgets
+import qs.core
+import qs.components
+import "js/overview.js" as O
 
 Item {
     id: root
@@ -44,21 +48,100 @@ Item {
     // The rename field's Enter, with the text.
     signal renameAccepted(string text)
 
-    // TODO(phase): x, y, width, height bind overview.js lerpRect(pillRect, slotRect, progress).
-    // TODO(phase): the pill's look (its wash and label) crossfades into the card's (`raised`,
-    // cardRadius) over the first half of the morph; the `+` on "new".
-    // The window layer: the slot's size, its windows at their card-local rects.
-    Item { id: windowLayer }
+    readonly property var _rect: O.lerpRect(pillRect, slotRect, progress)
+    // The pill's look over the first half of the morph (1 on the pill, 0 from halfway).
+    readonly property real _pillLook: Math.max(0, 1 - 2 * progress)
+    readonly property real _radius: pillRect.height / 2 + (Tokens.cardRadius - pillRect.height / 2) * progress
+    readonly property var _t: Tokens.surfaces.overview
 
-    // TODO(phase): windowLayer: slotRect's size, scaled by width / slotRect.width, inside a body
-    // clip (the card's radius: pill and slot differ in aspect during the morph).
-    // TODO(phase): dimmed → the body at filterDimAlpha.
-    // TODO(phase): rings: the active card's activeCardRingWidth accent ring; the selection ring
-    // (FocusRing geometry, accent) when selected.
-    // TODO(phase): dropTarget → an accentWash over the body (M-15).
-    // TODO(phase): the label labelGap below the body (bodyStrong, ink.sec; ink.main when active),
-    // fading in with progress.
-    // TODO(phase): while renaming, a Field in the label's place (forceFocus, text card.name,
-    // selectAll); its accepted → renameAccepted(text).
-    // TODO(phase): a MouseArea on the body below the windows → clicked.
+    x: _rect.x
+    y: _rect.y
+    width: _rect.width
+    height: _rect.height
+
+    onRenamingChanged: if (renaming) {
+        renameField.text = card.name;
+        renameField.forceFocus();
+        renameField.selectAll();
+    }
+
+    ClippingRectangle {
+        id: body
+        anchors.fill: parent
+        radius: root._radius
+        color: root.dropTarget ? Tokens.accentWash : Tokens.raised
+        opacity: root.dimmed ? root._t.filterDimAlpha : 1
+        Behavior on color { StandardColorAnimation { duration: Motion.ms("hover", false) } }
+        Behavior on opacity { StandardAnimation { duration: Motion.ms("fade", false) } }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.clicked()
+        }
+        // the active pill's accent fill and the pill's number, fading over the first half
+        Rectangle {
+            anchors.fill: parent
+            visible: root.card.active && root._pillLook > 0
+            color: Tokens.accent
+            opacity: root._pillLook
+        }
+        Label {
+            anchors.centerIn: parent
+            visible: root._pillLook > 0 && root.card.kind === "workspace"
+            opacity: root._pillLook
+            type: "bar"
+            tabular: true
+            ink: root.card.active ? "onAccent" : "sec"
+            text: String(root.card.id)
+        }
+        Item {
+            id: windowLayer
+            width: root.slotRect.width
+            height: root.slotRect.height
+            transformOrigin: Item.TopLeft
+            scale: root.width / Math.max(1, root.slotRect.width)
+        }
+        Glyph {
+            anchors.centerIn: parent
+            visible: root.card.kind === "new"
+            opacity: 1 - root._pillLook
+            name: "add"
+            size: Tokens.glyphHeader
+            colour: Tokens.inkSec
+        }
+    }
+    // the active workspace's accent ring
+    Rectangle {
+        anchors.fill: parent
+        visible: root.card.active
+        opacity: 1 - root._pillLook
+        color: "transparent"
+        radius: root._radius
+        border.width: root._t.activeCardRingWidth
+        border.color: Tokens.accent
+    }
+    FocusRing {
+        target: body
+        targetRadius: root._radius
+        shown: root.selected && root.progress >= 1
+    }
+    Label {
+        y: root.height + root.labelGap
+        width: root.width
+        height: root.labelHeight
+        visible: !root.renaming
+        opacity: root.progress * root.progress
+        type: "bodyStrong"
+        ink: root.card.active ? "main" : "sec"
+        text: root.card.label
+    }
+    Field {
+        id: renameField
+        y: root.height + root.labelGap + (root.labelHeight - height) / 2
+        width: root.width
+        height: root.labelHeight + Tokens.s4
+        visible: root.renaming
+        placeholder: String(root.card.id)
+        onAccepted: root.renameAccepted(text)
+    }
 }

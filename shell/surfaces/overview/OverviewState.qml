@@ -18,7 +18,13 @@ Singleton {
     // Set or remove (entry null) a monitor's entry. Removing "" (an overview that never
     // published) changes nothing.
     function set(monitor: string, entry: var): void {
-        if (monitor === "" && entry !== null) throw new Error("overview invariant: an OverviewState entry without a monitor");
-        throw new Error("not implemented");
+        if (monitor === "") {
+            if (entry !== null) throw new Error("overview invariant: an OverviewState entry without a monitor");
+            return;
+        }
+        const m = Object.assign({}, monitors);
+        if (entry === null) delete m[monitor];
+        else m[monitor] = entry;
+        monitors = m;
     }
 }
