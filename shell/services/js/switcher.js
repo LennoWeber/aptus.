@@ -72,8 +72,7 @@ var SCOPES = ["monitor", "all"]
 
 // The state before the first Alt+Tab and after every commit or cancel.
 function idle() {
-    // TODO(phase): the result passes checkState.
-    throw new Error("not implemented")
+    return checkState({ phase: "idle", items: [], index: -1, monitor: "" })
 }
 
 // The items of a switcher opened on `monitor` (switcher.js item): Hypr's window records on that
@@ -85,22 +84,46 @@ function itemsFor(windows, workspaces, focusOrder, monitor, scope) {
     invariant(Array.isArray(windows) && Array.isArray(workspaces) && Array.isArray(focusOrder), "itemsFor without window, workspace or focus lists")
     invariant(typeof monitor === "string", "itemsFor without a monitor name")
     invariant(SCOPES.indexOf(scope) >= 0, "unknown scope " + scope)
-    // TODO(phase): the result: unique addresses, each a valid item (checkItems).
-    throw new Error("not implemented")
+    var byId = {}
+    for (var i = 0; i < workspaces.length; i++) byId[workspaces[i].id] = workspaces[i]
+    var out = [], seen = {}
+    for (var j = 0; j < windows.length; j++) {
+        var w = windows[j]
+        if (!H.isAddress(w.address) || w.workspace === -1 || seen[w.address]) continue
+        var ws = byId[w.workspace] || null
+        var special = ws ? !!ws.special : w.workspace < 0
+        var scratch = special && !!ws && ws.name === H.SCRATCH
+        if (special && !scratch) continue
+        var on = ws ? ws.monitor : (w.monitor || "")
+        if (!scratch && scope !== "all" && on !== monitor) continue
+        seen[w.address] = true
+        out.push({ address: w.address, "class": w["class"] || "", title: w.title || "", workspace: w.workspace,
+                   monitor: on, scratch: scratch, hidden: !!w.hidden, _rank: rank(w, focusOrder) })
+    }
+    out.sort(function (a, b) { return a._rank - b._rank || (a.address < b.address ? -1 : 1) })
+    for (var k = 0; k < out.length; k++) delete out[k]._rank
+    checkItems(out)
+    return out
 }
 
 // A window's MRU rank (phase 5): its index in `focusOrder`, else 100000 + its focusHistoryId
 // (windows Hypr has not seen focused yet come after, in Hyprland's order).
 function rank(window, focusOrder) {
     invariant(window && typeof window === "object" && Array.isArray(focusOrder), "rank without a window or focus order")
-    throw new Error("not implemented")
+    var i = focusOrder.indexOf(window.address)
+    return i >= 0 ? i : 100000 + (isInt(window.focusHistoryId) && window.focusHistoryId >= 0 ? window.focusHistoryId : 99999)
 }
 
 // Whether the cards carry a workspace badge: the items lie on more than one workspace (the
 // scratch workspace counts as one).
 function spansWorkspaces(items) {
     checkItems(items)
-    throw new Error("not implemented")
+    var seen = {}, n = 0
+    for (var i = 0; i < items.length; i++) {
+        var key = items[i].scratch ? "scratch" : String(items[i].workspace)
+        if (!seen[key]) { seen[key] = true; n++ }
+    }
+    return n > 1
 }
 
 // One transition of the quick-switch state machine (see the header): the new state and what
@@ -108,15 +131,79 @@ function spansWorkspaces(items) {
 function step(state, event) {
     checkState(state)
     checkEvent(event)
-    // TODO(phase): next/prev while idle with no items or monitor "" stays idle (see the header).
-    // TODO(phase): the result: checkState(result.state), every effect a known kind with its fields.
-    throw new Error("not implemented")
+    var s = { phase: state.phase, items: state.items, index: state.index, monitor: state.monitor }
+    var fx = []
+    var k = event.kind
+    // what is open ends: the timer while armed, the surface while shown
+    var stop = function () { return s.phase === "armed" ? { kind: "disarm" } : { kind: "close", monitor: s.monitor } }
+    if (k === "next" || k === "prev") {
+        var d = k === "next" ? 1 : -1
+        if (s.phase === "idle") {
+            if (event.items.length === 0 || event.monitor === "") return done(s, fx)
+            var n = event.items.length
+            s = { phase: "armed", items: event.items, index: n === 1 ? 0 : (d > 0 ? 1 : n - 1), monitor: event.monitor }
+            fx.push({ kind: "arm" })
+        } else {
+            s.index = wrap(s.index, d, s.items.length)
+        }
+    } else if (k === "threshold") {
+        if (s.phase === "armed") { s.phase = "shown"; fx.push({ kind: "open" }) }
+    } else if (k === "commit" || (k === "pick" && s.phase === "shown")) {
+        if (s.phase === "idle") return done(s, fx)
+        if (k === "pick") {
+            if (event.index < 0 || event.index >= s.items.length) return done(s, fx)
+            s.index = event.index
+        }
+        fx.push(stop())
+        fx.push({ kind: "focus", address: s.items[s.index].address })
+        s = idle()
+    } else if (k === "cancel") {
+        if (s.phase !== "idle") fx.push(stop())
+        s = idle()
+    } else if (k === "opened") {
+        if (s.phase !== "shown") fx.push({ kind: "close", monitor: event.monitor })
+    } else if (k === "closed") {
+        if (s.phase === "shown" && event.monitor === s.monitor) s = idle()
+    } else if (k === "refused") {
+        if (s.phase === "shown") s = idle()
+    } else if (k === "cycleApp") {
+        if (s.phase !== "idle") s.index = nextOfApp(s.items, s.index)
+    } else if (k === "close") {
+        var i = event.index === undefined ? s.index : event.index
+        if (s.phase !== "idle" && i >= 0 && i < s.items.length) fx.push({ kind: "closeWindow", address: s.items[i].address })
+    } else if (k === "gone") {
+        if (s.phase !== "idle") {
+            var r = without(s.items, s.index, event.address)
+            if (r.index < 0) {
+                fx.push(stop())
+                s = idle()
+            } else {
+                s.items = r.items
+                s.index = r.index
+            }
+        }
+    }
+    return done(s, fx)
+}
+
+// step()'s postcondition: a valid state and only known effects with their fields.
+var EFFECTS = ["arm", "disarm", "open", "close", "focus", "closeWindow"]
+function done(state, effects) {
+    checkState(state)
+    for (var i = 0; i < effects.length; i++) {
+        var e = effects[i]
+        invariant(e && EFFECTS.indexOf(e.kind) >= 0, "unknown effect " + (e && e.kind))
+        if (e.kind === "close") invariant(typeof e.monitor === "string", "close without a monitor")
+        if (e.kind === "focus" || e.kind === "closeWindow")
+            invariant(typeof e.address === "string" && e.address !== "", e.kind + " without an address")
+    }
+    return { state: state, effects: effects }
 }
 
 // index + delta, wrapping around count items (count ≥ 1).
 function wrap(index, delta, count) {
     invariant(isInt(index) && isInt(delta) && isInt(count) && count >= 1, "wrap(" + index + ", " + delta + ", " + count + ")")
-    throw new Error("not implemented")
+    return ((index + delta) % count + count) % count
 }
 
 // Alt+`: the index of the next item after `index` with the same class, wrapping; `index` when
@@ -124,7 +211,12 @@ function wrap(index, delta, count) {
 function nextOfApp(items, index) {
     checkItems(items)
     invariant(isInt(index) && index >= 0 && index < items.length, "nextOfApp index " + index + " of " + items.length)
-    throw new Error("not implemented")
+    var cls = items[index]["class"]
+    for (var d = 1; d < items.length; d++) {
+        var i = (index + d) % items.length
+        if (items[i]["class"] === cls) return i
+    }
+    return index
 }
 
 // The list after the window `address` closed: its card leaves. The selection stays on its window
@@ -135,8 +227,13 @@ function without(items, index, address) {
     checkItems(items)
     invariant(isInt(index) && index >= -1 && index < items.length, "without index " + index + " of " + items.length)
     invariant(typeof address === "string", "without an address")
-    // TODO(phase): the result: index -1 exactly when no item is left, else inside the items.
-    throw new Error("not implemented")
+    var at = -1
+    for (var i = 0; i < items.length; i++) if (items[i].address === address) at = i
+    if (at < 0) return { items: items, index: index }
+    var out = items.slice(0, at).concat(items.slice(at + 1))
+    var idx = out.length === 0 ? -1 : Math.min(index > at ? index - 1 : index, out.length - 1)
+    invariant(idx === -1 ? out.length === 0 : idx >= 0 && idx < out.length, "without left index " + idx + " of " + out.length)
+    return { items: out, index: idx }
 }
 
 // The strip's rows after the items changed: every item in order; a row whose address is no
@@ -144,15 +241,27 @@ function without(items, index, address) {
 function rowsFor(rows, items) {
     checkRows(rows)
     checkItems(items)
-    // TODO(phase): the result: checkRows; every item once, in order, not leaving.
-    throw new Error("not implemented")
+    var out = items.map(function (it) { return { address: it.address, item: it, leaving: false } })
+    var where = function (a) { for (var i = 0; i < out.length; i++) if (out[i].address === a) return i; return -1 }
+    for (var i = 0; i < rows.length; i++) {
+        if (where(rows[i].address) >= 0) continue
+        // a row that left stays right of the nearest earlier row that is still there
+        var at = 0
+        for (var k = i - 1; k >= 0; k--) {
+            var p = where(rows[k].address)
+            if (p >= 0) { at = p + 1; break }
+        }
+        out.splice(at, 0, { address: rows[i].address, item: rows[i].item, leaving: true })
+    }
+    checkRows(out)
+    return out
 }
 
 // The rows without the leaving row of `address`.
 function dropRow(rows, address) {
     checkRows(rows)
     invariant(typeof address === "string", "dropRow without an address")
-    throw new Error("not implemented")
+    return rows.filter(function (r) { return !(r.leaving && r.address === address) })
 }
 
 // The strip's geometry for `count` cards with `index` selected (tokens: Tokens.surfaces.switcher):
@@ -163,16 +272,22 @@ function geometry(count, index, tokens) {
     checkTokens(tokens)
     // index may run ahead of count: the rows follow the items a moment later (SwitcherStrip).
     invariant(isInt(count) && count >= 0 && isInt(index) && index >= -1, "geometry(" + count + ", " + index + ")")
-    // TODO(phase): index clamped to count − 1.
-    // TODO(phase): the result: width ≤ maxWidth, 0 ≤ scroll ≤ contentWidth − the visible width.
-    throw new Error("not implemented")
+    var T = tokens
+    var at = Math.min(index, count - 1)
+    var content = count * T.cardPitch
+    var width = Math.min(content + T.padding, T.maxWidth)
+    var view = width - T.padding
+    var scroll = 0
+    if (content > view && at >= 0) scroll = Math.max(0, Math.min(at * T.cardPitch + T.cardPitch / 2 - view / 2, content - view))
+    invariant(width <= T.maxWidth && scroll >= 0 && scroll <= Math.max(0, content - view), "geometry scroll " + scroll)
+    return { width: width, height: T.cardHeight + T.padding, contentWidth: content, scroll: scroll }
 }
 
 // Item i's card x within the strip's content (tokens: Tokens.surfaces.switcher).
 function cardX(i, tokens) {
     checkTokens(tokens)
     invariant(isInt(i) && i >= 0, "cardX of " + i)
-    throw new Error("not implemented")
+    return i * tokens.cardPitch + (tokens.cardPitch - tokens.cardWidth) / 2
 }
 
 // Invariants (phase 6): they throw "switcher invariant: …". The callers' arguments, the state
@@ -205,6 +320,7 @@ function checkState(state) {
     else
         invariant(state.items.length > 0 && state.index >= 0 && state.index < state.items.length && state.monitor !== "",
                   state.phase + " with index " + state.index + " of " + state.items.length + " on '" + state.monitor + "'")
+    return state
 }
 
 // An event (see the header): a known kind with the fields it needs.
