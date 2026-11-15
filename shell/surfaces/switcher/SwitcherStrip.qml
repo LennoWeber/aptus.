@@ -68,12 +68,14 @@ NotchMode {
     // the selected window, Enter commits. True when taken.
     function _onKey(event: var): bool {
         const k = event.key;
-        if (k === Qt.Key_Tab || k === Qt.Key_Right) {
-            Switcher.next();
+        // Shift+Tab arrives as Backtab, or as Tab with Shift held
+        const back = k === Qt.Key_Backtab || (k === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier));
+        if (back || k === Qt.Key_Left) {
+            Switcher.previous();
             return true;
         }
-        if (k === Qt.Key_Backtab || k === Qt.Key_Left) {
-            Switcher.previous();
+        if (k === Qt.Key_Tab || k === Qt.Key_Right) {
+            Switcher.next();
             return true;
         }
         // the key above Tab whatever the layout says (` on US, ^ on German): its scan code
