@@ -201,7 +201,8 @@ function launchCommand(app, actionId, uris, opts) {
 // test passes its fake).
 function terminalCommand(cmd, hold, cls, term) {
     invariant(typeof cmd === "string" && cmd.trim() !== "", "an empty command")
-    var inner = hold ? cmd + "; exec \"${SHELL:-sh}\"" : cmd
+    // a newline, not ";": `cmd &` and `cmd # note` must not break the hold
+    var inner = hold ? cmd + "\nexec \"${SHELL:-sh}\"" : cmd
     return (term ? shQuote(term) : TERMINAL) + (cls ? " --class=" + shQuote(cls) : "") + " -e sh -c " + shQuote(inner)
 }
 // The private-window flag for a browser desktop id ("" none known).

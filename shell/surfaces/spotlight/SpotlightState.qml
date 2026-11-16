@@ -51,6 +51,8 @@ Singleton {
     // the next open collects it between keystrokes, 07 §12) and keep the JS heap small (S4
     // phase 7: about 3 MB less RSS after searches, and no growth from one search to the next).
     function collectSoon(): void { collector.restart(); }
+    // An open within that time: no collection between its keystrokes.
+    function collectCancel(): void { collector.stop(); }
     readonly property Timer _collector: Timer {
         id: collector
         interval: Tokens.surfaces.spotlight.collectAfterCloseMs

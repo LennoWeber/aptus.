@@ -343,6 +343,7 @@ function clipRows(query, sources, ctx) {
         var title = CJ.title(e)
         var m = null
         if (query !== "") {
+            if (!scoped && e.image) continue            // §5: the everything scope matches text only
             m = Rank.matchText(query, title, ctx.weights.matchScores)
             if (!m || (!scoped && m.kind === "fuzzy")) continue
             m.field = "name"
@@ -437,7 +438,9 @@ function fileRows(files, query, ctx, seq) {
         var m = null
         if (query !== "") {
             m = Rank.matchCandidate(query, { name: f.name, paths: [f.path] }, ctx.weights)
-            if (!m) continue
+            // a search hit has every word, maybe in another order (2026-invoice for "invoice 2026"):
+            // it stays, ranked low
+            if (!m && f.source !== "search") continue
         } else if (f.source === "search") continue
         var kind = FJ.previewKind(f)
         out.push(finish(row({ id: "file:" + f.path, provider: "files", title: f.name, subtitle: f.dir,

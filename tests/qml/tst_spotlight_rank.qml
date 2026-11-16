@@ -188,6 +188,14 @@ TestCase {
         const rows = P.search(parsed, sources({ clips: clips }), ctxFor(makeStore(), { scope: "clipboard" }))
         compare(ids(rows), ["clip:9", "clip:12", "clip:11"])
     }
+    // A search hit has every word, in any order: it stays (ranked low); a recent file must match.
+    function test_search_hits_in_any_word_order() {
+        const f = (path, source) => ({ path: path, name: path.substring(path.lastIndexOf("/") + 1), dir: "~/Documents",
+                                       isDir: false, mime: "", visited: 0, source: source })
+        const rows = P.fileRows([f("/home/u/Documents/2026-invoice.pdf", "search"), f("/home/u/Documents/2026-invoice.txt", "recent")],
+                                "invoice 2026", ctxFor(makeStore()), 3)
+        compare(ids(rows), ["file:/home/u/Documents/2026-invoice.pdf"])
+    }
     // The stability merge: a late slow row lands below the selection, an early one ranks.
     function test_merge_slow() {
         const cur = [{ id: "app:a", provider: "apps", title: "a", score: 90, topHit: false },

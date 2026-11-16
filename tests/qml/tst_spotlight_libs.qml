@@ -145,7 +145,8 @@ TestCase {
         compare(s.unit, "app-aptus-zen-0011aabb")
         const t = AJ.launchCommand(app({ terminal: true, command: ["htop"], workingDirectory: "/home/u" }), "", [], { scopes: false })
         compare(t.cmd, "cd '/home/u' && ghostty -e sh -c ''\\''htop'\\'''")
-        compare(AJ.terminalCommand("ls", true, "aptus.scratch"), "ghostty --class='aptus.scratch' -e sh -c 'ls; exec \"${SHELL:-sh}\"'")
+        compare(AJ.terminalCommand("ls", true, "aptus.scratch"), "ghostty --class='aptus.scratch' -e sh -c 'ls\nexec \"${SHELL:-sh}\"'")
+        compare(AJ.terminalCommand("firefox &", true, ""), "ghostty -e sh -c 'firefox &\nexec \"${SHELL:-sh}\"'")
     }
     function test_records_and_windows() {
         const entries = [

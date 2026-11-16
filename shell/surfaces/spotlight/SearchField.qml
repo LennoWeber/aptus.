@@ -90,7 +90,7 @@ Item {
         border.color: Tokens.line
         border.width: Tokens.frameLineWidth
         visible: width > 0
-        scale: root.scope !== "" ? 1 : 0.8
+        scale: root.scope !== "" ? 1 : Motion.iconSwapScale
         opacity: root.scope !== "" ? 1 : 0
 
         Behavior on scale {

@@ -225,7 +225,8 @@ def store(offer: Offer, settings: Settings, paths: Paths,
     with _pins_lock(paths):
         pins = load_pins(_pins_path(paths))
         before = _list_ids(run) if pins.ids else []
-        keep = set(before[:max(settings.max_items - 1, 0)])
+        # at risk: the new entry and each pin stored again push one entry out of the tail
+        keep = set(before[:max(settings.max_items - 1 - len(pins.ids), 0)])
         saved: dict[str, bytes] = {}
         for pin in pins.ids:
             if pin in before and pin not in keep:
@@ -233,16 +234,24 @@ def store(offer: Offer, settings: Settings, paths: Paths,
                     saved[pin] = run("decode", pin)
         run("-max-items", str(settings.max_items), "store", data=offer.data)
         if pins.ids:
-            after = _list_ids(run)
-            gone = [p for p in pins.ids if p not in set(after)]
+            newest = _list_ids(run)[0]
             remap: dict[str, str] = {}
-            for pin in reversed(gone):          # oldest pin first, so the newest pin ends newest
-                if pin in saved:
-                    run("-max-items", str(settings.max_items), "store", data=saved[pin])
-                    remap[pin] = _list_ids(run)[0]
-                elif pin in before:
-                    # not at risk, so cliphist removed it as a duplicate of the new entry
-                    remap[pin] = after[0]
+            done: set[str] = set()
+            first = True
+            while True:                         # again after each round: a re-store trims too
+                after = set(_list_ids(run))
+                gone = [p for p in pins.ids if p not in done and remap.get(p, p) not in after]
+                if not gone:
+                    break
+                for pin in reversed(gone):      # oldest pin first, so the newest pin ends newest
+                    done.add(pin)
+                    if pin in saved:
+                        run("-max-items", str(settings.max_items), "store", data=saved[pin])
+                        remap[pin] = _list_ids(run)[0]
+                    elif first and pin in before:
+                        # not at risk, so cliphist removed it as a duplicate of the new entry
+                        remap[pin] = newest
+                first = False
             if remap:
                 pins.ids = [remap.get(p, p) for p in pins.ids]
                 save_pins(_pins_path(paths), pins)

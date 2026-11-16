@@ -2824,7 +2824,7 @@ so they are settled there; the table says where.
 | `shell/surfaces/spotlight/js/` | `query.js` (scopes, patterns), `rank.js` (match kinds, score, sort, slow merge), `providers.js` (rows of every provider, menus, footer), `actions.js` (the §5.1 catalogue) |
 | `shell/services/` | `Frecency`, `Calc`, `Apps` (launching), `Clipboard`, `Files` and their `js/` libraries |
 | `shell/surfaces/spotlight/*.qml` | `Spotlight`, `SearchField`, `EmptyView`, `PinnedTile`, `ResultList`, `ResultRow`, `Preview`, `Footer`, `Execute`, `SpotlightState`, `EmojiData` |
-| `S4 shared:` | `Run.qml` `stop()` (`129c9c9`), `Timers.qml` stubs (`e8109ad`), `Shortcuts.qml` + `Ipc.qml` (`f4411fc`), `session.py` aptus-clipd (`f7378c8`) |
+| `S4 shared:` | `Run.qml` `stop()` (`129c9c9`), `Timers.qml` stubs (`e8109ad`), `Shortcuts.qml` + `Ipc.qml` (`f4411fc`), `session.py` aptus-clipd (`f7378c8`), `tokens.json` `collectAfterCloseMs` (`a71717e`), `Shortcuts.qml` current scope (`d7a2957`) |
 | Tests | unit: calc (190), clip store (24), emoji, the clipd step; QML: `tst_spotlight_rank` (41, table of 32 ranking cases), `_query` (36), `_libs` (16), `tst_run`; e2e: `test_s4_spotlight.py` (34) with `s4env.py` |
 | Spec | spotlight.md §6 (fuzzy from a word start, one-letter queries, descriptions from three letters), §9 (`hidden` in frecency.json); 07 (`Run.stop`); probes P-02, P-16 |
 
@@ -2867,3 +2867,62 @@ the selection; a slow file result moved a recent file's row; the xbel fixture ha
 two Papirus app icons (winefile, FileRoller) when their rows show. It is Qt's SVG renderer, not
 aptus; the S4 log test lists it as known. One slip of mine: one read-only `hyprctl binds -j`
 went to the real session's signature (to see the JSON shape); nothing was changed.
+
+### Phase 7 · the full e2e run and memory (2026-11-16)
+
+**What happened.** The full `tests/e2e` run at `acf57b2` passed 98 of 99:
+`test_s3_budgets.py::test_idle_rss_cpu_and_wakeups` failed on RSS (260.3 MB of 260). The earlier
+test files open Spotlight in the same shell, so this is S4's memory. Rule 11, the file alone:
+it failed twice more, once on CPU (0.40 %) and once at 0.27 % with 7.95 wakeups/s and 235 MB.
+Both runs were noisy, because another stage's unit tests were using the machine (aptus-guard
+at 100 %, coredumps).
+
+**Analysis** (nested, alone, `/proc/<pid>/smaps` by mapping; probes in `.claude/s4/rss*.py`):
+
+| Where | Cost | Cause |
+|---|---|---|
+| at rest | +7.5 MB against the base `fd00107` (228 → 236) | `shell state` touches `Apps` → `DesktopEntries` scans 335 desktop files. In a real session the bar does this as soon as one window shows. Without the `apps` line: 229 |
+| first open | +4 MB | Spotlight's QML, its services |
+| every open | +7.6 MB once (the session) | `emoji.json` parsed 400 ms after each open, although the plan said "on use" |
+| first search | +17 to +20 MB | the selected row's glyph animated FILL through the axis. Every in-between value is a font instance, and they paged in 13 MB of the 15 MB icon font (P-17 note in probes.md) |
+| searches | JS heap 4.4 → 11.3 MB, growing slowly | garbage that is collected only during the next open's keystrokes |
+
+**Fixes** (`a71717e`, `81a257c`):
+- emoji only when the emoji scope is first used;
+- the row glyph cross-fades two faces, FILL 0 and FILL 1;
+- one `gc()` `collectAfterCloseMs` after a close (4–7 ms, measured), cancelled by an open.
+
+Effect, alone, after eight searches: 290 → 260 MB (rest 236), with no growth between searches.
+
+**After the fixes**, an A/B run on the same machine within minutes, of S1 + S2 + S3_bar followed by the S3 idle check:
+- RSS: base 255 / 257 MB, S4 259 / 267 MB.
+- The base fails the idle CPU and wakeup checks in the busy first pair (0.37 %, 8.07 wakeups/s), the same as S4 (0.37 %, 8.67/s). In the quiet second pair it passes (0.12 %, 1.97/s); S4 shows 0.12 %, 2.25/s. Idle CPU and wakeups therefore depend on the machine and are not caused by S4.
+
+The full run after the fixes measured 261 MB, 0.43 % and 10.1/s, during the same busy period.
+
+**Open (a decision for the main session):** The e2e RSS check had only 3–5 MB of headroom when S4 started (base 255–257 MB after S1–S3), and Spotlight's first open keeps 4–10 MB (compiled QML, services). That check now fails by 0–7 MB depending on the run, and every later surface adds more.
+
+The biggest single lever is outside S4: the bundled 15 MB `MaterialSymbolsRounded.ttf` (S1). A subset holding only the glyphs aptus names would keep the font's 2.4–6 MB of resident pages under 1 MB. The other options are a budget that matches what the e2e check measures (one monitor, after other tests), or both.
+
+### Review of phase 7 (fresh reviewer, diff `8490b96..81a257c`)
+
+| # | Finding | Decision |
+|---|---------|----------|
+| 1 | Shift/Ctrl+Enter skipped the confirm on destructive rows without a Shift/Ctrl action (Restart, Empty trash) | fixed: only the row's own other action skips it; e2e `test_shift_enter_does_not_skip_the_confirm` |
+| 2 | "No results" rows stayed when a file hit came late | fixed: any slow provider's rows replace the `none` rows and sort as on time; e2e `test_a_file_hit_replaces_the_no_results_rows` |
+| 3 | `_refreshKeep` dropped the slow rows (file hits) | fixed: they are merged back, a trashed row (`drop`) excepted; e2e `test_a_refresh_keeps_the_file_hits` |
+| 4 | store.py: a second pin right behind a re-stored one was trimmed unsaved | fixed: every pin within `len(pins)` of the tail is decoded first, and the re-store repeats until no pin is missing; unit test (fails on the old code) |
+| 5 | `> cmd &` / `> cmd # x` broke the terminal hold (`;`) | fixed: newline; QML test |
+| 6 | Enter on a calc query ran the web row while the helper started; `pendingEnter` survived edits | fixed: Enter also waits for a starting helper; after the wait it runs only a real result, never "Search files" or the web row; an edit cancels it |
+| 7 | emoji typed before Spotlight let go of the keyboard (uncertain) | confirmed and fixed. The new e2e `test_emoji_is_typed_into_the_previous_window` (5 rounds into foot) failed in round 2 when waiting only for the state to drop the keyboard (2 of 3 runs). Now `_whenFocused` does not look at once, and types only after two polls (15 ms apart) found no monitor holding the keyboard, so the layer has committed and Hyprland has given the keyboard back: 9 of 9 runs pass. P-16 is still 20/20 in all three terminals, median 124–128 ms |
+| 8 | gc() could land in the next open's typing | fixed: an open cancels it |
+| 9 | the preview reloaded on every keystroke for the same row | fixed: same id → kept |
+| 10 | a late "Open with" answer opened a menu for a gone row | fixed: only while the same open shows the row and nothing was typed (checked through SpotlightState, safe after close) |
+| 11 | search hits never folders; `file://` + raw path; Super+Shift+V compared the open-time scope | fixed: fd's trailing `/` marks folders (plocate's still count as files); `Paths.url`; `S4 shared: Shortcuts.qml` (`d7a2957`) compares `SpotlightState.scope` |
+| 12 | decoded clipboard images never deleted; cache keyed by id only | fixed: deleted on Delete and Delete all (pins kept); named id + size |
+| 13 | tests that did not prove their names | fixed: frecency test now needs frecency (Viewer over Editor on a tie); the typing test no longer waits for the keyboard. Keys typed 30 ms after the shortcut all arrive; at 0 ms "ter" of "terminal" was lost (plan risk b, now in the docstring) |
+| 14 | spec deviations | image clips no longer match in the everything scope (fixed); out-of-order search hits stay, ranked low (fixed, QML test). Open: Ctrl+Enter opens the whole action menu instead of only desktop actions / Open with / skin tones; the 120 ms file debounce equals `slowResultStaleMs`, so file hits always merge as late in the everything scope; `enterEarlyBudgetMs`, `removedRowFadeMs`, `previewGrowMs` are unused (the removed-row fade and the preview grow are not built) |
+| 15 | literals | chip scale → `Motion.iconSwapScale` (fixed). Kept: the 15 ms focus poll (P-16's measured method), Calc's 5 s restart limit and `PATH_MIN_CHARS` (spec §6 fixes it at three letters). These are service timings and a spec constant, not visual values, and making them tokens would mean more shared changes |
+
+Checks after the fixes: `tests/run` 591 unit, 391 QML, qmllint 171 files, 0 warnings: all pass.
+`test_s4_spotlight.py` 38/38 (open→frame median 5 ms, worst 9; key→rows median 4 ms, p90 5 ms, worst 9).

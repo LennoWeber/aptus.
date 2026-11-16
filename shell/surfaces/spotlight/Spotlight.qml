@@ -226,7 +226,8 @@ NotchMode {
         const row = empty ? emptyView.rowAt(index) : (index >= 0 && index < rows.length ? rows[index] : null);
         if (!row || row.selectable === false || !row.enter) return;
         if (index !== selected) selected = index;
-        const alt = (modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0;
+        // Shift/Ctrl skip the confirm only for the row's other action; without one they are Enter
+        const alt = ((modifiers & Qt.ControlModifier) !== 0 && !!row.ctrl) || ((modifiers & Qt.ShiftModifier) !== 0 && !!row.shift);
         if (row.risk && !alt && (confirmId !== row.id || Date.now() - confirmAt > _t.destructiveConfirmMs)) {
             confirmId = row.id;
             confirmAt = Date.now();
@@ -258,7 +259,10 @@ NotchMode {
                                                    onTriggered: m => root._menuTriggered(row, index, m) });
         };
         if (row.provider === "files" && row.data && !row.data.isDir) {
+            const s0 = SpotlightState.lastSeq;
             Files.appsFor(row.data.path, ids => {
+                // a late answer: only while this open still shows the row, nothing typed since
+                if (!SpotlightState.open || SpotlightState.lastSeq !== s0 || !SpotlightState.rows.some(r => r.id === row.id)) return;
                 root._ctx.openWith = ids.map(id => Apps.byId[id]).filter(a => !!a);
                 show();
             });
@@ -272,6 +276,8 @@ NotchMode {
     function _edited(t0: real): void {
         seq = SpotlightState.nextSeq();
         editedAt = t0;
+        pendingEnter = -1;                      // anything typed cancels an Enter waiting for the calculator
+        pendingTimer.stop();
         if (query !== "") typed = true;
         selectionMoved = false;
         confirmId = "";
@@ -325,14 +331,26 @@ NotchMode {
         selected = _firstSelectable(list);
         _publish();
     }
-    // Keep the selection's row while the rows change from outside (a pin, a delete).
-    function _refreshKeep(): void {
+    // Keep the selection's row while the rows change from outside (a pin, a delete). The slow
+    // providers' rows stay (they are not asked again), except `drop` (a row just trashed).
+    function _refreshKeep(drop: string): void {
         const id = _selectedRow ? _selectedRow.id : "";
         const moved = selectionMoved;
+        const slow = empty ? [] : rows.filter(r => r.slow && r.id !== drop);
         _refresh();
-        if (id !== "" && !empty) {
-            const i = rows.findIndex(r => r.id === id);
-            if (i >= 0) selected = i;
+        if (!empty) {
+            const shown = {}, byProvider = {};
+            for (const r of rows) shown[r.id] = true;
+            for (const r of slow) if (!shown[r.id]) (byProvider[r.provider] = byProvider[r.provider] || []).push(r);
+            const providers = Object.keys(byProvider);
+            if (providers.length > 0) {
+                let list = rows;
+                for (const p of providers) list = R.mergeSlow(list, p, byProvider[p], "", false, false, _t.maxResults).rows;
+                rows = list.filter(r => r.provider !== "none");
+                previewable = rows.some(r => !!r.preview);
+            }
+            const i = id !== "" ? rows.findIndex(r => r.id === id) : -1;
+            selected = i >= 0 ? i : _firstSelectable(rows);
         }
         selectionMoved = moved;
         _publish();
@@ -342,21 +360,23 @@ NotchMode {
     function _slow(provider: string, newRows: var, s: int): void {
         if (s !== seq || empty) return;
         // an Enter waiting for the calculator takes its row first, however late it came
-        const late = Date.now() - editedAt > _t.slowResultStaleMs && !(pendingEnter >= 0 && provider === "calculator");
-        const selId = _selectedRow ? _selectedRow.id : "";
         // a result the in-memory providers already show (a recent file) keeps its row and place
         const shown = {};
         for (const r of rows) if (!r.slow) shown[r.id] = true;
         newRows = newRows.filter(r => !shown[r.id]);
-        const m = R.mergeSlow(rows, provider, newRows, selId, selectionMoved, late, _t.maxResults);
-        let list = m.rows;
-        if (provider === "calculator" && newRows.length > 0) list = list.filter(r => r.provider !== "none");
+        // "No results" rows (§10) give way to any slow provider's rows, which then sort as on time
+        const cleared = newRows.length > 0 && rows.some(r => r.provider === "none");
+        const late = !cleared && Date.now() - editedAt > _t.slowResultStaleMs && !(pendingEnter >= 0 && provider === "calculator");
+        const selId = _selectedRow && !cleared ? _selectedRow.id : "";
+        const m = R.mergeSlow(cleared ? rows.filter(r => r.provider !== "none") : rows, provider, newRows, selId,
+                              selectionMoved && !cleared, late, _t.maxResults);
+        const list = m.rows;
         rows = list;
         previewable = list.some(r => !!r.preview);
         const keep = m.selected >= 0 ? list.findIndex(r => r.id === selId) : -1;
         selected = keep >= 0 ? keep : _firstSelectable(list);
         _publish();
-        if (pendingEnter >= 0 && provider === "calculator") _runPending();
+        if (pendingEnter >= 0 && provider === "calculator") _runPending(false);
     }
     // Apply an Execute outcome: close, rewrite the query, change the scope, open a menu, confirm.
     function _apply(outcome: var, index: int): void {
@@ -369,7 +389,7 @@ NotchMode {
             return;
         }
         if (outcome.close) { closeRequested(); return; }
-        if (outcome.keep) _refreshKeep();
+        if (outcome.keep) _refreshKeep(outcome.drop || "");
     }
     // A menu row was chosen (the menu closed itself).
     function _menuTriggered(row: var, index: int, m: var): void {
@@ -386,14 +406,18 @@ NotchMode {
     }
     // Enter must wait for the calculator: a calc-shaped query whose answer is still on its way.
     function _waitForCalc(): bool {
-        return parsed !== null && scope === "" && parsed.patterns.calc && Calc.ready && Calc.pending
+        return parsed !== null && scope === "" && parsed.patterns.calc && Calc.pending
                && !(_calcRow && _calcFor === parsed.text.trim());
     }
-    function _runPending(): void {
+    // The calculator answered, or `timedOut`: then a calc-shaped query runs only a real result,
+    // never "Search files" or the web row in place of the answer (§10).
+    function _runPending(timedOut: bool): void {
         if (pendingEnter < 0) return;
         const m = pendingEnter;
         pendingEnter = -1;
         pendingTimer.stop();
+        const row = _selectedRow;
+        if (timedOut && (!row || row.provider === "none" || row.provider === "web")) return;
         activate(selected, m);
     }
     function _firstSelectable(list: var): int {
@@ -479,7 +503,7 @@ NotchMode {
     Timer {
         id: pendingTimer
         interval: root._t.slowResultStaleMs
-        onTriggered: root._runPending()
+        onTriggered: root._runPending(true)
     }
     Timer {
         // M-09: the bulge grows past the field when the empty view staggers in
@@ -506,21 +530,21 @@ NotchMode {
     }
     Connections {
         target: Clipboard
-        function onEntriesChanged(): void { if (root.scope === "clipboard" || (root.query !== "" && root.scope === "")) root._refreshKeep(); }
+        function onEntriesChanged(): void { if (root.scope === "clipboard" || (root.query !== "" && root.scope === "")) root._refreshKeep(""); }
     }
     Connections {
         target: Frecency
-        function onRevisionChanged(): void { if (root.empty) root._refreshKeep(); }
+        function onRevisionChanged(): void { if (root.empty) root._refreshKeep(""); }
     }
     Connections {
         target: Apps
-        function onRevisionChanged(): void { root._refreshKeep(); }
+        function onRevisionChanged(): void { root._refreshKeep(""); }
     }
     Connections {
         target: Config
         function onRevisionChanged(): void {
             root._ctx = root._context();
-            root._refreshKeep();
+            root._refreshKeep("");
         }
     }
 
@@ -622,6 +646,7 @@ NotchMode {
     onArgsChanged: if (_ctx && args) setScope(String(args.scope || ""), String(args.query || ""))
     Component.onCompleted: {
         openedAt = args && args.t0 ? Number(args.t0) : Date.now();
+        SpotlightState.collectCancel();
         SpotlightState.openToFrameMs = -1;
         SpotlightState.keyToRowsMaxMs = -1;
         SpotlightState.keyToFrameMaxMs = -1;

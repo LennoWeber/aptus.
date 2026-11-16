@@ -72,16 +72,18 @@ Item {
     // Load the content of `row` (Files.preview, Clipboard.decode / thumbnail), ignoring answers
     // for an earlier row.
     function _load(): void {
+        // the same row again (a keystroke or a slow merge rebuilds the records): keep what is shown
+        if (row && row.preview && row.id === loadedFor) return;
         content = null;
         loadedFor = "";
         if (!row || !row.preview) return;        // (not _p: its binding may still hold the last row)
         const id = row.id, p = row.preview;
         const done = c => { if (root.row && root.row.id === id) { root.content = c; root.loadedFor = id; } };
         if (p.path !== undefined && ["text", "folder", "pdf", "file", "image"].indexOf(p.kind) >= 0) {
-            if (p.kind === "image") done({ source: "file://" + p.path });
+            if (p.kind === "image") done({ source: Paths.url(p.path) });
             else Files.preview(p.path, p.kind, done);
         } else if (p.kind === "image" && p.clip !== undefined) {
-            Clipboard.thumbnail(p.clip, path => done({ source: path !== "" ? "file://" + path : "" }));
+            Clipboard.thumbnail(p.clip, path => done({ source: Paths.url(path) }));
         } else if (p.kind === "clip-text") {
             Clipboard.decode(p.clip, text => done({ text: text.substring(0, 20000),
                                                     code: CJ.looksLikeCode(text, root._t.previewCodeIndicatorMin) }));

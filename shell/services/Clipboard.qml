@@ -37,6 +37,9 @@ Singleton {
     property string _waitWindow: ""
     property var _waitThen: null
     property real _waitStart: 0
+    // Polls in a row that found no monitor holding the keyboard (the layer drops it on its next
+    // commit, and only then does Hyprland give it back to the window).
+    property int _freePolls: 0
 
     // Read the history again (Spotlight's clipboard scope opens; clip.changed was touched).
     function refresh(): void {
@@ -63,7 +66,9 @@ Singleton {
     // use), delivered to `done(path)`; "" on failure.
     function thumbnail(id: string, done: var): void {
         const e = entries.find(x => x.id === id);
-        const path = Paths.clipCache + "/" + id + "." + (e && /^[a-z0-9]+$/.test(e.format) ? e.format : "png");
+        // named by id and size: cliphist ids start again at 1 with a new database
+        const size = e ? String(e.size).replace(/[^0-9A-Za-z]/g, "") : "";
+        const path = Paths.clipCache + "/" + id + "-" + size + "." + (e && /^[a-z0-9]+$/.test(e.format) ? e.format : "png");
         Apps.spawn(["sh", "-c", 'umask 077; mkdir -p "$1" || exit 1; [ -s "$2" ] && exit 0; '
                     + '"$3" -config-path "$4" -db-path "$5" decode "$6" > "$2.part" && mv -f "$2.part" "$2"',
                     "_", Paths.clipCache, path, Apps._tool("cliphist"), _configNone(), Paths.clipboardDb, id],
@@ -102,6 +107,7 @@ Singleton {
     // Delete one entry; delete every entry that is not pinned (Delete all…, risk).
     function remove(id: string): void {
         if (pins.indexOf(id) >= 0) _pins("unpin", id);
+        _forget(id);
         Apps.spawn(["sh", "-c", 'umask 077; printf "%s\\t\\n" "$4" | "$1" -config-path "$2" -db-path "$3" delete',
                     "_", Apps._tool("cliphist"), _configNone(), Paths.clipboardDb, id], () => refresh());
     }
@@ -110,6 +116,13 @@ Singleton {
                     + '| awk -F "\\t" -v pins=" $4 " \'index(pins, " " $1 " ") == 0\' '
                     + '| "$1" -config-path "$2" -db-path "$3" delete',
                     "_", Apps._tool("cliphist"), _configNone(), Paths.clipboardDb, pins.join(" ")], () => refresh());
+        _forget("");
+    }
+    // Delete the decoded images of an entry ("" = of every entry that is not pinned).
+    function _forget(id: string): void {
+        Apps.spawn(["sh", "-c", 'cd "$1" 2>/dev/null || exit 0; for f in *; do [ -e "$f" ] || continue; i=${f%%[.-]*}; '
+                    + 'if [ -n "$2" ]; then [ "$i" = "$2" ] && rm -f -- "$f"; else case " $3 " in *" $i "*) ;; *) rm -f -- "$f" ;; esac; fi; done',
+                    "_", Paths.clipCache, id, pins.join(" ")], null);
     }
     // cliphist's argv for args (the aptus database, never a user config).
     function _cliphist(args: var): var {
@@ -138,18 +151,22 @@ Singleton {
         });
     }
     // Wait for `window` to have focus, then run `then()`; timeout: the copy stays and "Copied".
+    // Not at once: Hyprland's active window stays the app while a shell layer holds the keyboard,
+    // so it also waits until no monitor has held the keyboard for two polls (a commit of the layer).
     function _whenFocused(window: string, then: var): void {
         pasting = true;
         _waitWindow = window;
         _waitThen = then;
         _waitStart = Date.now();
+        _freePolls = 0;
         focusPoll.restart();
-        _poll();
     }
     function _poll(): void {
         if (!pasting) return;
         const active = Hypr.activeWindow ? Hypr.activeWindow.address : "";
-        if (active === _waitWindow) {
+        const ms = SurfaceManager.monitors;
+        _freePolls = Object.keys(ms).some(n => ms[n] && ms[n].keyboard) ? 0 : _freePolls + 1;
+        if (active === _waitWindow && _freePolls >= 2) {
             focusPoll.stop();
             pasting = false;
             const then = _waitThen;

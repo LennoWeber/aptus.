@@ -167,19 +167,23 @@ Singleton {
         const seq = searchSeq, q = _query;
         const roots = FJ.expandRoots(Config.get("files.roots") || [], Paths.home).filter(r => r !== "/");
         if (roots.length === 0) {               // an empty files.roots: no search
-            _finish(seq, []);
+            _finish(seq, [], {});
             return;
         }
         const opts = { roots: roots, excludes: Config.get("files.exclude") || [], home: Paths.home,
                        showHidden: Config.get("files.showHidden") === true, max: _w.filesPlocateLimit };
         const fd = found => {
             if (seq !== searchSeq) return;
-            if (found.length >= _w.filesFdFallbackBelow) { _finish(seq, found); return; }
+            if (found.length >= _w.filesFdFallbackBelow) { _finish(seq, found, {}); return; }
             const r = _spawn([Apps._tool("fd")].concat(FJ.fdArgs(q, roots, opts.excludes, opts.showHidden, _w)), (out, err, code) => {
                 fdTimeout.stop();
                 if (seq !== searchSeq) return;
-                const more = FJ.filter(out.split("\n"), opts);
-                _finish(seq, found.concat(more.filter(p => found.indexOf(p) < 0)));
+                const lines = out.split("\n");
+                const more = FJ.filter(lines, opts);
+                // fd ends a folder with "/" (plocate does not: its folders count as files)
+                const dirs = {};
+                for (const l of lines) if (l.length > 1 && l.endsWith("/")) dirs[l.replace(/\/+$/, "")] = true;
+                _finish(seq, found.concat(more.filter(p => found.indexOf(p) < 0)), dirs);
             });
             fdTimeout.target = r;
             fdTimeout.restart();
@@ -202,11 +206,11 @@ Singleton {
         r.start();
         return r;
     }
-    function _finish(seq: int, paths: var): void {
+    function _finish(seq: int, paths: var, dirs: var): void {
         if (seq !== searchSeq) return;
         searching = false;
-        // a search hit is a folder when the path ends a known folder; the rest are files
-        results = paths.map(p => FJ.fileRecord(p, Paths.home, false, "search", 0));
+        // `dirs`: the hits known to be folders (fd's trailing "/"); the rest count as files
+        results = paths.map(p => FJ.fileRecord(p, Paths.home, dirs[p] === true, "search", 0));
         searched(seq, results);
     }
 

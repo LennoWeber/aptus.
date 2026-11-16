@@ -156,10 +156,12 @@ def test_esc_ladder(s4: Nested) -> None:
 
 
 def test_typing_while_it_opens_is_not_lost(s4: Nested) -> None:
-    """The field has focus from the first frame: text typed right after the shortcut arrives."""
+    """Text typed 30 ms after the shortcut, without waiting for the layer's keyboard, arrives in
+    full (a hand needs longer from Super+Space to the first letter). Keys within the first ~20 ms
+    reach whatever had the keyboard before (measured in phase 7: "ter" of "terminal" was lost)."""
     for word in ("firefox", "terminal", "settings"):
         s4.shortcut("spotlight")
-        s4.wait_for(lambda: mon_state(s4)["keyboard"] is True, 3)       # the layer has the keyboard
+        time.sleep(0.03)
         typed(s4, word)
         wait_query(s4, word)
         close_spotlight(s4)
@@ -211,17 +213,19 @@ def test_a_resting_pointer_does_not_steal_the_selection(s4: Nested) -> None:
 
 
 def test_enter_launches_and_frecency_learns(s4: Nested) -> None:
+    """"te" matches Test Editor and Test Viewer equally, and a tie goes to the title (Editor
+    first): only what frecency learned puts the Viewer first."""
     for _ in range(2):
         open_spotlight(s4)
-        typed(s4, "test e")
-        s4.wait_for(lambda: ids(s4)[:1] == ["app:aptus-test-editor"], 3)
+        typed(s4, "test v")
+        s4.wait_for(lambda: ids(s4)[:1] == ["app:aptus-test-viewer"], 3)
         s4.key("Return")
         s4.wait_for(lambda: not is_open(s4), 3)
-    s4.wait_for(lambda: len([c for c in s4env.calls(s4.home, "systemd-run") if c[-1] == "aptus-test-editor"]) == 2, 3)
+    s4.wait_for(lambda: len([c for c in s4env.calls(s4.home, "systemd-run") if c[-1] == "aptus-test-viewer"]) >= 2, 3)
     open_spotlight(s4)                                   # the empty view: a tile and a recent row
-    s4.wait_for(lambda: "app:aptus-test-editor" in ids(s4), 3)
+    s4.wait_for(lambda: "app:aptus-test-viewer" in ids(s4), 3)
     typed(s4, "te")                                      # the learned prefix lifts it to the top
-    s4.wait_for(lambda: ids(s4)[:1] == ["app:aptus-test-editor"], 3)
+    s4.wait_for(lambda: ids(s4)[:1] == ["app:aptus-test-viewer"], 3)
     s4.wait_for(lambda: (s4.home / ".local/state/aptus/frecency.json").exists(), 5)
 
 
@@ -313,6 +317,34 @@ def test_file_search_finds_a_file_that_is_not_recent(s4: Nested) -> None:
     s4.wait_for(lambda: f"file:{path}" in ids(s4), 8)
 
 
+def test_a_file_hit_replaces_the_no_results_rows(s4: Nested) -> None:
+    """Everything scope, nothing in memory: the file search's hit takes the place of "No results"
+    and is selected (review of phase 7, #2)."""
+    path = str(s4.home / "Documents" / "budget-2026.txt")
+    open_spotlight(s4)
+    typed(s4, "budget-2026")
+    s4.wait_for(lambda: f"file:{path}" in ids(s4), 8)
+    settle(0.3)
+    assert not any(i.startswith("none:") for i in ids(s4))
+    assert spot(s4)["selectedId"] == f"file:{path}"
+    close_spotlight(s4)
+
+
+def test_a_refresh_keeps_the_file_hits(s4: Nested) -> None:
+    """A change from outside (a setting here; a pin or a trashed row works the same way) refreshes
+    the rows without losing the file search's hits (review of phase 7, #3)."""
+    path = str(s4.home / "Documents" / "budget-2026.txt")
+    open_spotlight(s4, "files", "budget-20")
+    s4.wait_for(lambda: f"file:{path}" in ids(s4), 8)
+    try:
+        setting(s4, "spotlight.providers.apps.boost", 1)
+        settle(0.5)
+        assert f"file:{path}" in ids(s4)
+    finally:
+        setting(s4, "spotlight.providers.apps.boost", None)
+        close_spotlight(s4)
+
+
 def test_no_results_rows(s4: Nested) -> None:
     open_spotlight(s4)
     typed(s4, "qqzzxxyy")
@@ -346,6 +378,20 @@ def test_destructive_action_needs_two_enters(s4: Nested) -> None:
     s4.wait_for(lambda: spot(s4)["confirmId"] == "action:empty-trash", 2)
     s4.key("Return")
     s4.wait_for(lambda: s4env.calls(s4.home, "gio") == [["gio", "trash", "--empty"]], 3)
+
+
+def test_shift_enter_does_not_skip_the_confirm(s4: Nested) -> None:
+    """A destructive row without a Shift action: Shift+Enter is Enter and asks first (review of
+    phase 7, #1)."""
+    open_spotlight(s4)
+    typed(s4, "empty trash")
+    s4.wait_for(lambda: ids(s4)[:1] == ["action:empty-trash"], 3)
+    before = len(s4env.calls(s4.home, "gio"))
+    chord(s4, "shift", "Return")
+    s4.wait_for(lambda: spot(s4)["confirmId"] == "action:empty-trash", 2)
+    settle(0.3)
+    assert spot(s4)["open"] and len(s4env.calls(s4.home, "gio")) == before
+    close_spotlight(s4)
 
 
 def test_setting_toggle_stays_open(s4: Nested) -> None:
@@ -445,6 +491,32 @@ def test_paste_back_into_the_previous_window(s4: Nested, cls: str, command: str)
     finally:
         s4.hyprctl("dispatch", f'hl.dsp.window.kill({{ window = "class:^{cls}$" }})')      # (close would ask: cat runs)
         s4.wait_for(lambda: not any(c["class"] == cls for c in s4.hyprctl("clients", as_json=True) or []), 10)
+
+
+def test_emoji_is_typed_into_the_previous_window(s4: Nested) -> None:
+    """§5 Emoji: Enter types the emoji into the window that had focus, after Spotlight let go of
+    the keyboard (review of phase 7, #7). 5 rounds into foot running `cat`."""
+    if not shutil.which("foot"):
+        pytest.skip("foot is not installed")
+    out = s4.home / "typed-emoji.txt"
+    script = s4.home / "type-emoji.sh"
+    script.write_text(f"#!/bin/sh\nstty raw -echo\nexec cat > '{out}'\n")
+    script.chmod(0o755)
+    s4.exec(f"foot --app-id aptus-e2e-emoji {script}")
+    s4.wait_for(lambda: any(c["class"] == "aptus-e2e-emoji" for c in s4.hyprctl("clients", as_json=True) or []), 20)
+    s4.hyprctl("dispatch", 'hl.dsp.focus({ window = "class:^aptus-e2e-emoji$" })')
+    s4.wait_for(lambda: (s4.hyprctl("activewindow", as_json=True) or {}).get("class") == "aptus-e2e-emoji", 5)
+    settle(1.0)
+    try:
+        for i in range(1, 6):
+            open_spotlight(s4, "emoji", "thumbs up")
+            s4.wait_for(lambda: ids(s4)[:1] and spot(s4)["selected"] == 0, 3)
+            s4.key("Return")
+            s4.wait_for(lambda: not is_open(s4), 3)
+            s4.wait_for(lambda: out.exists() and out.read_text(errors="replace").count("👍") == i, 4)
+    finally:
+        s4.hyprctl("dispatch", 'hl.dsp.window.kill({ window = "class:^aptus-e2e-emoji$" })')
+        s4.wait_for(lambda: not any(c["class"] == "aptus-e2e-emoji" for c in s4.hyprctl("clients", as_json=True) or []), 10)
 
 
 def test_paste_back_without_its_window_only_copies(s4: Nested) -> None:

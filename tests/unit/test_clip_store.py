@@ -154,6 +154,26 @@ def test_store_trims_and_restores_pinned():
     assert store.load_pins(p.state / "clip-pins.json").ids == [new_id]
 
 
+def test_store_restores_adjacent_pins_at_the_tail():
+    """Re-storing one pin trims the next oldest entry: a second pin right behind it survives too
+    (review of phase 7, #4)."""
+    p = paths_mod.get()
+    s = Settings(50, ())
+    fake = FakeCliphist(p.clipboard_db)
+    store.store(offer("pin-a"), s, p, run=fake)
+    store.store(offer("pin-b"), s, p, run=fake)
+    store.set_pinned(p, "1", True)
+    store.set_pinned(p, "2", True)
+    for i in range(48):
+        store.store(offer(f"x{i}"), s, p, run=fake)
+    assert len(fake.entries) == 50 and [d for _, d in fake.entries[:2]] == [b"pin-a", b"pin-b"]
+    store.store(offer("overflow"), s, p, run=fake)
+    texts = [d for _, d in fake.entries]
+    assert len(texts) == 50 and b"pin-a" in texts and b"pin-b" in texts
+    ids = dict((d, i) for i, d in fake.entries)
+    assert sorted(store.load_pins(p.state / "clip-pins.json").ids) == sorted([ids[b"pin-a"], ids[b"pin-b"]])
+
+
 def test_store_duplicate_of_pinned_remaps():
     p = paths_mod.get()
     fake = FakeCliphist(p.clipboard_db)
