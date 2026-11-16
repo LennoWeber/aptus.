@@ -524,3 +524,35 @@ def test_a_login_builds_the_slot_specs_once(p, world, monkeypatch) -> None:
     assert builds == [()]                                         # lease_step's, for the take
     assert session.stop(p) == 0
     assert snapshot() == before
+
+
+# --- S4: aptus-clipd ---------------------------------------------------------------------------
+
+def test_clipd_starts_bound_to_the_guard(p, world) -> None:
+    """Step 6 (02 §7, spotlight.md §9): aptus-clipd runs `aptus-clip-store watch` bound to the
+    guard, with this session's display and signature (scope-only imports nothing into the user
+    manager); without a guard it does not start."""
+    h, snapshot = world
+    before = snapshot()
+    started(p, h)
+    clipd = [c for c in fakes.calls(p.home, "systemd-run") if "--unit=aptus-clipd" in c]
+    assert len(clipd) == 1
+    call = clipd[0]
+    assert "--property=BindsTo=aptus-guard.service" in call and "--property=After=aptus-guard.service" in call
+    assert "--setenv=WAYLAND_DISPLAY=wayland-test" in call
+    assert f"--setenv=HYPRLAND_INSTANCE_SIGNATURE={h.signature}" in call
+    assert call[-2:] == [str(p.bin / "aptus-clip-store"), "watch"]
+    assert session.stop(p) == 0
+    assert snapshot() == before
+    (p.home / ".aptus-test/calls.jsonl").unlink()
+    (p.home / ".aptus-test/bin/systemd-run").unlink()
+    report = session.start(p, h.env)
+    assert not report.guard and "aptus-clipd did not start: no clipboard history" not in report.warnings
+    assert fakes.calls(p.home, "systemd-run") == []
+
+
+def test_clipd_needs_the_session_display(p, world) -> None:
+    h, _ = world
+    env = {k: v for k, v in h.env.items() if k != "WAYLAND_DISPLAY"}
+    assert not session.start_clipd(p, env)
+    assert [c for c in fakes.calls(p.home, "systemd-run") if "--unit=aptus-clipd" in c] == []

@@ -25,6 +25,14 @@ QtObject {
         _proc.running = true;
     }
 
+    // Stop the run (SIGTERM, Spotlight's file search on the next keystroke): `finished` comes at
+    // once with code -1 and no output; the stopped program's late exit is ignored.
+    function stop(): void {
+        if (!_active) return;
+        _proc.running = false;
+        if (_active) _end("", "", -1);
+    }
+
     property bool _active: false
     // What of the run is in: "out" (stdout ended), "exit" (its code).
     property var _done: ({})

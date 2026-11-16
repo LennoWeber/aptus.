@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Hyprland
 import qs.core
 import qs.services
+import qs.surfaces.spotlight
 
 Scope {
     id: root
@@ -20,7 +21,6 @@ Scope {
     // never takes the keyboard with nothing on screen (IPC still opens them, for tests). Each stage
     // removes its own line.
     readonly property var notBuilt: [
-        "spotlight",                            // S4
         "deck",                                 // S5
         "session",                              // S6
         "today", "jot", "keys", "keysPeek",     // S8
@@ -53,8 +53,8 @@ Scope {
     // Spotlight in a scope: the same key again closes it, another scope switches (07 §7).
     function _spotlightScope(scope: string): void {
         const m = SurfaceManager.monitorState(SurfaceManager.activeMonitor);
-        if (m && m.notch === "spotlight" && (m.notchArgs.scope || "") === scope) SurfaceManager.close("spotlight");
-        else if (_built("spotlight")) SurfaceManager.open("spotlight", { scope: scope });
+        if (m && m.notch === "spotlight" && SpotlightState.scope === scope) SurfaceManager.close("spotlight");
+        else if (_built("spotlight")) SurfaceManager.open("spotlight", { scope: scope, t0: Date.now() });
     }
 
     // name → action (07 §7); a new shortcut is one line here plus its bind in hypr/binds.lua.

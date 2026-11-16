@@ -2975,3 +2975,503 @@ base (`fd00107`, extracted with `git archive`) and on HEAD, alternating, gave ba
 fail the same way, so the idle numbers are the shared machine, not S7 (nothing of S7 runs at
 rest: no timer, the overview unloaded, the strip without cards). Open: rerun the idle test
 when the laptop is quiet (it measured 1.2–1.5/s before).
+
+---
+
+## S4 · Spotlight
+
+Worktree agent, branched from `v2` at `fd00107` (the worktree had been created from `main`; it was
+moved to `fd00107` before any work, nothing was lost).
+
+### Phase 1 · plan (2026-11-13)
+
+**Goal.** Spotlight of surfaces/spotlight.md, complete: the notch mode (empty view with pinned
+tiles and recent rows, results, preview with Quick Look, footer, action menu), the query grammar
+of §4 with its scopes and plain-text patterns, every provider of §5 (apps and their open windows,
+windows, the §5.1 action catalogue, settings, calculator, files, clipboard, emoji, jot, timers,
+commands, workspaces, keys, web), ranking and frecency of §6 with its stability rules, the preview
+of §7, motion M-09 … M-12 of §8, the backends of §9 (`aptus-calc`, `aptus-clipd` +
+`aptus-clip-store`, recent files and file search, paste-back, launching, the frecency store), the
+edge cases of §10, the Super tap route, probes P-02 and P-16.
+
+**Architecture decisions** (not spelled out in the spec):
+
+1. **Logic in pure JS** (as S1/S3): `surfaces/spotlight/js/query.js` (the §3/§4 grammar: scope
+   prefixes and chips, plain-text patterns for calc/units/bases/dates/time zones, colours,
+   durations, focus, URLs, paths, `ws`, `=`, web shortcuts, long or multi-line queries),
+   `js/rank.js` (case- and diacritic-folded matching: exact, prefix, word start/acronym,
+   substring, fuzzy with gap penalty, field factors; the §6 score; ties; the stability merge for
+   late slow results), `js/providers.js` (row builders for every in-memory provider, the web row,
+   the no-results rows, footer and menu entries per row type), `js/actions.js` (the §5.1
+   catalogue as data with keywords, verbs, argument parsers, risk flags and alternatives);
+   `services/js/frecency.js` (store shape, record, prune, the prefix and global boosts, recent
+   ids), `services/js/files.js` (xbel parsing, plocate/fd argument lists, filtering by roots,
+   excludes and hidden files, preview kind by name), `services/js/clip.js` (`cliphist list`
+   lines, image entries, the code heuristic of §7, pins), `services/js/apps.js` (entry records,
+   exec quoting for `sh -c` and Lua, terminal apps, `systemd-run --scope` unit names, private
+   window flags, test tool paths). qmltestrunner tests them directly (`tst_spotlight_*`).
+2. **One row shape** for every provider: `{ id, provider, type, title, subtitle, icon | glyph |
+   emoji | swatch, ranges, match, score, preview, enter/shift/ctrl/alt actions with labels, risk,
+   toggle, slow, data }`. Stable ids (`app:<desktop id>`, `win:<address>`, `action:<id>`,
+   `setting:<key>`, `file:<path>`, `cmd:<text>`, `emoji:<char>`, `ws:<n>`, `key:<bind id>`,
+   `calc:…`, `web:…`, `clip:<cliphist id>`) key the selection, frecency and stability.
+3. **Execution** lives in `surfaces/spotlight/Execute.qml` (one object per Spotlight): it maps a
+   row action to the services (Apps, Hypr, Files, Clipboard, Calc, Theme, Network, Bt, Audio,
+   Brightness, NightLight, Idle, Power, Session, Dnd, Focus, Timers, Jot, Capture, Wallpaper,
+   Binds, SurfaceManager) and says whether Spotlight closes. Actions whose service is still a
+   stub (S5/S6/S8/S9) call the stub, which logs "not available yet"; the row stays.
+4. **Services** (owned): `Apps` keeps S3's class lookup and adds entry records, aliases, running
+   windows per app, `launch` (Hyprland `exec` through `Hypr.dispatch`, wrapped in
+   `systemd-run --user --scope --slice=app.slice --unit=app-aptus-<id>-<random>` when
+   `apps.launchInScopes`; terminal apps as `<terminal> -e`), `open` (xdg-open), terminal runs;
+   `Frecency` (store, 2 s debounced atomic write, boosts, recent, command history, hidden ids);
+   `Files` (recent from `recently-used.xbel` + files aptus opened, search with plocate then fd,
+   120 ms debounce, SIGTERM on the next keystroke, previews' metadata); `Clipboard` (`cliphist`
+   list on open and on `clip.changed`, copy, paste-back, pins, delete, image thumbnails); `Calc`
+   (the persistent `aptus-calc` child, JSON lines with sequence numbers, stale answers dropped).
+   Paste-back runs in `Clipboard` (a singleton): Spotlight is gone by the time focus returns.
+5. **Data that outlives one Spotlight** (Spotlight is created on open, 04 §8): the emoji list in
+   a module singleton `EmojiData` (loaded on first use of the emoji scope); the live instance's
+   summary in `SpotlightState` (query, scope, rows, selection, preview, timings) for `aptus msg
+   shell state` and the e2e tests.
+6. **`aptus-calc`** (stdlib only, never `eval`): an `ast` walker with a fixed node list
+   (numbers, + − × ÷ // % ^ **, unary, parentheses, a fixed function and constant table),
+   `decimal` for exact results, limits on exponent size, digits, nesting depth and input length;
+   units (length, mass, temperature, data, time, speed, area, volume), bases (`0x`, `0b`, `0o`,
+   `in hex/bin/oct/dec`), percentages (`15% of 80`), dates (`days until 24 dec`, `today + 90
+   days`, `week 12`), time zones (`zoneinfo`: `14:00 in tokyo`, `time in new york`). JSON lines:
+   `{"seq", "q"}` → `{"seq", "kind", "title", "value", "copy", "expr", "detail": [...]}` or
+   `{"seq", "kind": "none"}`. Colours are parsed in JS (core `colour.js`), they need no helper.
+7. **Clipboard daemon.** `aptus-session start` runs, after the generation is applied and only
+   while the guard runs, `systemd-run --user --unit=aptus-clipd --collect
+   --property=BindsTo=aptus-guard.service --property=After=aptus-guard.service
+   --setenv=WAYLAND_DISPLAY=… --setenv=HYPRLAND_INSTANCE_SIGNATURE=… wl-paste --watch
+   <bin>/aptus-clip-store` (S2's mechanism; `system.run`, a fake under test). `aptus-clip-store`
+   (`lib/aptus/clip/`): `log.setup_tool` prologue; skips `CLIPBOARD_STATE` other than `data`
+   (wl-paste 2.2 reports `x-kde-passwordManagerHint` as `sensitive`; `--list-types` is the
+   fallback check), empty or whitespace-only text, and copies made while the active window's class
+   is in `clipboard.ignoreClasses` (Hyprland socket via `hypr.py`); then `cliphist -db-path
+   <state>/clipboard.db -max-items <clipboard.maxItems> store`, re-stores pinned entries the store
+   trimmed (decoded before the store, stored again after it, pin ids updated), keeps the db 0600,
+   touches `<runtime>/clip.changed`.
+8. **Under APTUS_TEST** the shell takes `systemd-run`, `xdg-open` and `gio` only from
+   `$HOME/.aptus-test/bin` (07 §13; a missing fake makes the launch fail, never reach the real
+   user manager or session); `wl-copy`, `wl-paste`, `wtype` and `cliphist` act on the nested
+   display and the database in the test HOME; `plocate` reads the system database read-only and
+   its results are filtered to `files.roots` (inside the test HOME); `fd` runs only over those
+   roots. The e2e clipboard tests start `wl-paste --watch aptus-clip-store` inside the nested
+   session themselves (the nested aptus-session has no real `systemd-run`).
+9. **Opening and typing.** The Notch already creates the mode synchronously on `open`; the field
+   takes focus in `Component.onCompleted`, so keys reach it from the first frame the layer has
+   the keyboard. Results are computed synchronously per edit; Enter during a pending calculator
+   answer for a calc-shaped query waits for it (§10 last row). Timings go to the `perf` log
+   category and `SpotlightState`.
+10. **Scope prefixes** (§3/§4): `/ : > + ?` engage their scope as the first character (the chip
+    takes the prefix), `v` only as `v `; `=` and `ws ` and web shortcuts stay in the text and
+    narrow the rows (no chip: §2 lists chips only for Files, Clipboard, Emoji, Run, Jot, Keys). A
+    path typed after a bare `/` (files scope with a `/` in the query) offers the open-path row for
+    `/<query>`, so `/etc/hosts` still opens. Space opens Quick Look only after the selection was
+    moved by hand since the last edit (otherwise it types a space). Hidden results ("Hide from
+    results") live in the frecency store (`hidden`). Each is written into spotlight.md.
+
+**Files** (new unless noted):
+
+| Area | Files |
+|---|---|
+| surface | `shell/surfaces/spotlight/{Spotlight (filled), SearchField, EmptyView, PinnedTile, ResultList, ResultRow, Footer, Preview, Execute, SpotlightState, EmojiData}.qml`, `js/{query,rank,providers,actions}.js`, `qmldir` |
+| services | `shell/services/{Apps (extended), Calc, Clipboard, Files, Frecency}.qml` (filled), `shell/services/js/{apps,frecency,files,clip}.js` |
+| tools | `bin/aptus-calc`, `bin/aptus-clip-store`, `lib/aptus/calc/{__init__,evaluate,units,dates,cli}.py`, `lib/aptus/clip/{__init__,store}.py` |
+| data | `shell/assets/emoji.json` (CLDR 48 English annotations, symbols, kaomoji, skin-tone bases from `emoji-data.txt`), its generator `lib/aptus/emoji_data.py` |
+| tests | `tests/qml/tst_spotlight_{query,rank,providers,actions,frecency,files,clip,apps}.qml`, `tests/unit/test_calc_{evaluate,units,dates,cli}.py`, `tests/unit/test_clip_store.py`, `tests/unit/test_s4_emoji.py`, `tests/e2e/test_s4_{spotlight,clipboard,launch,probes}.py` |
+| probes | `design/probes.md` P-02, P-16 |
+
+**Shared changes expected** (each its own `S4 shared: <file>: <why>` commit, smallest change):
+`shell/registry/Shortcuts.qml` (`spotlight` leaves `notBuilt`); `shell/registry/Ipc.qml`
+(Spotlight summary in `shell state`); `shell/core/Run.qml` (`stop()`: SIGTERM to the running
+program, for the cancelled plocate/fd; tst_run case) with 07 §2/§6; `lib/aptus/session.py` (the
+clipd step bound to the guard; isolation code, unit test, can be held back at the merge);
+`lib/aptus/paths.py` (`clip_pins`, `clip_cache`); possibly `shell/surfaces/notch/Notch.qml` (the
+mode's `sizeSpring` for size changes inside a mode, M-10/M-11, and the rest group fading for M-09)
+— decided in phase 5. Spec edits (spotlight.md, 07, 02) go with the change they describe.
+
+**Risks.** (a) First open: creating Spotlight's tree inside the shortcut's turn must stay within
+one frame (07 §12); measured with `frameSwapped`. (b) Keys typed before Hyprland gives the layer
+the keyboard reach the old window; measured in the nested session. (c) plocate's speed and the
+`--limit` before root filtering (roots inside `~` on a system-wide db); measured. (d) Paste-back
+timing per app (P-16), wtype's virtual keyboard keymap switch. (e) `ScreencopyView` of a
+toplevel in the nested session. (f) RSS budget (S3 ended at ~250 MB of 260): emoji data loaded
+only on use, Spotlight unloaded when closed; measured. (g) P-02 needs physical keys: virtual
+keyboards do not fire binds (S0), so the tap/hold behaviour is Lenno's manual check.
+
+**Checks (end of S4).** `tests/run` green (unit incl. calc and clip-store, QML incl. ≥ 20 ranking
+cases, qmllint 0); `pytest tests/e2e` green incl. `test_s4_*`: every Spotlight key of 05 §6 via
+`hl.dsp.global` and wtype, the scope prefixes, Ctrl+K, Tab, Enter/Shift/Ctrl/Alt per provider with
+fakes, the Esc ladder, click outside with focus replay, Super+Space again, activation closes,
+Spotlight over a fullscreen window, typing during the open, clipboard history with a text and an
+image entry, paste-back into nested terminals; screenshots at 1920 × 1080 dark and light (empty
+view, results with preview, action menu, clipboard scope with an image) compared with §2; the
+07 §12 Spotlight budgets measured; `hyprctl configerrors` empty; no shell-log line above `info`.
+
+### Phase 2 · structures (2026-11-13)
+
+**Done** (types, properties, signals and record shapes only; nothing wired, nothing built):
+- Record shapes as header comments of the pure-JS libraries: `surfaces/spotlight/js/query.js`
+  (Scope, Parsed query, Patterns), `js/rank.js` (Match, Candidate, score parts, tie order, the
+  stability merge), `js/providers.js` (the one Row shape with its stable ids, Action, footer
+  action, menu row, Context), `js/actions.js` (catalogue entry, parsed argument);
+  `services/js/apps.js` (App record, Launch, Lua quoting), `frecency.js` (the store with
+  `hidden`, command history as `cmd:` results, weights), `files.js` (File record, xbel, preview
+  kinds, search arguments), `clip.js` (cliphist lines, Clip entry, pins file, code heuristic).
+- Surface types: `Spotlight` (query, scope, parsed, rows, selection, `selectionMoved`, `seq`,
+  `editedAt`, `pendingEnter`, the destructive `confirmId`, `previewable`, `quickLook`, empty-view
+  records, `previousWindow`, `typed`, the 07 §12 timings; `takesClock`, `sizeSpring`),
+  `SearchField` (chip, placeholder, caret; `keyPressed(event)`, `edited`, `scopeRemoved`),
+  `EmptyView`, `PinnedTile`, `ResultList`, `ResultRow`, `Footer`, `Preview` (its kinds),
+  `Execute` (the Outcome record), singletons `SpotlightState` (the IPC/test summary and timings)
+  and `EmojiData` (emoji.json shape); `spotlight/qmldir` lists them.
+- Services: `Calc` (request and Answer shapes, `answer`, `asked`, `pending`, `answered`),
+  `Clipboard` (`available`, `entries`, `pins`, `loaded`, `pasting`), `Files` (`recent`, `opened`,
+  `searchSeq`, `results`, `searching`, `plocateUsable`, `searched`), `Frecency` (`store`,
+  `loaded`, `revision`; S0's unused `scores` placeholder replaced), `Apps` (`entries` as App
+  records, `byId`, `revision`; S3's lookup untouched).
+- Python: `lib/aptus/calc/` (`Answer`, `CalcError`, `LimitError`, `Limits`; `Unit`, `Quantity`,
+  `Conversion`; `Place`; the JSON-lines protocol in `cli.py`), `lib/aptus/clip/store.py`
+  (`Verdict`, `Offer`, `Pins`, `Settings`), `lib/aptus/emoji_data.py` (`Item`, the sources).
+
+**Changes to the plan found while writing.**
+- The SearchField hands every key to Spotlight first (`keyPressed(event)`, the handler sets
+  `accepted`), so navigation, Enter, Ctrl+K and the Esc ladder live in one place and the field
+  keeps focus from the first frame.
+- The empty view's selection spans tiles and rows (tiles first): Left/Right walk the tiles,
+  Up/Down move between tiles and rows; Enter activates what is selected.
+- Row ids gained `colour:`, `timer:`, `focus:`, `url:`, `path:`, `jot:` and `none:` for the
+  pattern rows of §4 and the special rows of §10, so frecency and the selection key on them too.
+- `clipboard.terminalClasses` in the schema (`ghostty`, `Alacritty`, `aptus.scratch`) differs from
+  10-settings.md (also `kitty`, `foot`): noted for phase 4; the schema is shared.
+
+### Phase 3 · signatures (2026-11-13)
+
+**Done** (every function with its doc comment and a body that throws / raises
+`NotImplementedError`; constants that are data):
+- `js/query.js`: `SCOPES` (prefix, chip label and glyph, footer hint, placeholder), `PLACEHOLDER`,
+  `scopeById`, `detectScope`, `parse`, the pattern parsers (`looksLikeCalc`, `parseColour`,
+  `parseDuration`, `isStopwatch`, `parseFocus`, `parseUrl`, `parsePath`, `parseWeb`).
+- `services/js/fold.js` (new): `fold`, `foldMap` (folded text plus the index map, so match ranges
+  land on the original title). It lives in services because the frecency prefix needs it too
+  (services may not import surfaces).
+- `js/rank.js`: `TYPE_ORDER`, `matchText`, `matchCandidate`, `typeBias`, `context`, `score`,
+  `compare`, `sortRows`, `mergeSlow`.
+- `js/providers.js`: `ENGINES`, `search` (all in-memory providers of a scope), `emptyView`, a
+  builder per provider, `patternRows`, `calcRow`, `webRow`, `noResultRows`, `longQueryRows`,
+  `webUrl`, `countText`, `footerActions`, `menuFor`, `rowForId`; Context gained `home`,
+  `focusedApp`, `catalogue` and the `frecency` accessors; the Sources record is documented.
+- `js/actions.js`: `CATALOGUE`, `ACCENTS` (empty: the data is written with its tests in phase 7),
+  `parseArg`, `candidates`, `byId`; the Candidate and the catalogue context records.
+- `services/js/apps.js`: `TERMINAL`, `PRIVATE_FLAGS`, `record`, `records`, `stripFieldCodes`,
+  `executable`, `shQuote`, `luaString`, `unitName`, `launchCommand`, `terminalCommand`,
+  `privateFlag`, `resolveAlias`, `windowsOf`. `frecency.js`: `empty`, `normalise`, `prune`,
+  `prefixKey`, `record`, `weightSum`, `boost`, `globalBoost`, `recentIds`, `topIds`, `hide`,
+  `unhide`, `isHidden`. `files.js`: `IMAGE_EXT`, `TEXT_EXT`, `parseXbel`, `fileRecord`,
+  `shortDir`, `expandRoots`, `underRoots`, `excluded`, `hidden`, `filter`, `plocateArgs`,
+  `fdArgs`, `previewKind`, `mergeRecent`. `clip.js`: `parseList`, `parseImage`, `parsePins`,
+  `pinsText`, `looksLikeCode`, `title`.
+- Services: `Calc.start/ask/_line`; `Clipboard.refresh/decode/thumbnail/copy/copyText/paste/
+  pasteText/typeText/pin/unpin/remove/clear/_whenFocused`; `Files.refreshRecent/search/open/
+  openWith/showInFolder/openTerminal/copyFile/trash/emptyTrash/appsFor/preview/_noteOpened/_run`;
+  `Frecency.record/boost/globalBoost/recent/topApps/commands/hide/hidden/flush/_changed`;
+  `Apps.windowsOf/launch/exec/runInTerminal/runInBackground/runInScratch/openUrl/_rebuild/_tool`.
+- Surface: `Spotlight.back/edit/setScope/handleKey/select/move/activate/openActions/_refresh/
+  _slow/_apply/_sources/_context/_publish`; `SearchField.focusField/setText`;
+  `EmptyView.count/rowAt/next/itemRect`; `ResultList.ensureVisible/rowRect`;
+  `Preview.moveColour/copyColour/_load`; `Execute.query/run/menu/perform/_action`;
+  `SpotlightState.summary`; `EmojiData.load/search`.
+- Python: `calc/evaluate.py` (`DEFAULT_LIMITS`, `FUNCTIONS`, `CONSTANTS`, `normalise`,
+  `evaluate`, `format_number`, `answer`), `calc/units.py` (`UNITS`, `CONNECTORS`, `find`,
+  `parse_conversion`, `convert`, `answer`, `base_answer`), `calc/dates.py` (`CITIES`, `MONTHS`,
+  `find_place`, `parse_date`, `answer`), `calc/cli.py` (`respond`, `handle`, `serve`, `main`),
+  `clip/store.py` (`SENSITIVE_TYPE`, `read_offer`, `verdict`, `load_settings`, `focused_class`,
+  `load_pins`, `save_pins`, `cliphist`, `store`, `main`), `emoji_data.py` (source paths,
+  `KAOMOJI`, `parse_annotations`, `parse_emoji_data`, `build`, `write`, `main`);
+  `bin/aptus-calc`, `bin/aptus-clip-store` (thin launchers as the other tools).
+
+**Changes to the plan found while writing.**
+- `fold` moved from rank.js to `services/js/fold.js` (module order, see above).
+- Launching goes through one `Apps.exec(cmd, name)` (Hyprland exec, scoped or not); files, URLs
+  and terminal runs use it too, so there is one place that decides scope wrapping and the
+  APTUS_TEST tool rule.
+- The terminal for terminal apps and `> cmd` is `ghostty` (as the scratch terminal of 09 §6);
+  there is no terminal setting in 10-settings.
+
+### Review of phase 2 (fresh reviewer, diff `e5eae57..e30166d`)
+
+It arrived after phase 3 was committed; the fixes follow phase-2/3 rules and are committed
+separately ("phase 2: review fixes").
+
+| # | Finding | Result |
+|---|---|---|
+| 1 | `seq` restarts per Spotlight while Calc and Files outlive it: a stale answer can carry a new keystroke's number | fixed: `SpotlightState.lastSeq` + `nextSeq()`, monotonic for the shell's life |
+| 2 | pattern rows (calc, colour, url, path, timer) cannot match their own title and have no provider | fixed: `Row.topHit` (match 1.0, first, still under the 120 ms rule); each pattern row belongs to a §5 provider (colour → calculator, url → web, path → files, durations → timers, focus → actions) |
+| 3 | focus exists twice (pattern and catalogue), `minutes` cannot carry the intent | fixed: one home, the catalogue entry with `arg: "focus"`; `query.parseFocus` parses the argument; `focus:` ids and `Patterns.focus` gone |
+| 4 | match kinds `word`/`fuzzy` do not match `matchScores.wordStart`/`fuzzyMin…Max` | fixed: `wordStart`, mapping documented |
+| 5 | Ctrl+Delete / Ctrl+C / pin have no home; `Ctrl+P` pins in §5 but moves the selection in 05 §5; preview focus unmodelled | fixed: `Row.keys` (`ctrl+c`, `ctrl+delete`, `ctrl+s`); `Ctrl+P`/`Ctrl+N` move as everywhere and pin is `Ctrl+S` (spotlight.md §5 updated); `Spotlight.previewFocus` (Tab into the preview, Shift+Tab back) |
+| 6 | `ResultList.listHeight` readonly but "animated" | fixed: it is the target; the bulge springs (sizeSpring) in one place |
+| 7 | `ResultRow.index` plain property in a Bound delegate | fixed: `required property var modelData`, `required property int index`, `row` derived |
+| 8 | `openedAt` set inside Spotlight misses the creation cost; `lostKeys` cannot be counted by the shell | fixed: `args.t0` (stamped where the shortcut / IPC call fires; a shared change) else creation time; `lostKeys` dropped (e2e compares typed text with the query); timings only in SpotlightState |
+| 9 | `pendingEnter` has no deadline | fixed: `pendingEnterAt`; gives up after `enterEarlyBudgetMs` (in-memory) or when the calculator is not ready / silent for `slowResultStaleMs` |
+| 10 | clip-pins.json has two writers; `Offer` lacks the active class | fixed: one writer, `aptus-clip-store` (`pin|unpin <id>` for the shell, `set_pinned`, flock); the class half rejected: `verdict(offer, focused_class, settings)` already takes it, so it is pure |
+| 11 | raw `exec` keeps field codes; `.desktop` suffix of pinned/alias ids | fixed: App and its actions keep `command` (DesktopEntry.command) and launching quotes those words; ids normalised without `.desktop` |
+| 12 | frecency would store typed text (`jot:`, `web:`, `calc:`); `hidden` changes the store format | fixed: `Row.frecency` (apps, actions, settings, files, commands, emoji, workspaces, keys only); spotlight.md §9 is updated with `hidden` when it is implemented (phase 7) |
+| 13 | naming drift: Calc `error` kind, "type app", `confirmText` vs `confirm`, menu key format, `alt`/`⌥↵` without a source | fixed: no `error` kind; "provider apps"; `confirm`; menu rows use Menu.qml's text keys; `alt` dropped (Alt+Enter acts as Enter: spotlight.md defines none, the brief says "as spotlight.md says") |
+| 14 | the phase-2 note on `clipboard.terminalClasses` is wrong: the schema equals 10-settings | agreed (an inspection filter hid `kitty` and `foot`); no shared change |
+| 15 | Execute repeats Spotlight's monitor/previousWindow; timings twice | Execute binds to Spotlight's values (no own state); timings only in SpotlightState (see 8) |
+
+### Phase 4 · TODO markers (2026-11-13)
+
+**Done.** `TODO(phase): …` markers (how each piece will be built) above every placeholder and every
+property that needs wiring in the owned files: the four spotlight libraries, `fold.js` and the four
+service libraries, the five services, the eleven surface types, the calc package, the clip store
+and the emoji generator (≈ 280 markers). Written with a small generator from per-file specs kept in
+the worktree's ignored `.claude/s4/` (the scratchpad in /tmp was wiped during the pause).
+
+**Shared change points** (no markers in shared files; each becomes its own `S4 shared:` commit
+when phase 7 needs it):
+1. `shell/registry/Shortcuts.qml`: `spotlight` leaves `notBuilt`; the spotlight routes pass
+   `t0: Date.now()` in their args (07 §12 measurement start).
+2. `shell/registry/Ipc.qml`: `spotlight open` passes `t0`; `serviceSummary()` gains
+   `spotlight: SpotlightState.summary()`.
+3. `shell/core/Run.qml`: `stop()` (SIGTERM to the running program; `finished` still comes once)
+   with a `tst_run` case; 07 §2/§6 mention it.
+4. `lib/aptus/session.py`: the `aptus-clipd` transient unit bound to the guard (02 §7), with a unit
+   test; `lib/aptus/paths.py`: `clip_pins`, `clip_cache`.
+5. `shell/surfaces/notch/Notch.qml` (S3's): whether M-09/M-10/M-11 need the mode's `sizeSpring`
+   honoured and the rest group (date, compact activities) faded — decided by the phase-5 probe.
+6. Stubs of other stages Spotlight calls, only if phase 5 shows a gap (e.g. `Timers` alarms and
+   stopwatch, a shell-restart entry point outside the registry): smallest additions, logged.
+
+**Tests to write in phase 7:** `tests/qml/tst_spotlight_{query,rank,providers,actions,frecency,
+files,clip,apps}.qml`, `tests/unit/test_calc_{evaluate,units,dates,cli}.py`,
+`tests/unit/test_clip_store.py`, `tests/unit/test_s4_emoji.py`,
+`tests/e2e/test_s4_{spotlight,clipboard,launch,probes}.py`.
+
+### Review of phase 3 (fresh reviewer, diff `e30166d..714d3f2`, f4c9ab2 read too)
+
+The reviewer stopped at the usage limit and was resumed; its report arrived after phase 4 was
+committed, so the fixes are committed separately ("phase 3: review fixes") with their TODOs.
+
+| # | Finding | Result |
+|---|---|---|
+| 1 | Open with ▸ cannot launch: `launchCommand` has no file argument and `command` lost the field codes | fixed: `launchCommand(app, actionId, uris, opts)` places URIs at `%f %F %u %U` of the exec line, appends otherwise; `Files.openWith` uses it |
+| 2 | the open-with list is asynchronous but the menu is synchronous; `ctx.openWith`/`ctx.pinned` undocumented | fixed: Spotlight asks `Files.appsFor` when a file row is selected (cached per mime type) and passes `ctx.openWith`; both documented in Context |
+| 3 | the colour preview has no producer; core colour.js has no HSL | fixed: `query.colourFormats`, `hexToHsl`, `hslToHex` (query.js imports colour.js and fold.js) |
+| 4 | `Timers` (S8 stub) has no alarm or stopwatch | accepted: a smallest `S4 shared:` stub addition (`alarm(at, label)`, `stopwatch(label)`) in phase 7 |
+| 5 | catalogue sinks/sources lack Audio's `id`; `ACCENTS` duplicates `ctx.accents` | fixed: `{ id, label }`; `ACCENTS` removed |
+| 6 | `candidates` gets only the folded query and lacks imports | fixed: `candidates(parsed, ctx)`; actions.js imports query.js and rank.js |
+| 7 | destructive confirm returned by Execute but state lives in Spotlight | fixed: Spotlight decides before calling Execute; `Outcome.confirm` dropped |
+| 8 | EmptyView emits rows, the list emits indices | fixed: EmptyView emits the index (tiles then rows) |
+| 9 | emoji matching twice; no skin-tone helper | fixed: `sources.emoji` is `EmojiData.search` output (folded once); `providers.withTone(chars, tone)` for ZWJ sequences |
+| 10 | calc `answer` contracts differ (raise vs None) | fixed: every `answer` returns `Answer | None`, only `LimitError` raises; `now` is timezone-aware |
+| 11 | "Restart shell" needs the registry's restart flag | rejected the shared change: Execute runs `<repo>/bin/aptus msg shell restart`, the same path as the CLI |
+| 12 | "Show desktop file" has no path (DesktopEntry exposes none: checked in the 0.3.2 qmltypes) | fixed: `Apps.desktopFile(id, done)` searches the XDG data dirs |
+| 13 | minor: no `unhide` in the service, `alt` naming, Apps lacks `import qs.core`, store not testable without cliphist/socket, `filter` opts undocumented | fixed: `Frecency.unhide`; catalogue `shift`, `_action(…, shift)`; import added; `focused_class(sig)`, `store(…, run=)`; opts documented |
+
+### Phase 5 · probe (2026-11-13)
+
+Throwaway probes in the worktree's ignored `.claude/s4/probe/` (nothing of them is committed; the
+findings go back into the TODOs of phases 2–4 in this commit).
+
+| Probe | Result | Fed back |
+|---|---|---|
+| Rebuilding 50 result rows per keystroke (qmltestrunner, offscreen, the real components) | Repeater over the rows array: 16 ms avg, 158 ms worst (first creation) — over the 8 ms budget of 07 §12. ListView over the same array: 4.0 ms avg, 5 ms worst (only the visible rows are created); `reuseItems` gains nothing (4.3 / 16). Building 50 row records in JS: 0.05 ms | ResultList is a ListView with the rows array as model |
+| emoji.json from the system CLDR (annotations + derived, no skin-tone sequences) | 2 307 items, 216 KB; read 6 ms + `JSON.parse` 31 ms + folding the keys 25 ms; a substring pass over all keys 1.4 ms per query | the generator stores the folded key (`s`); EmojiData loads 400 ms after open (after M-09) or at the first `:`; no fuzzy matching for emoji |
+| plocate 1.1.25 (`--ignore-case --limit 200 --basename`) | 10–50 ms per query; `isol` → 40 of 200 hits under `~`, `md` → 140: the limit before root filtering leaves enough | none (fd stays the fallback below 5 hits) |
+| cliphist 0.7.0 on a scratch database | ids grow; `-max-items` trims the oldest at store; `decode <id>` works; `delete` deletes the entry whose id starts the stdin line; images list as `[[ binary data 2 KiB png 44x48 ]]`; a new db is created 0644; it reads `~/.config/cliphist/config` unless `-config-path` points elsewhere | every cliphist call passes `-config-path <state>/cliphist.none` (never exists) and `-db-path`; the store chmods 0600 |
+| Notch (S3) hosting a mode | the bulge always uses spring.notch (`NotchMode.sizeSpring` is declared but not honoured); `takesClock` fades only the clock, the date, the unread dot and the compact slots stay | two shared changes in phase 7: `NotchMode.hidesRest` (components) and Notch.qml using the mode's `sizeSpring` once the morph settled plus the M-09 rest fade (out 80 ms; back from 180 to 300 ms) |
+| Quickshell 0.3.2 DesktopEntry (qmltypes) | no file path property; `command` and `execString` exist | `Apps.desktopFile(id, done)` (phase 3 review); whether `command` keeps field codes is checked in the nested session in phase 7 (launchCommand strips them in any case) |
+| Timers (S8 stub) | only `add(label, ms)` | `S4 shared:` stub addition `alarm`, `stopwatch` in phase 7 |
+
+**Not probed here** (needs the real shell in a nested session; done in phase 7 with the real
+code): open → first frame and keystroke → rows in the running shell, typing during the open,
+paste-back (P-16), the Super tap (P-02: virtual keyboards do not fire binds, S0, so its physical
+check is Lenno's).
+
+### Phase 6 · invariants (2026-11-13)
+
+**Done.** Preconditions at the entry of the placeholders, so a caller bug fails loudly in tests
+instead of ranking garbage:
+- Every S4 JS library got `invariant(cond, message)` (throws "<lib> invariant: …", as S3's
+  libraries): fold (strings), query (scope known, `opts.longChars`, absolute home, canonical hex,
+  HSL range), rank (match scores sane, weights present, finite non-negative parts, row ids unique
+  before sorting, slow rows of one provider), actions (Parsed query, catalogue context), providers
+  (Parsed, sources, weights, `ctx.pinned`, calc answer, footer row with Enter, tone 0…5), apps
+  (entry id, string quoting, hex unit suffix, a command to launch, systemd-run path when scoped),
+  frecency (store shape, `<provider>:<…>` ids, half-life), files (absolute paths and roots; fd
+  never without absolute roots, so it can never walk the whole disk), clip (pin ids are cliphist
+  numbers).
+- Python `_check(cond, message)` (AssertionError "<module> invariant: …"): calc (string input,
+  precision ≥ shown digits, finite results, same-dimension conversions, timezone-aware `now`), clip
+  store (bytes data, maxItems ≥ 50, numeric pin ids, and under APTUS_TEST the database must be
+  inside the temporary HOME before any cliphist call or store), emoji generator (no empty or
+  duplicate output).
+- The QML safety rules are TODO-level in phase 4 already (Apps.exec refuses a program without a
+  fake under APTUS_TEST; Clipboard and the store only touch `Paths.clipboardDb`); phase 7 makes them
+  real and the tests check them.
+
+### Review of phase 4 (fresh reviewer, diff `f4c9ab2..eb7b3e7`)
+
+23 findings plus a list of open decisions left in markers. Most concern code that phase 7 writes,
+so they are settled there; the table says where.
+
+| # | Finding | Decision |
+|---|---------|----------|
+| 1 | `Apps._tool` needs a `Paths.testBin` and a synchronous exists() that QML lacks | fixed in phase 7: under APTUS_TEST `_tool(name)` is `$HOME/.aptus-test/bin/<name>` (computed in Apps.qml, Paths.qml unchanged); a missing fake fails with "not found" in the nested sh |
+| 2 | the test-tool rule is applied unevenly (xdg-open, gio, gdbus, systemd-run; store.py's cliphist and wl-paste) | fixed: every program Spotlight's services start comes from `_tool()`; store.py resolves cliphist and wl-paste through `lease.system.tool` (unit test); the S4 e2e harness puts recording fakes and symlinks of the safe real tools into the test bin |
+| 3 | `Clipboard.clear` and `available` run cliphist without `-db-path` (02 §9: Umbriel's history) | fixed: one argv builder (`Clipboard._cliphist`) always puts `-config-path`/`-db-path` first; global flags before the subcommand |
+| 4 | `runInBackground` keeps all output (`> yes` would fill memory) | fixed: `set -o pipefail; { eval "$1"; } 2>&1 \| tail -n 1` |
+| 5 | aptus-calc checks the length only in `normalise` | already fixed by the implementation: `respond` refuses `len(q) > max_input` before any family; Spotlight sends nothing longer |
+| 6 | `fact(9999999)` and trig without a strategy | fixed: `fact` only for integers ≤ 1000; trig through float, domain errors become CalcError (hostile-input tests) |
+| 7 | SyntaxError/TypeError/RecursionError would log as bugs | fixed: converted to CalcError inside `evaluate`; `respond` catches the rest |
+| 8 | "days since 24 dec" negative | fixed: `parse_date(..., past=True)` for `since` |
+| 9 | data units `b`/`B` | fixed: `B` byte, `b` bit (shown as `bit`), other case ignored, so `3 gib in mb` → MB (test) |
+| 10 | `90 min in h` caught as a timer | already fixed in phase 7's query.js (a conversion word after the duration rejects it) |
+| 11 | a bare `isolation.md` / `main.py` becomes a URL | already fixed: a bare host needs `/`, `www.` or a TLD from a short allowlist that holds no common file extension |
+| 12 | `mergeSlow` drops the in-memory recent-file rows | fixed: only earlier *slow* rows of the provider are replaced; ids are deduplicated |
+| 13 | folding every candidate text per keystroke misses the budgets | fixed: rank.js memoises fold maps (bounded cache, ASCII fast path); emoji.json carries the folded key; clipboard in the everything scope needs `clipboardEverythingMinChars` and no fuzzy match |
+| 14 | ResultList as Column + Repeater | fixed: ListView over the JS rows array (phase 5 probe: about 4 ms against 16 ms/158 ms) |
+| 15 | `shQuote` quote characters missing; `luaString` escapes not zero-padded | fixed in apps.js (tests) |
+| 16 | pdftoppm `-singlefile`; fd's empty `--hidden` argument; gdbus quoting and `--timeout` | fixed in files.js / Files.qml |
+| 17 | paste before the copy finished; a forked wl-copy keeps stdout open; `sh -c` `$0` | fixed in Clipboard.qml |
+| 18 | store: pin trimming off by one, re-store order, id mapping, umask | partly rejected: the trim set `before[:maxItems-1]` is right (cliphist keeps the new entry plus the newest maxItems−1); ids are already mapped from the head of `list`; re-storing pins after the offer is kept, because pinned entries list first in the UI regardless of cliphist's order and the dedupe case (offer equal to a pin) stays simple. umask 077 adopted (chmod kept for older databases) |
+| 19 | `runInScratch` opens on the current workspace | fixed: `hl.dsp.exec_cmd(cmd, { workspace = "special:scratch" })` (checked in the nested session) |
+| 20 | launch: `Path=` ignored; `gio launch` bypasses Hyprland exec; desktop file path; who wraps in a scope | fixed: `cd <Path> &&` prefix; Open with goes through `launchCommand` with the file as URI; `Apps.desktopFile` searches the XDG data dirs; only `launchCommand` wraps (Apps.exec never does) |
+| 21 | missing markers (slow answers, empty view, pendingEnter timer, "anything else cancels") | fixed in phase 7's Spotlight.qml |
+| 22 | caller/callee mismatches (frecency recorded twice, Backspace twice, setScope flag, literals) | fixed: Execute records frecency once; Backspace only in `handleKey`; `edit(text, redetect)`; sizes from Tokens |
+| 23 | shared change points missing from PHASES.md | the list in phase 7 is complete: no Paths.qml change (finding 1), e2e fakes live in the S4 e2e tests, the plocate age check is an open item (doctor is S10), Timers stubs are a `S4 shared:` commit |
+
+### Review of phase 6 (fresh reviewer, diff `83a370d..8490b96`)
+
+| # | Finding | Decision |
+|---|---------|----------|
+| 1 | `fdArgs`/`plocateArgs`: a query like `-Xrm` becomes an fd option (`--exec-batch rm`) — safety | fixed: `--` before the pattern and the words; invariant checks it; unit test with `-Xrm` |
+| 2 | `sortRows` uniqueness check O(n²) | fixed: O(n) dedupe by id (best-ranked row kept) instead of an invariant |
+| 3 | store.py's test-HOME checks protect nothing (derived paths) | fixed: `require_safe_home(paths)` in `cliphist()`, `store()`, `set_pinned()`; lexical check kept as a second line |
+| 4 | `Apps.launch` with scopes on and no fake systemd-run throws | fixed: under APTUS_TEST the fake's path is always returned (review 4 #1); launch checks the chosen words, entries without a command are dropped by `records()` |
+| 5 | `ctx.pinned` and `openWith` missing from the `_context` marker | fixed in Spotlight.qml |
+| 6 | `fileRows` requires `seq` for in-memory rows | fixed: in-memory rows pass 0 |
+| 7 | `files.roots: []` reaches fd | fixed: an empty root list means no search |
+| 8 | units docstring promised CalcError across dimensions | fixed: documented as a precondition |
+| 9 | duplicate ids (`> htop` in history, recent file also found) | fixed: commandRows skips the typed command; mergeSlow and sortRows dedupe |
+| 10 | minor: `isdigit` accepts `²`; `utcoffset`; `Number.isFinite`; `ALLOWED_CHARS`; 8-hex random; `file://host/` in xbel; `parseArg` only with an arg kind; `Item.s` | fixed all; `ALLOWED_CHARS` already holds (normalise output is fullmatched before parsing); the emoji `s` key is written by the generator when it writes emoji.json (not an Item field) |
+
+### Phase 7 · implementation (2026-11-13 … 2026-11-16)
+
+**What was done** (commits `75a4fa9` … this one)
+
+| Part | Content |
+|---|---|
+| `lib/aptus/calc/` | `aptus-calc`: an `ast` walker over a fixed node list (no `eval`), every family of §9 (arithmetic, units, bases, dates, time zones); one JSON answer per stdin line |
+| `lib/aptus/clip/store.py` | `aptus-clip-store`: verdict, store, pins under an flock, `watch` (execs `wl-paste --watch`); cliphist and wl-paste only from the test bin under APTUS_TEST |
+| `shell/surfaces/spotlight/js/` | `query.js` (scopes, patterns), `rank.js` (match kinds, score, sort, slow merge), `providers.js` (rows of every provider, menus, footer), `actions.js` (the §5.1 catalogue) |
+| `shell/services/` | `Frecency`, `Calc`, `Apps` (launching), `Clipboard`, `Files` and their `js/` libraries |
+| `shell/surfaces/spotlight/*.qml` | `Spotlight`, `SearchField`, `EmptyView`, `PinnedTile`, `ResultList`, `ResultRow`, `Preview`, `Footer`, `Execute`, `SpotlightState`, `EmojiData` |
+| `S4 shared:` | `Run.qml` `stop()` (`129c9c9`), `Timers.qml` stubs (`e8109ad`), `Shortcuts.qml` + `Ipc.qml` (`f4411fc`), `session.py` aptus-clipd (`f7378c8`), `tokens.json` `collectAfterCloseMs` (`a71717e`), `Shortcuts.qml` current scope (`d7a2957`) |
+| Tests | unit: calc (190), clip store (24), emoji, the clipd step; QML: `tst_spotlight_rank` (41, table of 32 ranking cases), `_query` (36), `_libs` (16), `tst_run`; e2e: `test_s4_spotlight.py` (34) with `s4env.py` |
+| Spec | spotlight.md §6 (fuzzy from a word start, one-letter queries, descriptions from three letters), §9 (`hidden` in frecency.json); 07 (`Run.stop`); probes P-02, P-16 |
+
+**How it was checked, and the results**
+
+- `tests/run`: 590 unit tests, 390 QML tests, qmllint 171 files with 0 warnings: all pass.
+- `tests/e2e/test_s4_spotlight.py` in its own nested Hyprland (the test bin of `s4env.py` in
+  place before the shell starts): 34 tests pass, three runs in a row. They cover every Spotlight
+  entry of 05 §6 that a nested session can fire (routes `spotlight`, `spotlight-emoji`,
+  `spotlight-clipboard`, `super-tap`; the binds `Super+Space`, `Super+D`, `Super+period`,
+  `Super+Shift+V`, `XF86Dictate`, `XF86EmojiPicker` and the Super release exist), the scope
+  prefixes, Backspace, the Esc ladder, Up/Down/Ctrl+N/Ctrl+P/Tab, Enter, Shift+Enter, Ctrl+1…9,
+  Ctrl+K, Ctrl+S, Ctrl+Delete, a click outside (focus reaches the window under it), the shortcut
+  again, activation closing, Spotlight above a fullscreen window, typing right after the
+  shortcut (three words, nothing lost), the §10 cases (no results, Enter before the calculator's
+  answer, paste without a window), `hyprctl configerrors` empty and a clean shell log.
+- **07 §12, measured** (nested, 8 opens and 32 keystrokes per run, three runs): shortcut → first
+  frame median 2.5–5 ms, worst 5–12 ms (budget 16.7); keystroke → rows of the in-memory providers
+  median 4 ms, p90 5–6 ms, worst 6–11 ms (budget 8: the median and p90 hold, single keystrokes
+  can exceed it when a GC step of the engine lands in them); keystroke → the frame that shows
+  the rows median 17–20 ms (the list builds its delegates; not a 07 §12 line). The first look
+  measured 25–140 ms per keystroke; `93e3ee0` lists what changed. A bench outside the shell
+  (qmltestrunner, the system's 116 apps and the real schema) gives 0.7–5 ms per query. The very
+  first keystroke after a shell start still pays for folding every text once (about 60 ms).
+- **Screenshots** `tests/e2e/shots/s4-{empty,results-preview,action-menu,clipboard-image}-{dark,light}.png`
+  (1920×1080, headless output), compared with §2: field 52 high on `sunken`, tiles 64×72 with
+  `micro` names, rows 44 with type labels and `⌃1` on the selection, footer with the count left
+  and keycaps right, scope hints in the empty view, the chip in the clipboard scope, the preview
+  card 320 wide at the right, the menu at the row's right edge. Differences seen: a tile row
+  shows only installed apps of `spotlight.pinned` (6 of 8 in the test), and the action menu covers
+  part of the preview while it is open.
+- **Probes**: P-16 passes 20/20 in kitty, foot and Ghostty; P-02's route and binds pass, its
+  physical half and P-16 in Zen/Electron are written as Lenno's steps (design/probes.md).
+
+**Found while running it (all fixed)**: the Preview read a stale binding for a null row; Esc
+cancelled a confirm and cleared the query at once; rows appearing under a resting pointer took
+the selection; a slow file result moved a recent file's row; the xbel fixture had no `</bookmark>`.
+
+**Known, not fixed**: Qt logs `qt.svg.draw: The requested buffer size is too big, ignoring` for
+two Papirus app icons (winefile, FileRoller) when their rows show. It is Qt's SVG renderer, not
+aptus; the S4 log test lists it as known. One slip of mine: one read-only `hyprctl binds -j`
+went to the real session's signature (to see the JSON shape); nothing was changed.
+
+### Phase 7 · the full e2e run and memory (2026-11-16)
+
+**What happened.** The full `tests/e2e` run at `acf57b2` passed 98 of 99:
+`test_s3_budgets.py::test_idle_rss_cpu_and_wakeups` failed on RSS (260.3 MB of 260). The earlier
+test files open Spotlight in the same shell, so this is S4's memory. Rule 11, the file alone:
+it failed twice more, once on CPU (0.40 %) and once at 0.27 % with 7.95 wakeups/s and 235 MB.
+Both runs were noisy, because another stage's unit tests were using the machine (aptus-guard
+at 100 %, coredumps).
+
+**Analysis** (nested, alone, `/proc/<pid>/smaps` by mapping; probes in `.claude/s4/rss*.py`):
+
+| Where | Cost | Cause |
+|---|---|---|
+| at rest | +7.5 MB against the base `fd00107` (228 → 236) | `shell state` touches `Apps` → `DesktopEntries` scans 335 desktop files. In a real session the bar does this as soon as one window shows. Without the `apps` line: 229 |
+| first open | +4 MB | Spotlight's QML, its services |
+| every open | +7.6 MB once (the session) | `emoji.json` parsed 400 ms after each open, although the plan said "on use" |
+| first search | +17 to +20 MB | the selected row's glyph animated FILL through the axis. Every in-between value is a font instance, and they paged in 13 MB of the 15 MB icon font (P-17 note in probes.md) |
+| searches | JS heap 4.4 → 11.3 MB, growing slowly | garbage that is collected only during the next open's keystrokes |
+
+**Fixes** (`a71717e`, `81a257c`):
+- emoji only when the emoji scope is first used;
+- the row glyph cross-fades two faces, FILL 0 and FILL 1;
+- one `gc()` `collectAfterCloseMs` after a close (4–7 ms, measured), cancelled by an open.
+
+Effect, alone, after eight searches: 290 → 260 MB (rest 236), with no growth between searches.
+
+**After the fixes**, an A/B run on the same machine within minutes, of S1 + S2 + S3_bar followed by the S3 idle check:
+- RSS: base 255 / 257 MB, S4 259 / 267 MB.
+- The base fails the idle CPU and wakeup checks in the busy first pair (0.37 %, 8.07 wakeups/s), the same as S4 (0.37 %, 8.67/s). In the quiet second pair it passes (0.12 %, 1.97/s); S4 shows 0.12 %, 2.25/s. Idle CPU and wakeups therefore depend on the machine and are not caused by S4.
+
+The full run after the fixes measured 261 MB, 0.43 % and 10.1/s, during the same busy period.
+
+**Open (a decision for the main session):** The e2e RSS check had only 3–5 MB of headroom when S4 started (base 255–257 MB after S1–S3), and Spotlight's first open keeps 4–10 MB (compiled QML, services). That check now fails by 0–7 MB depending on the run, and every later surface adds more.
+
+The biggest single lever is outside S4: the bundled 15 MB `MaterialSymbolsRounded.ttf` (S1). A subset holding only the glyphs aptus names would keep the font's 2.4–6 MB of resident pages under 1 MB. The other options are a budget that matches what the e2e check measures (one monitor, after other tests), or both.
+
+### Review of phase 7 (fresh reviewer, diff `8490b96..81a257c`)
+
+| # | Finding | Decision |
+|---|---------|----------|
+| 1 | Shift/Ctrl+Enter skipped the confirm on destructive rows without a Shift/Ctrl action (Restart, Empty trash) | fixed: only the row's own other action skips it; e2e `test_shift_enter_does_not_skip_the_confirm` |
+| 2 | "No results" rows stayed when a file hit came late | fixed: any slow provider's rows replace the `none` rows and sort as on time; e2e `test_a_file_hit_replaces_the_no_results_rows` |
+| 3 | `_refreshKeep` dropped the slow rows (file hits) | fixed: they are merged back, a trashed row (`drop`) excepted; e2e `test_a_refresh_keeps_the_file_hits` |
+| 4 | store.py: a second pin right behind a re-stored one was trimmed unsaved | fixed: every pin within `len(pins)` of the tail is decoded first, and the re-store repeats until no pin is missing; unit test (fails on the old code) |
+| 5 | `> cmd &` / `> cmd # x` broke the terminal hold (`;`) | fixed: newline; QML test |
+| 6 | Enter on a calc query ran the web row while the helper started; `pendingEnter` survived edits | fixed: Enter also waits for a starting helper; after the wait it runs only a real result, never "Search files" or the web row; an edit cancels it |
+| 7 | emoji typed before Spotlight let go of the keyboard (uncertain) | confirmed and fixed. The new e2e `test_emoji_is_typed_into_the_previous_window` (5 rounds into foot) failed in round 2 when waiting only for the state to drop the keyboard (2 of 3 runs). Now `_whenFocused` does not look at once, and types only after two polls (15 ms apart) found no monitor holding the keyboard, so the layer has committed and Hyprland has given the keyboard back: 9 of 9 runs pass. P-16 is still 20/20 in all three terminals, median 124–128 ms |
+| 8 | gc() could land in the next open's typing | fixed: an open cancels it |
+| 9 | the preview reloaded on every keystroke for the same row | fixed: same id → kept |
+| 10 | a late "Open with" answer opened a menu for a gone row | fixed: only while the same open shows the row and nothing was typed (checked through SpotlightState, safe after close) |
+| 11 | search hits never folders; `file://` + raw path; Super+Shift+V compared the open-time scope | fixed: fd's trailing `/` marks folders (plocate's still count as files); `Paths.url`; `S4 shared: Shortcuts.qml` (`d7a2957`) compares `SpotlightState.scope` |
+| 12 | decoded clipboard images never deleted; cache keyed by id only | fixed: deleted on Delete and Delete all (pins kept); named id + size |
+| 13 | tests that did not prove their names | fixed: frecency test now needs frecency (Viewer over Editor on a tie); the typing test no longer waits for the keyboard. Keys typed 30 ms after the shortcut all arrive; at 0 ms "ter" of "terminal" was lost (plan risk b, now in the docstring) |
+| 14 | spec deviations | image clips no longer match in the everything scope (fixed); out-of-order search hits stay, ranked low (fixed, QML test). Open: Ctrl+Enter opens the whole action menu instead of only desktop actions / Open with / skin tones; the 120 ms file debounce equals `slowResultStaleMs`, so file hits always merge as late in the everything scope; `enterEarlyBudgetMs`, `removedRowFadeMs`, `previewGrowMs` are unused (the removed-row fade and the preview grow are not built) |
+| 15 | literals | chip scale → `Motion.iconSwapScale` (fixed). Kept: the 15 ms focus poll (P-16's measured method), Calc's 5 s restart limit and `PATH_MIN_CHARS` (spec §6 fixes it at three letters). These are service timings and a spec constant, not visual values, and making them tokens would mean more shared changes |
+
+Checks after the fixes: `tests/run` 591 unit, 391 QML, qmllint 171 files, 0 warnings: all pass.
+`test_s4_spotlight.py` 38/38 (open→frame median 5 ms, worst 9; key→rows median 4 ms, p90 5 ms, worst 9).
