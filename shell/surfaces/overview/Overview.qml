@@ -106,6 +106,8 @@ Drawer {
     // while the overview holds the keyboard Hyprland may report no active window. The focused
     // ring, the initial selection and Shift+Enter use it.
     property string _focused: ""
+    // The query whose first match was selected last (onFilterChanged).
+    property string _appliedQuery: ""
     // The cards before the last change (reconcile() keeps the selection near where it was).
     property var _previousCards: []
 
@@ -146,7 +148,13 @@ Drawer {
     }
     onCardsChanged: _cardsChanged()
     onOrderByCardChanged: _cardsChanged()
-    onQueryChanged: if (filter.first) selection = filter.first
+    // The first match is selected when the query changes: on the filter's change, which follows
+    // the query's (in onQueryChanged the filter is still the previous query's).
+    onFilterChanged: {
+        if (query === _appliedQuery) return;
+        _appliedQuery = query;
+        if (filter.first) selection = filter.first;
+    }
     on_EntryChanged: _publish()
     onWindowsByCardChanged: _tryFly()
     Component.onDestruction: OverviewState.set(_publishedAs, null)
@@ -290,6 +298,7 @@ Drawer {
         query = args && args.query ? String(args.query) : "";
         selection = O.initialSelection(cards, orderByCard, args, _focused);
         if (filter.first) selection = filter.first;
+        _appliedQuery = query;
         _previousCards = cards;
         if (Motion.reduced) {
             stage.opacity = 0;

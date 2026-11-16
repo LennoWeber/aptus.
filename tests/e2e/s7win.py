@@ -70,14 +70,15 @@ class S7Window:
         self.nested.wait_for(lambda: self.client() is None, 5)
 
 
-def spawn(nested: Nested, name: str, title: str, workspace: int | None = None) -> S7Window:
+def spawn(nested: Nested, name: str, title: str, workspace: int | None = None, run: str = "") -> S7Window:
     """Start a kitty with class CLASS_PREFIX + name and the title, on `workspace` (moved there
-    without following) or where the focus is; wait until Hyprland lists it. Phase 5: with
+    without following) or where the focus is, running `run` (a command line) instead of the
+    shell; wait until Hyprland lists it. Phase 5: with
     `-o remember_window_size=no` (a kitty opened after a full-size one closed came up maximized)."""
     w = S7Window(nested, name, title)
     # a kitty that remembered a full-size window would come up maximized
     shutil.rmtree(nested.home / ".cache" / "kitty", ignore_errors=True)
-    nested.exec(f"kitty --class {w.cls} --title {title} -o confirm_os_window_close=0 -o remember_window_size=no")
+    nested.exec(f"kitty --class {w.cls} --title {title} -o confirm_os_window_close=0 -o remember_window_size=no" + (" " + run if run else ""))
     c = nested.wait_for(w.client, 15)
     w.address = c["address"]
     if workspace is not None and c["workspace"]["id"] != workspace:
