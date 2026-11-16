@@ -16,7 +16,7 @@ The work log for aptus v2, from stage S0 on. The v1 log is in the `v1-final` tag
 | 0 | S0 probes | P-01, P-03, P-11, P-23 pass; P-14 half; the rest run with their stage |
 | 1 | S1 Foundation | done: phases 1–7, wave-1 review, simplify |
 | 2 | S2 Isolation ‖ S3 Bar and notch | done: phases 1–7 each, wave-2 review, security reviews, simplify; Lenno's isolation round trip pending |
-| 3 | S4 Spotlight ‖ S5 Deck ‖ S6 Session ‖ S7 Windows | — |
+| 3 | S4 Spotlight ‖ S5 Deck ‖ S6 Session ‖ S7 Windows | S4 and S7 done: phases 1–7 each, wave-3 review fixed (part 1); S5 and S6 running |
 | 4 | S8 Time and attention ‖ S9 Capture ‖ S10 Settings and gallery | — |
 | 5 | S11 Finish, acceptance | — |
 
@@ -33,6 +33,19 @@ The work log for aptus v2, from stage S0 on. The v1 log is in the `v1-final` tag
   "only the lease package" (session and theme call it in-process).
 - S3 hands-on: every hardware key shows its OSD; a real tray app's menu with a submenu; touchpad
   and TrackPoint scrolling on the volume item and the pills; listen to `shell/assets/sounds/chime.oga`.
+- S4/S7 hands-on: P-02 on the laptop (a lone Super tap opens Spotlight; 50 Super+key chords and
+  20 Super+drags do not; holding Super shows the hold behaviour); P-16 paste-back in Zen and an
+  Electron app (20 Shift+Enter pastes each from the clipboard scope); P-10 with the physical
+  keyboard (nested, three kitty windows, Alt+Tab+Tab release 20 times: the selected window gets
+  the focus every time).
+- Idle RSS budget (07 §12, 260 MB): the shell measures 255–257 MB before S4 and 259–267 MB after
+  it (last full run 261 MB). Subset the 15 MB icon font (S1 asset) or set a budget that matches
+  what the e2e check measures?
+- P-09 upstream: a window that closes by itself while the overview shows it live can still end the
+  shell (3 of 50, Hyprland 0.57.1 drops a late capture request without `failed`); keep live
+  thumbnails or capture once on open (the P-09 fallback)?
+- After the round trip: re-apply S4's `aptus-clipd` start (revert `03bdecd`); until then the
+  clipboard history fills only while `aptus-clip-store watch` runs.
 
 ---
 
@@ -3520,3 +3533,31 @@ The biggest single lever is outside S4: the bundled 15 MB `MaterialSymbolsRounde
 
 Checks after the fixes: `tests/run` 591 unit, 391 QML, qmllint 171 files, 0 warnings: all pass.
 `test_s4_spotlight.py` 38/38 (open→frame median 5 ms, worst 9; key→rows median 4 ms, p90 5 ms, worst 9).
+
+---
+
+## Wave 3, part 1 · merge and review (main session, 2026-11-16)
+
+- **Merges:** S7 `68d695c` → `cbbc610` (no conflicts), S4 `b92d97c` → `d89ca50` (PHASES.md and
+  probes.md: both appended, S7 first; Ipc.qml: both summaries kept). All shared commits taken
+  except S4's `f7378c8` (session.py starts `aptus-clipd` bound to the guard): isolation code, held
+  back by `03bdecd` until Lenno's round trip (nothing depends on it; the e2e tests start
+  `aptus-clip-store watch` themselves).
+- **`/code-review high fd00107..03bdecd`:** 9 findings, all real, fixed in `e0fb31a`: a Spotlight
+  close let a stopped plocate start an untracked fd; Move to trash kept the file's row; `/` among
+  `files.roots` turned file search off; recent rows of actions recorded with an argument never
+  resolved; frecency choices, prefixes and hides made before the load were lost; the command
+  history was read on every keystroke; the switcher snapshotted on every press; the overview drag
+  proxy scanned the toplevels per move; Preview had its own toplevel lookup. +2 QML tests.
+- **Order-dependent e2e failure** (test_s7_overview after test_s4_spotlight, ~1 in 2): two causes,
+  `1d54c37` (a closed window leaves Hypr's focus order) and, by the S7 agent, `7e1252c` (the focus
+  replay also answers a layer release that leaves no window focused) and `dd62238` (the overview
+  stops a window's capture before it closes it; a capture of a vanished window ended the shell,
+  P-09). Details in the S7 section ("Wave-3 merge").
+- **Checks on `0e42c50`:** `tests/run` 589 unit, 416 QML, qmllint 0 on 177 files; full e2e with
+  shots 121/122. The failure is the idle RSS budget, 261 MB against 260 MB (open item for Lenno);
+  idle CPU 0.13 %, 1.83 wakeups/s. An earlier full run (busy machine) failed the idle CPU and
+  wakeups too; an A/B on `fd00107` failed the same way then, so those depend on the machine.
+  Combined S4 + S7 runs 3/3 after the fixes. Screenshots of every S1–S7 surface committed with
+  this section.
+
