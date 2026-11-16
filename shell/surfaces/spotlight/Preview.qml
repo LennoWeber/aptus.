@@ -74,8 +74,8 @@ Item {
     function _load(): void {
         content = null;
         loadedFor = "";
-        if (!_p) return;
-        const id = row.id, p = _p;
+        if (!row || !row.preview) return;        // (not _p: its binding may still hold the last row)
+        const id = row.id, p = row.preview;
         const done = c => { if (root.row && root.row.id === id) { root.content = c; root.loadedFor = id; } };
         if (p.path !== undefined && ["text", "folder", "pdf", "file", "image"].indexOf(p.kind) >= 0) {
             if (p.kind === "image") done({ source: "file://" + p.path });

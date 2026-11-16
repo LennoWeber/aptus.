@@ -17,6 +17,9 @@ Item {
     // The empty view appears for the first time in this open (the M-09 stagger runs; later
     // returns to the empty view show it at once).
     property bool firstShow: true
+    // The tiles and rows exist (false until the M-09 stagger starts: the open's first frame is
+    // the field alone, 07 §12; count, rowAt and next answer from the records either way).
+    property bool populated: true
 
     // A tile or row was activated (click, or Enter from Spotlight) with these modifiers.
     signal activated(int index, int modifiers)
@@ -72,7 +75,7 @@ Item {
         visible: root.pinned.length > 0
         Repeater {
             id: tiles
-            model: root.pinned
+            model: root.populated ? root.pinned : []
             delegate: PinnedTile {
                 id: tile
                 required property var modelData
@@ -92,7 +95,7 @@ Item {
         width: parent.width
         Repeater {
             id: rows
-            model: root.recent
+            model: root.populated ? root.recent : []
             delegate: ResultRow {
                 id: recentRow
                 width: parent ? parent.width : 0

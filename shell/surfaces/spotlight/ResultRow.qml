@@ -172,7 +172,10 @@ Item {
         enabled: root._selectable
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onPositionChanged: root.hovered()
+        onPositionChanged: event => {
+            const p = root.mapToItem(null, event.x, event.y);
+            if (SpotlightState.pointerMoved(p.x, p.y)) root.hovered();
+        }
         onClicked: event => {
             if (event.button === Qt.RightButton) {
                 const p = root.mapToItem(null, event.x, event.y);

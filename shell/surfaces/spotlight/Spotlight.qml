@@ -188,7 +188,8 @@ NotchMode {
             used = false;
         }
         // anything else cancels a pending destructive row (§5.1)
-        if (confirmId !== "" && !(k === Qt.Key_Return || k === Qt.Key_Enter)) { confirmId = ""; _publish(); }
+        // (Esc cancels it in back(), the first rung of the ladder that applies)
+        if (confirmId !== "" && k !== Qt.Key_Return && k !== Qt.Key_Enter && k !== Qt.Key_Escape) { confirmId = ""; _publish(); }
         if (used) event.accepted = true;
     }
     // Select a row (or a tile / recent row in the empty view); byHand marks selectionMoved.
@@ -343,6 +344,10 @@ NotchMode {
         // an Enter waiting for the calculator takes its row first, however late it came
         const late = Date.now() - editedAt > _t.slowResultStaleMs && !(pendingEnter >= 0 && provider === "calculator");
         const selId = _selectedRow ? _selectedRow.id : "";
+        // a result the in-memory providers already show (a recent file) keeps its row and place
+        const shown = {};
+        for (const r of rows) if (!r.slow) shown[r.id] = true;
+        newRows = newRows.filter(r => !shown[r.id]);
         const m = R.mergeSlow(rows, provider, newRows, selId, selectionMoved, late, _t.maxResults);
         let list = m.rows;
         if (provider === "calculator" && newRows.length > 0) list = list.filter(r => r.provider !== "none");
@@ -567,6 +572,7 @@ NotchMode {
             anchors.topMargin: root._t.padding
             width: parent.width
             visible: root.empty && root._grown && !root.quickLook
+            populated: root._grown
             pinned: root.pinned
             recent: root.recent
             selected: root.empty ? root.selected : -1
@@ -625,6 +631,7 @@ NotchMode {
         SpotlightState.openToFrameMs = -1;
         SpotlightState.keyToRowsMaxMs = -1;
         SpotlightState.keyToFrameMaxMs = -1;
+        SpotlightState.pointerX = -1;
         field.focusField();
         previousWindow = SurfaceManager.previousWindow !== "" ? SurfaceManager.previousWindow
                          : (Hypr.activeWindow ? Hypr.activeWindow.address : "");
@@ -636,7 +643,17 @@ NotchMode {
         setScope(String(args && args.scope ? args.scope : ""), String(args && args.query ? args.query : ""));
     }
     Component.onDestruction: {
-        if (SpotlightState.monitor === monitorName) SpotlightState.open = false;
+        if (SpotlightState.monitor === monitorName) {
+            SpotlightState.open = false;
+            SpotlightState.query = "";
+            SpotlightState.scope = "";
+            SpotlightState.rows = [];
+            SpotlightState.selected = -1;
+            SpotlightState.selectedId = "";
+            SpotlightState.preview = false;
+            SpotlightState.quickLook = false;
+            SpotlightState.confirmId = "";
+        }
         Clipboard.watching = false;
         Files.search("", SpotlightState.lastSeq);
     }

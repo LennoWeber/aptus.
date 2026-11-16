@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import time
 import struct
 import zlib
 from pathlib import Path
@@ -98,10 +99,14 @@ def build(home: Path) -> Path:
     photo = pics / "sunset-photo.png"
     _png(photo, 640, 400)
     xbel = home / ".local" / "share" / "recently-used.xbel"
+    mimes = {notes: "text/markdown", photo: "image/png", project: "inode/directory"}
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     entries = "".join(
-        f'  <bookmark href="file://{p}" added="2026-11-13T09:0{i}:00Z" modified="2026-11-13T09:0{i}:00Z" '
-        f'visited="2026-11-13T09:0{i}:00Z"/>\n'
-        for i, p in enumerate((notes, photo, project)))
+        f'  <bookmark href="file://{p}" added="{stamp}" modified="{stamp}" visited="{stamp}">\n'
+        f'    <info><metadata owner="http://freedesktop.org">\n'
+        f'      <mime:mime-type type="{mimes[p]}"/>\n'
+        f'    </metadata></info>\n  </bookmark>\n'
+        for p in (notes, photo, project))
     xbel.write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<xbel version="1.0">\n{entries}</xbel>\n')
     return bindir
 

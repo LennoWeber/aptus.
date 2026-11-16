@@ -34,6 +34,18 @@ Singleton {
 
     // The next keystroke sequence number.
     function nextSeq(): int { return ++lastSeq; }
+    // Hover selects only when the pointer itself moved: rows that appear under a resting pointer
+    // (the bulge grows over it, the list changes) get an enter and a motion event too. The last
+    // pointer position in window coordinates (-1 unknown: the first event only records it).
+    property real pointerX: -1
+    property real pointerY: -1
+    function pointerMoved(x: real, y: real): bool {
+        const known = pointerX >= 0;
+        const moved = known && (Math.abs(x - pointerX) >= 1 || Math.abs(y - pointerY) >= 1);
+        pointerX = x;
+        pointerY = y;
+        return moved;
+    }
     // The summary as one object (`shell state`: Ipc.serviceSummary's "spotlight").
     function summary(): var {
         return { open: open, monitor: monitor, query: query, scope: scope, rows: rows.slice(0, 20), selected: selected,
