@@ -222,6 +222,13 @@ Singleton {
         _focusOrder = H.bumpFocus(_focusOrder, a);
         if (urgent.indexOf(a) >= 0) urgent = urgent.filter(x => x !== a);
     }
+    // `closewindow` (address): a closed window leaves the focus order, so the focus replay's
+    // `_replayFrom` is a live window (a window closed in the overview was its first entry; the
+    // layer release then refocused another one and the replay never fired: wave-3 e2e).
+    function _onCloseWindow(address: string): void {
+        const a = H.address(address);
+        if (_focusOrder.indexOf(a) >= 0) _focusOrder = _focusOrder.filter(x => x !== a);
+    }
     // `activespecialv2` ("id,name,monitor"): specialOpen of that monitor.
     function _onActiveSpecial(data: string): void {
         const p = H.splitEvent(data, 3);
@@ -336,6 +343,7 @@ Singleton {
             else if (n === "screencast") root._onScreencast(event.data);
             else if (n === "activelayout") root._onLayout(event.data);
             if (n === "activewindowv2") root._onActiveWindow(event.data);
+            if (n === "closewindow") root._onCloseWindow(event.data);
             if (n === "activespecialv2") root._onActiveSpecial(event.data);
             if (n === "activewindowv2") root._refresh(["toplevels"]);
             else if (root._windowEvents.indexOf(n) >= 0) root._refresh(["toplevels", "workspaces"]);
