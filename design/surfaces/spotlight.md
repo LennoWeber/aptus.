@@ -261,7 +261,8 @@ Launching an app closes Spotlight with the same timeline; the new window maps wh
   --slice=app.slice --unit=app-aptus-<desktop-id>-<random>` when `apps.launchInScopes` is on.
   Terminal apps run as `<terminal> -e <exec>`.
 - **Frecency store**: `~/.local/state/aptus/frecency.json`
-  `{ "v": 1, "results": { "<id>": [t1, t2, …] }, "prefixes": { "<2 chars>": { "<id>": [t…] } } }`,
+  `{ "v": 1, "results": { "<id>": [t1, t2, …] }, "prefixes": { "<2 chars>": { "<id>": [t…] } },
+  "hidden": ["<id>", …] }` (`hidden`: the results of "Hide from results"),
   keeping the last 20 timestamps per entry and dropping entries older than 90 days; written 2 s after
   the last change (atomic).
 

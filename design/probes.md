@@ -281,3 +281,43 @@ property, so a `FontLoader` must not have the id `font`.)
   names the other server otherwise).
 
 **Path:** no doctor check is needed (it was the fallback if another server could take the name).
+
+## P-02 · Super tap fires only on a lone press-release — **route and bind pass; the physical half is Lenno's** (2026-11-16, nested)
+
+- Nested session: `hyprctl binds -j` lists `SUPER + Super_L` twice, once with `release` (route
+  `super-tap`) and once with `longPress` (route `keys-peek`); `configerrors` is empty. The route
+  opens Spotlight in the everything scope, the same route again closes it, and after a shown
+  keys peek the release only ends the peek (`Shortcuts.qml`). Tested by
+  `tests/e2e/test_s4_spotlight.py::test_shortcuts_open_switch_and_close`.
+- Not runnable nested: a virtual keyboard (`wtype`) never fires Hyprland binds (S0 finding), so
+  "50 chords and 20 `Super+drag`s produce no tap" needs the physical keyboard in an aptus
+  session. Until Lenno has run it, `spotlight.superTap` stays `true` (the designed default).
+- Lenno's check, in an aptus session: (1) tap Super alone 10 times: Spotlight opens each time,
+  the next tap closes it. (2) 50 chords, among them `Super+Space`, `Super+1…5`, `Super+Q`,
+  `Super+Shift+V`, `Super+L`, `Super+Tab`: Spotlight never opens from the release of Super.
+  (3) 20 window drags with `Super` + left button: no Spotlight. (4) hold Super for a second: the
+  keys peek shows and releasing only ends it. `aptus logs` shows a `shortcut super-tap` debug
+  line for every tap that fired (`aptus msg shell log debug` first).
+
+**Path:** if (2) or (3) ever opens Spotlight, the fallback of 11-roadmap applies: set
+`spotlight.superTap` to `false` (`Super+Space` stays; Keys via `Super+K`).
+
+## P-16 · paste-back with `wtype` after focus returns — **pass in kitty, foot and Ghostty; Zen and Electron are Lenno's** (2026-11-16, nested)
+
+- Nested session, the terminal runs `stty raw -echo; cat > file`, the test copies a distinct
+  text, opens the clipboard scope on it and presses `Shift+Enter`: Spotlight closes, the shell
+  waits until the previous window has focus (15 ms polls, at most `pasteFocusWaitMs`), then runs
+  `wtype` with `Ctrl+Shift+V` (the window's class is in `clipboard.terminalClasses`).
+  kitty 20/20, foot 20/20, Ghostty 20/20; from `Shift+Enter` to the text in the file 117–132 ms
+  median, 150 ms worst (it includes Spotlight's close and wl-copy). Test:
+  `test_paste_back_into_the_previous_window`; with no previous window the text is only copied
+  and the "Copied" event shows (`test_paste_back_without_its_window_only_copies`).
+- `wtype` creates a virtual keyboard with its own keymap for each call; none of the three
+  terminals lost a paste or showed a stray character from the keymap switch.
+- Not run: Zen and an Electron app (both use `Ctrl+V`; a browser profile and an Electron app in a
+  temporary HOME are not worth faking). Lenno's check, in an aptus session: copy a line, focus a
+  text field in Zen (then in an Electron app such as VS Code or Signal), `Super+Shift+V`, pick
+  the row, `Shift+Enter`; 20 times each; the text must arrive every time and nothing else.
+
+**Path:** no fallback needed for terminals. If Zen or Electron drops pastes: raise
+`pasteFocusWaitMs`, else the fallback of 11-roadmap (copy only, event "Copied — Ctrl+V to paste").

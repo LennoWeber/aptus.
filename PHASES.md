@@ -2812,3 +2812,58 @@ so they are settled there; the table says where.
 | 8 | units docstring promised CalcError across dimensions | fixed: documented as a precondition |
 | 9 | duplicate ids (`> htop` in history, recent file also found) | fixed: commandRows skips the typed command; mergeSlow and sortRows dedupe |
 | 10 | minor: `isdigit` accepts `²`; `utcoffset`; `Number.isFinite`; `ALLOWED_CHARS`; 8-hex random; `file://host/` in xbel; `parseArg` only with an arg kind; `Item.s` | fixed all; `ALLOWED_CHARS` already holds (normalise output is fullmatched before parsing); the emoji `s` key is written by the generator when it writes emoji.json (not an Item field) |
+
+### Phase 7 · implementation (2026-11-13 … 2026-11-16)
+
+**What was done** (commits `75a4fa9` … this one)
+
+| Part | Content |
+|---|---|
+| `lib/aptus/calc/` | `aptus-calc`: an `ast` walker over a fixed node list (no `eval`), every family of §9 (arithmetic, units, bases, dates, time zones); one JSON answer per stdin line |
+| `lib/aptus/clip/store.py` | `aptus-clip-store`: verdict, store, pins under an flock, `watch` (execs `wl-paste --watch`); cliphist and wl-paste only from the test bin under APTUS_TEST |
+| `shell/surfaces/spotlight/js/` | `query.js` (scopes, patterns), `rank.js` (match kinds, score, sort, slow merge), `providers.js` (rows of every provider, menus, footer), `actions.js` (the §5.1 catalogue) |
+| `shell/services/` | `Frecency`, `Calc`, `Apps` (launching), `Clipboard`, `Files` and their `js/` libraries |
+| `shell/surfaces/spotlight/*.qml` | `Spotlight`, `SearchField`, `EmptyView`, `PinnedTile`, `ResultList`, `ResultRow`, `Preview`, `Footer`, `Execute`, `SpotlightState`, `EmojiData` |
+| `S4 shared:` | `Run.qml` `stop()` (`129c9c9`), `Timers.qml` stubs (`e8109ad`), `Shortcuts.qml` + `Ipc.qml` (`f4411fc`), `session.py` aptus-clipd (`f7378c8`) |
+| Tests | unit: calc (190), clip store (24), emoji, the clipd step; QML: `tst_spotlight_rank` (41, table of 32 ranking cases), `_query` (36), `_libs` (16), `tst_run`; e2e: `test_s4_spotlight.py` (34) with `s4env.py` |
+| Spec | spotlight.md §6 (fuzzy from a word start, one-letter queries, descriptions from three letters), §9 (`hidden` in frecency.json); 07 (`Run.stop`); probes P-02, P-16 |
+
+**How it was checked, and the results**
+
+- `tests/run`: 590 unit tests, 390 QML tests, qmllint 171 files with 0 warnings: all pass.
+- `tests/e2e/test_s4_spotlight.py` in its own nested Hyprland (the test bin of `s4env.py` in
+  place before the shell starts): 34 tests pass, three runs in a row. They cover every Spotlight
+  entry of 05 §6 that a nested session can fire (routes `spotlight`, `spotlight-emoji`,
+  `spotlight-clipboard`, `super-tap`; the binds `Super+Space`, `Super+D`, `Super+period`,
+  `Super+Shift+V`, `XF86Dictate`, `XF86EmojiPicker` and the Super release exist), the scope
+  prefixes, Backspace, the Esc ladder, Up/Down/Ctrl+N/Ctrl+P/Tab, Enter, Shift+Enter, Ctrl+1…9,
+  Ctrl+K, Ctrl+S, Ctrl+Delete, a click outside (focus reaches the window under it), the shortcut
+  again, activation closing, Spotlight above a fullscreen window, typing right after the
+  shortcut (three words, nothing lost), the §10 cases (no results, Enter before the calculator's
+  answer, paste without a window), `hyprctl configerrors` empty and a clean shell log.
+- **07 §12, measured** (nested, 8 opens and 32 keystrokes per run, three runs): shortcut → first
+  frame median 2.5–5 ms, worst 5–12 ms (budget 16.7); keystroke → rows of the in-memory providers
+  median 4 ms, p90 5–6 ms, worst 6–11 ms (budget 8: the median and p90 hold, single keystrokes
+  can exceed it when a GC step of the engine lands in them); keystroke → the frame that shows
+  the rows median 17–20 ms (the list builds its delegates; not a 07 §12 line). The first look
+  measured 25–140 ms per keystroke; `93e3ee0` lists what changed. A bench outside the shell
+  (qmltestrunner, the system's 116 apps and the real schema) gives 0.7–5 ms per query. The very
+  first keystroke after a shell start still pays for folding every text once (about 60 ms).
+- **Screenshots** `tests/e2e/shots/s4-{empty,results-preview,action-menu,clipboard-image}-{dark,light}.png`
+  (1920×1080, headless output), compared with §2: field 52 high on `sunken`, tiles 64×72 with
+  `micro` names, rows 44 with type labels and `⌃1` on the selection, footer with the count left
+  and keycaps right, scope hints in the empty view, the chip in the clipboard scope, the preview
+  card 320 wide at the right, the menu at the row's right edge. Differences seen: a tile row
+  shows only installed apps of `spotlight.pinned` (6 of 8 in the test), and the action menu covers
+  part of the preview while it is open.
+- **Probes**: P-16 passes 20/20 in kitty, foot and Ghostty; P-02's route and binds pass, its
+  physical half and P-16 in Zen/Electron are written as Lenno's steps (design/probes.md).
+
+**Found while running it (all fixed)**: the Preview read a stale binding for a null row; Esc
+cancelled a confirm and cleared the query at once; rows appearing under a resting pointer took
+the selection; a slow file result moved a recent file's row; the xbel fixture had no `</bookmark>`.
+
+**Known, not fixed**: Qt logs `qt.svg.draw: The requested buffer size is too big, ignoring` for
+two Papirus app icons (winefile, FileRoller) when their rows show. It is Qt's SVG renderer, not
+aptus; the S4 log test lists it as known. One slip of mine: one read-only `hyprctl binds -j`
+went to the real session's signature (to see the JSON shape); nothing was changed.

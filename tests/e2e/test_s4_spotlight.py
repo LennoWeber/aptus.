@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import statistics
 import subprocess
 import time
@@ -402,6 +403,62 @@ def test_clipboard_pin_and_delete(s4: Nested) -> None:
     chord(s4, "ctrl", "Delete")
     s4.wait_for(lambda: s4.state()["services"]["clipboard"]["entries"] == before - 1, 3)
     assert spot(s4)["open"] and pinned_id not in ids(s4)
+
+
+@pytest.mark.parametrize("cls,command", [
+    ("kitty", "kitty --class kitty"),
+    ("foot", "foot --app-id foot"),
+    ("com.mitchellh.ghostty", "ghostty -e"),
+])
+def test_paste_back_into_the_previous_window(s4: Nested, cls: str, command: str) -> None:
+    """P-16: Shift+Enter on a clipboard row copies it, Spotlight closes, and once the previous
+    window has focus again wtype sends its paste chord. 20 rounds per terminal; the terminal runs
+    `cat` in raw mode into a file, so every paste is seen."""
+    exe = command.split()[0]
+    if not shutil.which(exe):
+        pytest.skip(f"{exe} is not installed")
+    out = s4.home / f"pasted-{exe}.txt"
+    script = s4.home / f"paste-{exe}.sh"
+    script.write_text(f"#!/bin/sh\nstty raw -echo\nexec cat > '{out}'\n")
+    script.chmod(0o755)
+    s4.exec(f"{command} {script}")
+    s4.wait_for(lambda: any(c["class"] == cls for c in s4.hyprctl("clients", as_json=True) or []), 20)
+    s4.hyprctl("dispatch", f'hl.dsp.focus({{ window = "class:^{cls}$" }})')
+    s4.wait_for(lambda: (s4.hyprctl("activewindow", as_json=True) or {}).get("class") == cls, 5)
+    settle(1.0)
+    rounds, waits = 20, []
+    try:
+        for i in range(rounds):
+            text = f"p16-{exe}-{i:02d};"
+            subprocess.run(["wl-copy", text], env=env_of(s4), check=True, timeout=10)
+            settle(0.25)
+            open_spotlight(s4, "clipboard", text[:-1])
+            s4.wait_for(lambda: len(ids(s4)) == 1, 3)
+            t = time.monotonic()
+            chord(s4, "shift", "Return")
+            s4.wait_for(lambda: not is_open(s4), 3)
+            want = "".join(f"p16-{exe}-{k:02d};" for k in range(i + 1))
+            s4.wait_for(lambda: out.exists() and out.read_text(errors="replace") == want, 4)
+            waits.append(round((time.monotonic() - t) * 1000))
+        print(f"P-16 {exe}: {rounds}/{rounds} pastes; Shift+Enter → text in the terminal: median "
+              f"{statistics.median(waits)} ms, worst {max(waits)} ms")
+    finally:
+        s4.hyprctl("dispatch", f'hl.dsp.window.kill({{ window = "class:^{cls}$" }})')      # (close would ask: cat runs)
+        s4.wait_for(lambda: not any(c["class"] == cls for c in s4.hyprctl("clients", as_json=True) or []), 10)
+
+
+def test_paste_back_without_its_window_only_copies(s4: Nested) -> None:
+    """§10: the previous window is gone (none here): copy only and the "Copied" event."""
+    subprocess.run(["wl-copy", "nowhere to paste"], env=env_of(s4), check=True, timeout=10)
+    settle(0.4)
+    open_spotlight(s4, "clipboard", "nowhere")
+    s4.wait_for(lambda: len(ids(s4)) == 1, 3)
+    s4env.clear_calls(s4.home)
+    chord(s4, "shift", "Return")
+    s4.wait_for(lambda: not is_open(s4), 3)
+    s4.wait_for(lambda: s4env.calls(s4.home, "wl-copy"), 3)
+    s4.wait_for(lambda: any(e["kind"] == "event" for e in mon_state(s4)["passive"]), 3)
+    assert not s4env.calls(s4.home, "wtype")
 
 
 def test_run_scope_runs_in_the_terminal(s4: Nested) -> None:
