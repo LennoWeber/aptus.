@@ -3561,3 +3561,148 @@ Checks after the fixes: `tests/run` 591 unit, 391 QML, qmllint 171 files, 0 warn
   Combined S4 + S7 runs 3/3 after the fixes. Screenshots of every S1–S7 surface committed with
   this section.
 
+---
+
+## S5 · Deck
+
+### Phase 1 · plan (2026-11-16)
+
+**Goal.** The Deck of surfaces/deck.md, complete: the drawer docked into the top-right corner
+(§2, M-16, its bulge drawn by the frame, loaded only while open or closing), the eight toggle tiles
+(§3, M-18), the three sliders (§4, M-19), the media card (§5), the power row (§6), the footer (§7)
+and the pages Wi-Fi, Bluetooth, Sound, Display and Power (§8, M-17), opened from the bar's status
+items with the matching pulse (§9), the services behind them (§10: `NightLight` filled; `Network`,
+`Bt`, `Audio`, `Power` extended; DDC for external monitors) and the edge cases of §11. Keys of 05 §6
+(`Super+C`, the status-item clicks, page keys, Esc pops a page first), the ways out of 05 §3, probe
+P-13. Nothing in a test or experiment changes the laptop's real network, Bluetooth, sound,
+brightness or power state.
+
+**Architecture decisions** (not spelled out in the spec):
+
+1. **Logic in pure JS again** (S1/S3 decision 1), tested by qmltestrunner:
+   `shell/surfaces/deck/js/deck.js` (tile records from the services' state and `deck.tiles`,
+   sections ↔ pages, the main view's keyboard model, slider and power-row texts, the DND, focus,
+   capture and device menus, idle presets), `deck/js/pages.js` (Wi-Fi grouping: current, known in
+   range, others by strength, hidden into "Other…"; Bluetooth grouping: connected, paired, nearby;
+   sound sections; battery details; night-light texts), `deck/js/qr.js` (a QR encoder: byte mode,
+   level M, versions 1–10, all eight masks; the Wi-Fi share payload), and on the service side
+   `services/js/network.js` (security classes, failure reasons, nmcli arguments and parsers for
+   details, the password, VPNs and hidden networks), `services/js/bluetooth.js` (device records,
+   the `bluetoothctl` agent dialogue as a state machine over its output lines), `services/js/sound.js`
+   (device kind from node properties, playing streams from link groups, profiles from `pw-dump`,
+   `wpctl` arguments), `services/js/nightlight.js` (schedule: active at a time, the next change,
+   manual override until the next change), `services/js/power.js` (profile cycle, daemon check).
+2. **Each extended service gets a backend and a double.** The real backend adapts the Quickshell
+   module and lives in its own file (`services/backends/{Network,Bt,Audio,Power}Backend.qml`),
+   loaded by a `LazyLoader` that is never active under `APTUS_TEST`, so a test shell never even
+   creates the `Networking`, `Bluetooth`, `Pipewire` or `UPower`/`PowerProfiles` singletons. Under
+   `APTUS_TEST` the service uses a double (`services/doubles/*Double.qml`) with the same interface,
+   whose "hardware" is a JSON file the e2e test writes (`$APTUS_SYSFS/aptus-test-<name>.json`, as
+   S3's battery double) and whose actions change it in memory with the outcomes the file prescribes
+   (the right password, a pairing that asks for a passkey, PipeWire away for a moment, no
+   power-profiles daemon). The services keep their public API (S3's status properties, Spotlight's
+   calls); S3's inline Audio double and PipeWire backend and Power's UPower loader move into those
+   files unchanged in behaviour. External programs (nmcli, bluetoothctl, wpctl, pw-dump, ddcutil,
+   busctl, nm-connection-editor, hyprctl) come from `Apps._tool` (the test bin under `APTUS_TEST`).
+   The backends' action paths are tested in qmltestrunner against QML doubles of the Quickshell
+   modules (`tests/qml/mock/Quickshell/{Networking,Bluetooth,Services/Pipewire,Services/UPower}`,
+   a shared commit), the services' and the Deck's in the nested session against the doubles and
+   fakes on the test bin.
+3. **P-13 and what Networking lacks.** `Quickshell.Networking` 0.3.2 has devices, state, scan
+   results (`networks`, `scannerEnabled`), `connectWithPsk`, `connect`, `disconnect`, `forget`,
+   `connectionFailed(reason)` and `wifiHardwareEnabled` (rfkill); it has no IP address, link rate,
+   hidden networks or VPNs. Those use `nmcli` (as deck.md §10 already says for forget, QR and VPN):
+   `nmcli -g IP4.ADDRESS device show`, the rate from `nmcli -t -f IN-USE,SSID,RATE device wifi list
+   --rescan no`, the password via `nmcli -s -g 802-11-wireless-security.psk connection show`, VPNs
+   via `nmcli -t -f NAME,TYPE,ACTIVE connection show` and `connection up/down`, a hidden network via
+   `nmcli device wifi connect <ssid> password <pw> hidden yes`. The probe reads the real
+   NetworkManager only (state, devices, cached scan results); connect, forget and failures are
+   tested with the double; Lenno's manual steps for a real wrong and right password go into
+   probes.md.
+4. **Bluetooth pairing needs an agent, which Quickshell has not.** `Quickshell.Bluetooth` pairs
+   (`pair()`) but registers no BlueZ agent, so a passkey confirmation or PIN would fail. The Bt
+   service pairs through `bluetoothctl` (one child per pairing, stdin open: `agent KeyboardDisplay`,
+   `default-agent`, `pair <address>`), reads its agent prompts (`Confirm passkey 123456 (yes/no)`,
+   `Enter PIN code`, `Enter passkey`, `Passkey: …`, `Pairing successful`, `Failed to pair: …`) with
+   `bluetooth.js`, answers from the row's Confirm / Cancel or PIN field, then trusts and connects.
+   A deviation from deck.md §10 (spec updated in phase 7 with the result). In the tests a fake
+   `bluetoothctl` plays the prompts and marks the device paired in the double's file.
+5. **The Deck surface.** `Deck` (a Drawer with its own choreography, like Overview: geometry and
+   content of M-16, `bulge.dock: "topRight"`, width 400, height from the shown view, clamped to
+   monitor − bar − edge − 48, coves 0 → 14 while opening, the shadow) hosts `DeckMain` and one page
+   at a time (`DeckPage` slots with M-17's 24 px slide + fade, the height following on
+   `spring.gentle`). Pages come from `MonitorState.deckPages`: the Deck opens a page with
+   `SurfaceManager.open("deck", { page })` and pops with `back()`; page ids are the status
+   sections where one exists (`network`, `bluetooth`, `sound`, `power`) plus `display`. Inside a
+   page an expanded row (password, rename, PIN, QR) takes Esc first (the key is accepted there);
+   otherwise Esc reaches the shell's ladder, which pops the page, then closes the Deck. Opening with
+   `{ section }` scrolls that item into view and pulses it (`hover` wash, `deck.sectionPulseMs`)
+   once the content has settled; `{ page }` opens on the page. The non-hero rule (04 §3 rule 8):
+   a Deck closed by a notch mode leaves without its content fade.
+6. **Keyboard.** The Deck takes the keyboard while open. Main view: `↑ ↓` between rows (tile rows,
+   sliders, media, power row, footer), `← →` between tiles and footer buttons, on a slider by
+   `audio.step`/`brightness.step` (`Shift`: 1), `Home`/`End`, `M` mutes the focused audio slider,
+   `Space`/`Enter` toggles or activates, `Shift+Enter` the alternative (a tile's page or menu, a
+   slider's page), `Tab`/`Shift+Tab` sections, `[`/`]` media players. Pages: `↑ ↓` rows, `Enter`
+   activates, `Space` the header switch or a row's switch, `Shift+Enter` the row's menu. The focus
+   ring shows after keyboard navigation only. `?` lists the keys (`keys`).
+7. **Tiles** (§3): Wi-Fi, Bluetooth (gone without an adapter), Dark (`Theme.toggleMode`, chevron
+   opens Settings → Appearance), DND and Focus (S8's services: their state and calls; disabled
+   with "Not available yet" while `available` is false), Night light (`NightLight`), Keep awake
+   (`Idle.keepAwake`/`setKeepAwake`, S6's service), Power (cycle; "Unavailable" and disabled
+   without the daemon). The 88 px tile of 03 §9 does not fit four columns with the 8 px item gap
+   into the 368 px inner width: tiles are 86 × 64 with 8 px gaps (deck.md §2 updated in phase 2).
+8. **NightLight** (07 §6): `hyprctl -i <this session's signature> hyprsunset temperature N` /
+   `identity`, refused when the signature is `APTUS_REAL_HYPRLAND_SIGNATURE`; sun times from
+   `core/js/sun.js` and `weather.location`; `nightLight.schedule` off / sunset / custom with a
+   minute tick only while a schedule is on; the tile's toggle is a manual override until the next
+   scheduled change; `available` is false when hyprsunset does not answer (tile disabled: "Night
+   light needs hyprsunset"). `aptus-sunset` (`hyprsunset -i` bound to the guard, 02 §7 step 6) is
+   started by `aptus-session` in an `S5 shared: session.py` commit with a unit test. In the e2e
+   tests a real `hyprsunset` runs inside the nested session only.
+9. **DDC.** A new service `Ddc` (S5): `ddcutil detect --brief` when the Display page opens and an
+   external monitor is connected, `getvcp 10` / `setvcp 10 N` per display; hidden when ddcutil is
+   missing or finds nothing (deck.md §8). Tests: a fake `ddcutil`.
+10. **DeckState** (as OverviewState/SpotlightState): what each monitor's Deck shows (open, view,
+    focus, pulse, height, expanded row, password and pairing phases), read by `shell state` for the
+    e2e tests; the Ipc summary also gets the S5 services (Ipc is shared: `S5 shared:` commit).
+
+**Files** (new unless noted):
+
+| Area | Files |
+|---|---|
+| deck | `shell/surfaces/deck/{Deck (filled), DeckMain, DeckTile, DeckSliderRow, DeckMedia, DeckPowerRow, DeckFooter, DeckPage, PageHeader, SectionLabel, WifiPage, NetworkRow, QrCode, BluetoothPage, DeviceRow, SoundPage, AudioDeviceRow, StreamRow, DisplayPage, PowerPage, StepperRow, DeckState}.qml`, `deck/js/{deck,pages,qr}.js`, `deck/qmldir` |
+| services | `NightLight` (filled), `Network`, `Bt`, `Audio`, `Power` (extended), `Ddc` (new); `services/backends/{Network,Bt,Audio,Power}Backend.qml`, `services/doubles/{Network,Bt,Audio,Power,Ddc}Double.qml`; `services/js/{network,bluetooth,sound,nightlight,power}.js`; `services/qmldir` (Ddc) |
+| tests | `tests/qml/tst_deck_{logic,pages,qr,glyphs}.qml`, `tst_s5_{network,bluetooth,sound,nightlight,power}.qml` (pure JS), `tst_s5_backends.qml` (backends against the module doubles); `tests/unit/test_s5_{literals,sunset}.py`; `tests/e2e/s5env.py` (test bin with fake nmcli, bluetoothctl, wpctl, pw-dump, ddcutil, nm-connection-editor; the double files), `tests/e2e/test_s5_{deck,pages,shots}.py` |
+| spec | deck.md (tiles 86, page ids, the pairing agent, P-13 outcome), 07 §6 (Bt, Power, Ddc rows), probes.md P-13 |
+
+**Shared changes expected** (each its own `S5 shared: <file>: <why>` commit): `shell/registry/
+Shortcuts.qml` (deck leaves `notBuilt`); `shell/registry/Ipc.qml` (Deck and S5 services in `shell
+state`); `shell/surfaces/bar/js/bar.js` (with `deck.openPages` a section without a page, DND and
+privacy, opens the main view at that section instead of pushing a page that does not exist);
+`lib/aptus/session.py` (aptus-sunset bound to the guard, with its unit test; isolation code, so it
+can be held back at merge); `tests/qml/mkmock.py` / `tests/qml/mock/` (the Quickshell module
+doubles); `theme/tokens.json` (Deck numbers the spec gives but the file lacks: QR module and
+quiet zone, page row heights, the password row); design docs. Anything else is logged here.
+
+**Risks.** (a) `bluetoothctl` reading its agent answers from a pipe (no tty): checked with the fake
+in tests and, by hand, by Lenno with a real device (steps in the log); fallback: Quickshell's plain
+`pair()` (Just Works devices only) with "Pair it in bluetoothctl" for others. (b) `connectWithPsk`
+reports a wrong password as `NoSecrets`, a timeout as `WifiAuthTimeout`: the mapping is from the
+NetworkManager reasons; Lenno's manual step confirms it. (c) hyprsunset in a nested Hyprland may
+not support the CTM protocol: checked in phase 5; fallback: the e2e test asserts the `hyprctl`
+calls through a recording wrapper. (d) The 15 MB icon font and memory: the Deck's glyphs change
+state rarely (Glyph's axis animation is fine, P-17 note); the RSS while open is measured. (e) The
+height spring and the bulge rebuild the frame path per frame (S1 risk a): frame times measured
+while opening and pushing pages. (f) QR correctness without a decoder on the machine: the test
+decodes the matrix back (unmask, read in placement order, Reed–Solomon syndromes zero, BCH of the
+format and version bits), and Lenno scans one with a phone.
+
+**Checks (end of S5).** `tests/run` green (pytest, qmltestrunner incl. the new tests, qmllint 0
+warnings); the S5 e2e tests in a nested Hyprland: every Deck entry of 05 §6, the ways out (Esc
+ladder, click outside with focus replay, `Super+C` again, activation closes), each page's flows
+against the doubles incl. §11 (rfkill hard block, no adapter, PipeWire restart, tuned-ppd missing),
+the Deck unloads after its exit and its bulge animates with the frame; screenshots at 1920 × 1080,
+dark and light (main view, each page, the Wi-Fi password row, a Bluetooth passkey confirm),
+compared with deck.md §2 and §8; budgets (open → first frame, RSS while open); `hyprctl
+configerrors` empty; no shell-log line above info; P-13 in probes.md.
