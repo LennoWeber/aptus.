@@ -1,8 +1,23 @@
-// The polkit authentication prompt (surfaces/session.md).
-// Owner: S6. Stub until its stage fills it.
+// The polkit authentication prompt (surfaces/session.md §6): 480 wide, the requesting app's icon
+// (else the shield glyph), the message, "dnf · org.fedoraproject.dnf…" with Details › (the action
+// id and the program), a segmented control when several identities may answer, the password field
+// ("Password for lenno"), Cancel and Authenticate; the scrim behind (M-27), exclusive keyboard.
+// A wrong password shakes the field and shows the agent's message; the flow stays open.
+// Owner: S6. The flow is Session.polkitFlow (Quickshell's AuthFlow, or the test double's).
 import QtQuick
 import qs.components
 
 NotchMode {
     id: root
+
+    // Session.polkitFlow.
+    property var flow: null
+    // Details › is open.
+    property bool details: false
+    // The chosen identity (index into flow.identities).
+    property int identity: 0
+    // Session.polkitWrongCount: a change shakes the field and clears it.
+    property int wrongCount: 0
+    // The shake's offset in px (animated).
+    property real _shake: 0
 }

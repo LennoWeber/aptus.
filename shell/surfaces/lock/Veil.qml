@@ -1,0 +1,20 @@
+// The unlock veil (M-25 160 → 440): an input-less overlay layer `aptus-veil` per monitor, created
+// under the lock while it fades its content out, showing the identical blurred, dimmed wallpaper.
+// When the lock is released it takes over in the same frame, then fades 1 → 0 on the exit curve
+// while its blur drops 48 → 0. Dropped without a fade when it was not ready in time.
+// Owner: S6.
+import QtQuick
+import Quickshell
+
+PanelWindow {
+    id: root
+
+    // The screen this veil covers (Variants' model data).
+    required property ShellScreen modelData
+    // Session.lockPhase is "veil" and the veil fades (Session.veilFade); false: it holds at full.
+    property bool fading: false
+    // The first frame was swapped (reported once).
+    property bool _ready: false
+    // The fade's progress 0 → 1 (opacity 1 → 0, blur 48 → 0).
+    property real _progress: 0
+}

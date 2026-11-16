@@ -1,0 +1,26 @@
+// One monitor's lock surface content (session.md §1 Look, M-25): the background, the clock at
+// 38 % of the height with the date, and on the active monitor the password pill at 62 %, the PAM
+// line, "Caps Lock is on", and the bottom row (notification count, media, battery and network).
+// The OSD of the surface manager's passive top renders here while locked (media keys). If the
+// content fails to load, a plain built-in pill takes over (fail closed).
+// Owner: S6.
+import QtQuick
+
+Item {
+    id: root
+
+    // The monitor this surface covers.
+    property string monitorName: ""
+    // The password pill shows here (the active monitor); the others show only the clock and date.
+    property bool primary: false
+    // Session.lockPhase.
+    property string phase: "unlocked"
+    // No intro: the content is at rest at once (the restart after a crash).
+    property bool instant: false
+    // The frozen desktop's url ("" none).
+    property string frozen: ""
+    // The intro's clock (ms since the surface appeared; drives M-25's offsets).
+    property real _t: 0
+    // The unlock fade's progress (0 → 1 over unlockContentFadeMs).
+    property real _out: 0
+}

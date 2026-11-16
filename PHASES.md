@@ -3750,3 +3750,24 @@ inhibitors (fullscreen rule, Keep awake); lid events (lock, dpms, docked); scree
 still-open card, polkit prompt) compared with session.md; `hyprctl configerrors` empty; no
 shell-log line above info.
 
+### Phase 2 · structures (2026-11-16)
+
+**What.** The data shapes, no behaviour: `services/js/session.js` holds only its header (the lock
+state, events and effects; the PAM line; the idle timers; logind events; the sheet's tile, state,
+keys and result; the graceful end's state, events, effects and the card payload). Properties
+added: `Session.qml` (lock: `lockPhase`, `lockInstant`, `lockScreens`, `lockCaptured`, `veilFade`,
+`secure`, `_markerAtStart`; auth: `authBusy`, `authMessage`, `authError`, `wrongCount`,
+`_pamWaiting`, `_pending`, `fingerprint`, `_fingerTries`; lid: `lidInhibitor`,
+`internalDisabled`, `sleepInhibitor`; `end`; polkit: `polkitFlow`, `polkitRegistered`,
+`polkitWrongCount`, `_polkitWaiting`; `testConfig`; the stub functions stay), `Idle.qml`
+(`screenOff`, `timers`, `_dimFrom`). New types, properties only: `LockBackground`, `LockSurface`,
+`LockPill`, `LockStatus`, `FreezeWindow`, `Veil`, `DimOverlay`, `KeepAwake` (lock qmldir),
+`SessionTile` (session qmldir); filled with properties: `Lock` (`images`, `_grabs`, `_veilsReady`,
+`_contentGone`, `_veilsDone`), `SessionSheet` (`tiles`, `sheet`, `countdown`, `uptime`),
+`StillOpenCard` (`replying`, `focusIndex`), `PolkitPrompt` (`flow`, `details`, `identity`,
+`wrongCount`, `_shake`). `tests/e2e/s6env.py`: the `S6World` record. The isolation pieces
+(`lib/aptus/lid`, the session.py hook, the release step) get their structures in their own
+`S6 shared:` commits in phase 7 (holdable as a whole).
+
+**Checked.** `tests/lint.sh`: 187 files, 0 warnings; `s6env.py` parses.
+

@@ -1,0 +1,16 @@
+// One monitor's capture before the lock (M-25 at 0): an input-less overlay window holding a
+// ScreencopyView of the output (live: false). Once the frame is in, it grabs it to an in-memory
+// image and reports it; Lock keeps the image for the lock surface's crossfade. It shows the same
+// pixels as the desktop under it, so it is invisible while it exists.
+// Owner: S6.
+import QtQuick
+import Quickshell
+
+PanelWindow {
+    id: root
+
+    // The screen this window captures (Variants' model data).
+    required property ShellScreen modelData
+    // The grab was asked for (once).
+    property bool _grabbing: false
+}

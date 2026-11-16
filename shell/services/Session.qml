@@ -1,6 +1,8 @@
 pragma Singleton
 // Session: lock state, PAM, fingerprint, logout path, polkit agent, lid (logind inhibitors).
-// Owner: S6. Stub until its stage fills it.
+// Owner: S6. The decisions are services/js/session.js's; this file feeds it and runs its effects.
+// No UI: the lock surface, the veil and the windows of shell/surfaces/lock draw from `lockPhase`
+// and report back through lockEvent().
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -9,14 +11,77 @@ import qs.core
 Singleton {
     id: root
 
+    // ── The lock (session.js lock state) ──
+    // "unlocked" | "capturing" | "locking" | "locked" | "unlocking" | "veil" | "fallback"
+    property string lockPhase: "unlocked"
+    // No capture and no intro for this lock (the restart after a crash while locked).
+    property bool lockInstant: false
+    // The monitors to capture (capturing) and those whose frozen image is ready.
+    property var lockScreens: []
+    property var lockCaptured: []
+    // veil: fade the veil (true) or drop it at once (the handover took too long).
+    property bool veilFade: true
+    // The session is locked or about to be (from the request until the lock is released): the
+    // surface manager refuses opens, the idle timers switch to lockedScreenOff.
     property bool locked: false
-    // The lock screen exists (S6 binds it); until then `session lock` answers an error so Super+L
-    // falls back to hyprlock.
+    // The compositor confirmed the lock (WlSessionLock.secure, reported by Lock).
+    property bool secure: false
+    // The locked marker existed when the shell started: the first lock is instant.
+    property bool _markerAtStart: false
+    // The lock screen exists: `session lock` answers "ok" (Ipc), not the error that makes the
+    // bind fall back to hyprlock.
     readonly property bool canLock: false
     // Reboot and power off arrive with S6; until then Ipc answers "error: … is not available yet".
     readonly property bool canPower: false
-    property bool loggingOut: false
+
+    // ── Authentication ──
+    // PAM is checking an answer (the pill shows its busy state; Enter waits).
+    property bool authBusy: false
+    // The line under the pill (session.js PAM line).
+    property string authMessage: ""
+    property bool authError: false
+    // Bumped on every wrong password: the pill shakes and "Wrong password" shows.
+    property int wrongCount: 0
+    // PAM asked for a password and waits for it.
+    property bool _pamWaiting: false
+    // A password typed before PAM asked (sent when it asks).
+    property string _pending: ""
+    // Fingerprint: "off" (setting off, nothing enrolled, no reader) | "verify" (fprintd-verify
+    // runs beside PAM) | "pam" (pam_fprintd in the stack asks for the finger itself).
+    property string fingerprint: "off"
+    // fprintd-verify runs that ended without a match during this lock.
+    property int _fingerTries: 0
+
+    // ── Lid and sleep ──
     property bool lidClosed: false
+    // The aptus-lid unit holds logind's handle-lid-switch block inhibitor (`aptus lid status`).
+    property bool lidInhibitor: false
+    // eDP-1 was disabled because the lid closed while docked (re-enabled when it opens).
+    property bool internalDisabled: false
+    // The sleep delay inhibitor child runs (lock on PrepareForSleep before letting it go).
+    property bool sleepInhibitor: false
+
+    // ── The graceful end (session.js end state) ──
+    property var end: ({ phase: "idle", action: "", asked: [], remaining: [] })
+    // The end is running (from the start until the action or Cancel).
+    property bool loggingOut: false
+
+    // ── Polkit ──
+    // The authentication flow on screen (Quickshell AuthFlow, or the test double's flow), null when
+    // none.
+    property var polkitFlow: null
+    // The agent is registered with polkitd (false under APTUS_TEST: the double needs none).
+    property bool polkitRegistered: false
+    // Bumped on every failed polkit attempt: the prompt shakes.
+    property int polkitWrongCount: 0
+    // A request arrived while locked: the prompt opens on unlock.
+    property bool _polkitWaiting: false
+
+    // ── Test overrides (APTUS_TEST only: $HOME/.aptus-test/session.json) ──
+    // { internal: "WL-1" (the monitor that plays eDP-1), idle: { dim, lock, screenOff,
+    //   lockedScreenOff } (seconds), captureMaxWaitMs?, brokenContent?: bool (the lock surface's
+    //   content fails to load: the built-in pill must take over) }
+    property var testConfig: ({})
 
     // Lock now (Super+L, IPC, idle, lid).
     function lock(): void { Log.info("service.session", "lock: not available yet"); }

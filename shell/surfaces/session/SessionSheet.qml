@@ -1,8 +1,20 @@
-// The session sheet: lock, log out, restart, shut down (surfaces/session.md).
-// Owner: S6. Stub until its stage fills it.
+// The session sheet (surfaces/session.md §4, Super+X): Lock, Log out, Restart, Shut down (and
+// Suspend when power.allowSuspend) as tiles with keycaps, "Up 3 h 12 min · 7 windows open"
+// below; 560 × 176 with the scrim behind (M-27). Lock and Suspend act at once; a risk tile starts
+// a 3 s countdown ring, the same key or Enter acts now, Esc or any other key cancels.
+// Owner: S6. The keys and the countdown are services/js/session.js's (sheet).
 import QtQuick
 import qs.components
 
 NotchMode {
     id: root
+
+    // The tiles (session.js tiles for power.allowSuspend).
+    property var tiles: []
+    // The sheet's state (session.js sheet state): { selected, armed }.
+    property var sheet: ({ selected: 0, armed: "" })
+    // The countdown's progress 0 → 1 while a risk tile is armed.
+    property real countdown: 0
+    // "Up 3 h 12 min" (from /proc/uptime, read when the sheet opens).
+    property string uptime: ""
 }
