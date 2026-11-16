@@ -2976,6 +2976,51 @@ fail the same way, so the idle numbers are the shared machine, not S7 (nothing o
 rest: no timer, the overview unloaded, the strip without cards). Open: rerun the idle test
 when the laptop is quiet (it measured 1.2–1.5/s before).
 
+### Wave-3 merge: the order-dependent overview failure (2026-11-16)
+
+**What happened.** On merged v2 (`1d54c37`, merged into the stage branch), the overview test
+sometimes failed after `test_s4_spotlight.py`. It failed at
+`test_closing_windows_and_the_click_on_the_dimmed_area`: after the click on window two's
+thumbnail, two never got focus. Two causes came out of temporary diagnostics:
+- the `activewindowv2` sequence in the shell log
+- `hyprctl` state at the click
+- probe loops in the nested session
+- `WAYLAND_DEBUG=client` on the shell
+
+**Cause 1: focus (P-10).** The overview closes, and the focus dispatch arrives while its layer
+still holds the keyboard, so Hyprland refuses it. The release then refocuses Hyprland's last
+window. If the overview had just closed that window, nothing gets focus, and socket2 sends only
+`activewindow>>,`. The replay only answered a refocus of the window focused before, so it never
+fired. A probe loop of the test's case (the focused window closed in the overview, then a
+thumbnail click) failed 2 of 6.
+
+The coordinator's `1d54c37` (a closed window leaves the MRU order) fixes the variant where the
+release refocused the window before, but not the variant where nothing gets focus. Fix
+(`7e1252c`, `hypr.js replayStep` with tst_hyprmodel): "no window focused" while the replay runs
+dispatches the focus again, at once and again at the end if still none. It does so only while
+the focused monitor shows the workspace it showed at the dispatch. Probe loop: 18 of 18.
+
+**Cause 2: shell crash (P-09).** The probe loops also showed this, and it is worse:
+- **The crash.** Closing a live-captured window ended the shell 2 of 10 times. That held for a
+  middle click in the overview and for a close from outside alike. The shell logged
+  `wl_display#1: error 0: invalid object <n>` and the supervisor restarted it.
+- **The trace.** A capture request for the window reached Hyprland 0.57.1 after the window
+  went. `captureToplevel` then returns before it creates the frame and sends no `failed`, so
+  Quickshell's later `destroy` of that frame is a protocol error. The v0.57.1 source was read
+  for this.
+- **The fix** (`dd62238`): Ctrl+Delete and the middle click null the window's capture source
+  before the close is dispatched. Result: 0 of 40 crashes. test_s7_overview now asserts no new
+  fatal error after its two closes.
+- **Still open, upstream:** a live-captured window that closes on its own while the overview is
+  open (3 of 50 crashes when closed by `hyprctl`).
+
+**How it was checked.**
+- qmllint 0 warnings (177 files); tst_hyprmodel 13 passed.
+- Three combined runs (`test_s4_spotlight`, `test_s7_switcher`, `test_s7_overview`): 50 passed
+  each, no shell restart in any log.
+- The S7 e2e files alone: 19 passed, no shell restart.
+- `tests/run` (unit 589, QML 416, qmllint 177 files 0 warnings): all passed.
+
 ---
 
 ## S4 · Spotlight
