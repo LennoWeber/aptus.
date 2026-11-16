@@ -169,32 +169,6 @@ def environment_step(paths: Paths, env: Mapping[str, str], report: StartReport) 
         report.notice = report.notice or preflight.NOTICE_OTHER_SESSION
 
 
-CLIPD_UNIT = "aptus-clipd"
-
-
-def start_clipd(paths: Paths, env: Mapping[str, str]) -> bool:
-    """Step 6 (02 §7, surfaces/spotlight.md §9): the clipboard watcher, `systemd-run --user
-    --unit=aptus-clipd --collect --property=BindsTo=aptus-guard.service … aptus-clip-store watch`
-    with this session's WAYLAND_DISPLAY and HYPRLAND_INSTANCE_SIGNATURE (the user manager need not
-    have them: scope-only imports nothing). Bound to the guard, it stops with this session and
-    never watches another one's clipboard; so only started while the guard runs. True when it
-    started."""
-    display, sig = env.get("WAYLAND_DISPLAY", ""), env.get(hypr.ENV_SIG, "")
-    if not display or not sig:
-        logging.getLogger("aptus.session").warning("no clipboard history: WAYLAND_DISPLAY or %s unset",
-                                                   hypr.ENV_SIG)
-        return False
-    r = system.run(paths, ["systemd-run", "--user", f"--unit={CLIPD_UNIT}", "--collect", "--quiet",
-                           f"--property=BindsTo={guard.UNIT}.service",
-                           f"--property=After={guard.UNIT}.service",
-                           f"--setenv=WAYLAND_DISPLAY={display}", f"--setenv={hypr.ENV_SIG}={sig}",
-                           str(paths.bin / "aptus-clip-store"), "watch"])
-    if not r.ok:
-        logging.getLogger("aptus.session").warning("aptus-clipd did not start: %s", r.stderr.strip() or (
-            "not available" if r.skipped else f"systemd-run exit {r.code}"))
-    return r.ok
-
-
 def stop_guard(paths: Paths) -> bool:
     """`systemctl --user stop aptus-guard.service`: the guard releases on SIGTERM."""
     r = system.run(paths, ["systemctl", "--user", "stop", f"{guard.UNIT}.service"], timeout=30)
@@ -205,9 +179,8 @@ def start(paths: Paths, env: Mapping[str, str]) -> StartReport:
     """Steps 1–6 of 07 §3 / 02 §7 up to the exec: recover, render, the guard (started first, in
     a thread, and waited for before take), take (with preflight), the environment import (lease
     only), then the scope and Own targets and hooks of the generation (apply.apply_generation,
-    also scope-only; the slots just taken are not written again), and the units bound to the
-    guard (aptus-clipd). Never raises: each failure becomes a warning and, where it matters,
-    scope-only mode."""
+    also scope-only; the slots just taken are not written again). Never raises: each failure
+    becomes a warning and, where it matters, scope-only mode."""
     report = StartReport()
     try:
         require_safe_home(paths)
@@ -240,8 +213,6 @@ def start(paths: Paths, env: Mapping[str, str]) -> StartReport:
         report.warnings += [f"apply {tid}: {why}" for tid, why in sorted(applied.failed.items())]
     except Exception as e:  # noqa: BLE001
         report.warnings.append(f"apply: {type(e).__name__}: {e}")
-    if report.guard and not start_clipd(paths, env):
-        report.warnings.append("aptus-clipd did not start: no clipboard history")
     return report
 
 
