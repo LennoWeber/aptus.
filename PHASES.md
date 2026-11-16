@@ -3561,3 +3561,192 @@ Checks after the fixes: `tests/run` 591 unit, 391 QML, qmllint 171 files, 0 warn
   Combined S4 + S7 runs 3/3 after the fixes. Screenshots of every S1–S7 surface committed with
   this section.
 
+---
+
+## S6 · Session
+
+### Phase 1 · plan (2026-11-16)
+
+**Goal.** surfaces/session.md complete: §1 the lock screen (look on the active and the other
+monitors, M-25 lock and unlock with the frozen desktop and the `aptus-veil` handover, PAM through
+the service `hyprlock`, PAM and faillock messages, fingerprint, the locked marker, the restart and
+hyprlock fallbacks), §2 idle (dim, lock, screen off, locked screen off, inhibitors, Keep awake),
+§3 lid (`power.lidAction`, the `aptus-lid` inhibitor unit, docked, `PrepareForSleep`), §4 the
+session sheet with its countdowns, §5 the graceful end of session (closing windows, the "still
+open" card, release, exit / reboot / poweroff), §6 the polkit prompt. Probes P-12, P-14, P-18,
+P-19, P-22. Worktree note: created from `main` by mistake; the main session reset it to
+`cfcc597` (v2) before any work.
+
+**What exists** (S1–S4, S7): stubs `Session` (locked, canLock false, canPower false, lock(),
+logout() = a bare Hyprland exit, reboot/poweroff/suspend), `Idle` (keepAwake, dimmed,
+setKeepAwake), `Lock` (a Scope instantiated in shell.qml), `SessionSheet` and `PolkitPrompt`
+(NotchModes, registered), `StillOpenCard` (NotchCard, registered as card `stillOpen`); the start
+check in shell.qml (locked marker → `Session.lock()` at once); `SurfaceManager.locked` bound to
+`Session.locked` (rules.js: open refused while locked, only OSD posts; menus and capture close);
+`polkitMonitor` and the queue behind polkit in rules.js; Ipc `session` (lock answers "error" while
+`!canLock`, so the bind's `|| hyprlock -c …` fallback runs; reboot/poweroff "not yet");
+Shortcuts `session` (behind `notBuilt`), `lock`, `logout`; the binds (`Super+L`, `XF86ScreenSaver`,
+`Super+X`, `Super+M`, hardware keys `locked = true`); `misc.allow_session_lock_restore = true`;
+the idle_inhibit fullscreen rule; the supervisor's crash-limit fallback (`hyprlock -c
+<state>/aptus/hyprlock.conf` when the marker exists); the hyprlock target (row 36) with a plain
+template; `aptus-session stop` (stops the guard, which releases; releases directly without a
+guard); tokens `surfaces.lock/session/polkit`, `motion.catalogue.lock/sessionRing/scrim`; the
+settings `idle.*`, `power.*`, `session.closeTimeout`, `lock.*`; `Scrim` and `NotchMode.scrim`
+(drawn nowhere yet); `Field` (password mode, keyFilter), `Ring`, `Keycap`, `Tile`, `Segmented`.
+
+**Facts read while planning** (read-only):
+- `/etc/pam.d/hyprlock` = `auth include login` → `system-auth`: `pam_faildelay delay=2000000`,
+  `pam_fprintd sufficient`, `pam_unix nullok`, `pam_deny`. **No `pam_faillock`** in the stack, so
+  faillock messages cannot occur on this machine as configured (P-18 records it); a wrong password
+  answers after 2 s (faildelay). `pam_fprintd` sits *before* `pam_unix`: with a finger enrolled,
+  PAM itself asks for the finger first (P-22). `fprintd-list`: one reader, no finger enrolled.
+- `org.freedesktop.login1.inhibit-delay-sleep`: implicit any/inactive/active yes (the shell's own
+  `systemd-inhibit --mode=delay` child needs no prompt); P-14's first half passed in S0.
+- Hyprland 0.57.1 Lua: `hl.dsp.dpms(...)`, `hl.dsp.exit()`, `hl.dsp.window.close/kill`,
+  `hl.monitor({ output, disabled })`; the dpms argument spelling is probed nested (phase 5).
+  `misc.lockdead_screen_delay`, `session_lock_xray` exist; `above_lock` stays unused (07 §4).
+- Locale `de_DE.UTF-8`: PAM's own prompts and messages arrive in German. The pill never shows
+  PAM's password prompt (its own placeholder instead); info and error messages are relayed as
+  PAM sends them (D-19 covers aptus's own text; PAM's are the system's). Faillock's English
+  "(N minutes left to unlock)" is recognised and shown as "Account locked for N min".
+
+**Architecture decisions** (not spelled out in the spec):
+
+1. **Logic in pure JS** (the S1/S3/S7 pattern): `shell/services/js/session.js`, tested by
+   `tests/qml/tst_sessionlogic.qml`: the lock phases as a `step(state, event) → { state, effects }`
+   machine (`unlocked → capturing → locking → locked → unlocking → veil → unlocked`, plus
+   `fallback`; events request, captured, captureTimeout, secure, refused, authOk, contentGone,
+   veilReady, handoverTimeout, veilDone, fallbackExit), the sheet's keys and countdown
+   (`sheetKey(state, key) → { state, act }`), the graceful end as a machine (`closing → waiting →
+   blocked | releasing → acting`), PAM message mapping (`pamLine`, faillock), logind line parsing
+   (`gdbus monitor` lines → lid / sleep events), the idle decisions (which timers run, the dim
+   targets), `uptimeText`, `stillOpenText` ("Zen and 1 other window are still open").
+2. **Session service** (state, no UI): `lockPhase`, `locked` (true from the request until the
+   lock is released), `secure`, PAM (`PamContext`: production `config: "hyprlock"` with the
+   default `/etc/pam.d`; under `APTUS_TEST` only, `configDirectory` = `$HOME/.aptus-test/pam`,
+   `config: "aptus-test"`, a stack the tests write: `pam_exec.so expose_authtok stdout` with a
+   script that compares to a fixed test password and can print faillock's text; never
+   `pam_unix`, never Lenno's account), `authMessage`/`authError`/`authBusy`, `submit(text)`,
+   fingerprint (`fprintd-list` once per lock; `fprintd-verify` in parallel only when
+   `lock.fingerprint`, a finger is enrolled and the stack has no `pam_fprintd`; with it, PAM's
+   finger prompt shows under the pill), the locked marker (written at the request, removed after
+   the release), the instant re-lock (the marker existed at start: no capture, no intro). The lock
+   is driven from `Lock` (it reports `captured`, `secure`, `refused`, `veilReady`, `veilDone`);
+   `Session` never touches UI.
+3. **Lock surface** (`shell/surfaces/lock/`): `Lock.qml` (Scope) holds the `WlSessionLock`
+   (`locked` bound to Session's phase), `FreezeWindow`s (one per screen while capturing: a
+   `ScreencopyView` of the output, `live: false`, then `grabToImage` → an in-memory url; the lock
+   is requested when every screen has its image or after `surfaces.lock.captureMaxWaitMs`, never
+   later), `LockSurface` (per monitor: frozen image → blurred + dimmed wallpaper crossfade 0→420,
+   clock 38 % rising 12 px 160→460, pill 62 % at 300 on the active monitor only, PAM line, Caps
+   Lock line, bottom row with counts / media / battery and network; the OSD of SurfaceManager's
+   passive top renders here for media keys while locked), `LockPill` (Field password mode,
+   shake ±8 × 3 over 320, glyph → check), `Veil` (input-less Overlay `aptus-veil` per monitor,
+   created at unlock 0, the same blurred dimmed wallpaper; Session releases the lock at 160 when
+   every veil swapped a frame, else after `veilHandoverMaxMs` more and the fade is skipped; 160→440
+   opacity 1→0 on `exit`, blur 48→0), `DimOverlay` (idle dim on external monitors: an input-less
+   overlay window, `shadow` role at `idleExternalDimAlpha`), `KeepAwake` (a hidden 1 px surface
+   holding the Wayland `IdleInhibitor` while Keep awake is on; deck.md §4 row).
+4. **Fail closed**: a refused lock (`WlSessionLock.locked` falls back to false while the phase
+   wants it) → `hyprlock -c <state>/aptus/hyprlock.conf` (or plain `hyprlock` when the file is
+   missing) through `Run`, phase `fallback` until it exits; a lock surface whose content fails to
+   load shows a minimal built-in pill (plain rectangle, Field, PAM) instead: the lock object is
+   never released without a successful PAM or fingerprint result; there is no IPC or shortcut
+   that unlocks. Every path is tested nested where it can be reached (a test switch that breaks
+   the content Loader under `APTUS_TEST`).
+5. **Idle** (`Idle.qml`): four `IdleMonitor`s (`respectInhibitors: true`): dim (eDP-1 brightness
+   to `idleDimFraction` of the current value over `idleDimMs` through `Brightness.set`, the value
+   kept and restored over `idleRestoreMs`; externals through `DimOverlay`), lock (`Session.lock`),
+   screen off (`hl.dsp.dpms` off, on at input), locked screen off (only while locked). A value of
+   0 is "never"; Keep awake = the `IdleInhibitor` + a `systemd-inhibit --what=idle` child. Under
+   `APTUS_TEST` the seconds may come from `$HOME/.aptus-test/session.json` (the schema minimums
+   are 30–60 s; the tests need 2–6 s). Never suspends.
+6. **Lid and sleep**: `gdbus monitor --system --dest org.freedesktop.login1` (a `Run`; under test
+   a fake that tails a file the test writes) for `LidClosed` and `PrepareForSleep`; the first
+   value through `gdbus call … Properties.Get`. Lid closed with the `aptus-lid` inhibitor held:
+   lock, eDP-1 dpms off; docked (`power.lidDocked = disable-internal` and an external monitor):
+   eDP-1 disabled, re-enabled on open. Without the inhibitor (lidAction suspend, scope-only mode, or
+   the unit held back): logind's policy; the shell always holds a `sleep` delay inhibitor
+   (`systemd-inhibit --what=sleep --mode=delay` child) and locks on `PrepareForSleep(true)` before
+   it lets the child go (restarted on resume), so the machine always wakes locked (also a manual
+   suspend with `lidAction = lock`).
+7. **The `aptus-lid` unit** (isolation code: `S6 shared:` commits with unit tests, holdable):
+   `lib/aptus/lid/` (`start`: `systemd-run --user --unit=aptus-lid --collect
+   --property=BindsTo=aptus-guard.service --property=After=aptus-guard.service systemd-inhibit
+   --what=handle-lid-switch --mode=block --who=aptus --why=… sleep infinity`; `stop`; `status`),
+   `aptus lid start|stop|status` (cli.py), and `session.py` starting it after the guard when
+   `power.lidAction = lock`. The shell starts/stops it when the setting changes and reads
+   `aptus lid status`; without these commits the status answers "not held" and the shell runs
+   the suspend path (logged once at info).
+8. **Session sheet** (NotchMode, `scrim: true`): four tiles (+ Suspend when `power.allowSuspend`),
+   keycaps, ← → + Enter, L O R S U; Lock acts at once (the sheet closes first); risk actions arm
+   a `sessionRing.countdown` ring on their tile ("Restarting in 3…", the line "Enter to restart
+   now · Esc to cancel"), the same key or Enter acts now, Esc or another key cancels; "Up 3 h 12 min
+   · 7 windows open" from `/proc/uptime` and `Hypr.windows`. Scrim (M-27) is drawn by MonitorShell
+   behind the notch while the current mode asks for it (shared commit).
+9. **Graceful end** (Session): every shell surface closes first (the overview's live captures
+   stop before any window closes, P-09), a keyed toast "Closing 7 windows…", `Hypr.closeWindow`
+   for each window in focus order (topmost first), wait until they unmap or `session.closeTimeout`;
+   leftovers → the `stillOpen` card (Show = focus the first through `Hypr.focusWindow` and end the
+   flow; Close anyway = `Hypr.killWindow` each, continue; Cancel), the card takes the keyboard
+   (`replying`); all gone → release (`aptus-session stop`: the guard releases and the bound units
+   stop; its own `S6 shared:` commit, without it the flow logs that the guard releases at exit) →
+   `hl.dsp.exit()` / `systemctl reboot` / `systemctl poweroff` / `systemctl suspend` (no closing
+   for suspend: it locks, then suspends). Under `APTUS_TEST` systemctl/loginctl come only from
+   `$HOME/.aptus-test/bin` (fakes that record), never from PATH.
+10. **Polkit**: the real `PolkitAgent` only outside `APTUS_TEST` (a nested session shares
+    `XDG_SESSION_ID` with the real one: registering there could take Lenno's prompts). Under test
+    a double with the same API (message, actionId, identities, isResponseRequired, inputPrompt,
+    submit, cancelAuthenticationRequest, signals) fed by `$HOME/.aptus-test/polkit-request.json`
+    and writing its answers to `polkit-log.jsonl`. A request opens the prompt on the active monitor;
+    while locked the open is refused (rules.js), so the request waits and opens on unlock (spec
+    gap: 07 §5 row updated). Wrong password: shake + the agent's message, the flow stays open.
+    Several identities: `Segmented`. Esc / Cancel: `cancelAuthenticationRequest`. Registration
+    failure (`!isRegistered` after start): a toast; `aptus doctor` names candidate agents
+    (processes with a known polkit-agent name in this Hyprland session) if time allows.
+
+**Files** (new unless noted):
+
+| Area | Files |
+|---|---|
+| services | `shell/services/{Session,Idle}.qml` (filled), `shell/services/js/session.js` |
+| lock | `shell/surfaces/lock/{Lock (filled),LockSurface,LockPill,LockStatus,FreezeWindow,Veil,DimOverlay,KeepAwake}.qml`, `lock/qmldir` |
+| sheet, card | `shell/surfaces/session/{SessionSheet (filled),SessionTile,StillOpenCard (filled)}.qml`, `session/qmldir` |
+| polkit | `shell/surfaces/polkit/PolkitPrompt.qml` (filled) |
+| lid | `lib/aptus/lid/__init__.py` (shared commit, isolation) |
+| tests | `tests/qml/tst_sessionlogic.qml`, `tests/unit/test_lid.py`, `tests/unit/test_lid_session.py`, `tests/e2e/s6env.py` (fakes: gdbus, systemctl, loginctl, systemd-run, systemd-inhibit, fprintd-*, the PAM stack, the polkit double's request file), `tests/e2e/test_s6_{lock,idle,lid,sheet,end,polkit,shots}.py` |
+| probes | `design/probes.md` P-12, P-14 (second half: steps for Lenno), P-18, P-19, P-22 |
+
+**Shared changes expected** (each its own `S6 shared: <file>: <why>` commit):
+`shell/windows/MonitorShell.qml` + `shell/surfaces/notch/Notch.qml` (the scrim behind a mode that
+asks for it, M-27); `shell/registry/Shortcuts.qml` (`session` out of `notBuilt`);
+`shell/registry/Ipc.qml` (Session and Idle summaries in `shell state`); `shell/services/Hypr.qml`
+(`capsLock`: the state the Caps Lock bind reports, for the lock's "Caps Lock is on");
+`theme/tokens.json` (what the spec implies without a token: capture wait, secure timeout, the
+lock's bottom row and message spacing, fingerprint retries, the polkit prompt's heights);
+`lib/aptus/lid/` + `lib/aptus/cli.py` and `lib/aptus/session.py` (decision 7, isolation);
+`Session.qml`'s release step (decision 9, isolation); `theme/templates/hyprlock/hyprlock.conf` +
+golden files (the fallback looks like the lock: clock at 38 %, pill at 62 %, "Password for
+$USER", "Wrong password"); the spec files where reality differs (session.md, 07 §5).
+
+**Risks.** (a) `ScreencopyView` + `grabToImage` of outputs before the lock (timing, memory of a
+3840 × 2400 image): measured in phase 5; without an image the lock starts from the blurred
+wallpaper. (b) What `WlSessionLock` does on refusal and on destruction (must never unlock):
+probed nested. (c) The veil's frame timing (frameSwapped of a new layer window under the lock).
+(d) wtype into a lock surface (virtual keyboard while locked) for the e2e unlocks. (e) PamContext
+with a `configDirectory` and `pam_exec` as the user. (f) Hyprland's IdleInhibitor for a layer
+surface (fallback: Keep awake disables the monitors). (g) The 260 MB idle RSS budget is already
+at 261 MB: every S6 window is lazy (created only while locked, capturing, unlocking, dimmed or
+Keep awake). (h) A logout test ends its nested Hyprland: those tests start their own session.
+
+**Checks (end of S6).** `tests/run` green (unit, QML incl. `tst_sessionlogic`, qmllint 0);
+`pytest tests/e2e` incl. `test_s6_*`: lock/unlock 50× with the test PAM stack; P-12 10/10;
+wrong password (shake, PAM message); faillock text relayed; media keys and OSD while locked;
+logout with a window that refuses (Show, Close anyway, Cancel); release then exit in this order
+(fakes); reboot/poweroff call the fake systemctl; every lock, session and locked hardware key of
+05 §6; sheet and polkit ways out (Esc ladder, click outside, own key); idle timers shortened,
+inhibitors (fullscreen rule, Keep awake); lid events (lock, dpms, docked); screenshots at
+1920 × 1080 dark and light (lock main + second monitor, wrong password, sheet with countdown,
+still-open card, polkit prompt) compared with session.md; `hyprctl configerrors` empty; no
+shell-log line above info.
+
