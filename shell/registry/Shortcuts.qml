@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Hyprland
 import qs.core
 import qs.services
+import qs.surfaces.spotlight
 
 Scope {
     id: root
@@ -53,7 +54,7 @@ Scope {
     // Spotlight in a scope: the same key again closes it, another scope switches (07 §7).
     function _spotlightScope(scope: string): void {
         const m = SurfaceManager.monitorState(SurfaceManager.activeMonitor);
-        if (m && m.notch === "spotlight" && (m.notchArgs.scope || "") === scope) SurfaceManager.close("spotlight");
+        if (m && m.notch === "spotlight" && SpotlightState.scope === scope) SurfaceManager.close("spotlight");
         else if (_built("spotlight")) SurfaceManager.open("spotlight", { scope: scope, t0: Date.now() });
     }
 
