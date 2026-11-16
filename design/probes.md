@@ -298,7 +298,7 @@ at about 60 Hz on three workspaces, the S7 shell. Numbers from the shell's perf 
 | 11–13 windows, `live: false` + `captureFrame()` every 1 s each (the designed fallback) | ≈ 40 fps, ≈ 300 ms/s CPU: a one-shot capture costs ≈ 23 ms CPU, no saving over live |
 | the same without a periodic refresh | 0 fps at rest, ≈ 0 CPU, thumbnails 44–66 ms |
 | the overview open on an empty monitor | 0 fps at rest |
-| switcher (one-shot captures, 5–10 cards) | thumbnails within the strip's entrance |
+| switcher (one-shot captures, 6 cards) | every thumbnail filled in the screenshot taken 1 s after the strip opened (not timed) |
 
 Two behaviours of Quickshell 0.3.2's `ScreencopyView`:
 - It paints aspect-fit inside its own size; the switcher sizes it from `sourceSize` to cover its
@@ -329,3 +329,6 @@ selected window live (overview.md §2); the 1 s refresh of 11-roadmap is not use
 
 **Path:** commit on the `Alt_L` release as designed; `Enter`, a click and `Esc` work as well. The
 1.2 s pause fallback is not used.
+
+S7 phase 7 (2026-11-16, `tests/e2e/test_s7_zbudgets.py`, 4 windows, warm opens): first frame
+1–2 ms after the open, thumbnails 18–26 ms.
