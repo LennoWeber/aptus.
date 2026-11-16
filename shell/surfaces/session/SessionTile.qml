@@ -15,4 +15,7 @@ Item {
     property bool armed: false
     // The countdown's progress 0 → 1 (armed only).
     property real progress: 0
+
+    // A click on the tile.
+    signal activated()
 }

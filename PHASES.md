@@ -3771,3 +3771,52 @@ added: `Session.qml` (lock: `lockPhase`, `lockInstant`, `lockScreens`, `lockCapt
 
 **Checked.** `tests/lint.sh`: 187 files, 0 warnings; `s6env.py` parses.
 
+### Phase 3 · signatures (2026-11-16)
+
+**What.** Every function with its doc comment and a body that throws "not implemented":
+- `session.js`: constants `LOCK_PHASES`, `LOCK_EVENTS`, `END_PHASES`, `END_EVENTS`, `END_ACTIONS`,
+  `SHEET_ACTIONS`; `lockIdle`, `lockStep`, `isLocked`, `holdsLock`, `pamLine`, `resultLine`,
+  `idleTimers`, `dimTarget`, `logindEvent`, `lidFromGet`, `tiles`, `sheetIdle`, `sheetStep`,
+  `armedLabel`, `armedLine`, `uptimeText`, `sheetLine`, `endIdle`, `endStep`, `closingText`,
+  `stillOpenText`.
+- `Session.qml`: `lockEvent`, `submit`, `_applyLock`, `_runLockEffect`, `_marker`, `_startAuth`,
+  `_stopAuth`, `_pamCompleted`, `_pamMessage`, `_fingersListed`, `_fingerVerified`,
+  `_startFallback`, `_logindLine`, `_lid`, `_sleep`, `_lidStatus`, `_applyLidAction`, `_dpms`,
+  `_internal`, `internalMonitor`, `_startEnd`, `showStillOpen`, `closeAnyway`, `cancelEnd`,
+  `_applyEnd`, `_runEndEffect`, `_release`, `_act`, `_tool`, `_polkitRequest`, `_openPolkit`,
+  `polkitSubmit`, `polkitCancel`, `polkitIdentity`, `_polkitDone`, `_loadTestConfig`, `summary`
+  (lock, logout, reboot, poweroff, suspend keep their stub bodies until phase 7: callers exist).
+- `Idle.qml`: `_retime`, `_dim`, `_undim`, `_screenOff`, `_screenOn`, `summary`.
+- Lock: `Lock._grabbed`, `_surfaceGone`, `_veilReady`, `_veilFaded`, `_freeImages`,
+  `_screenNames`; `FreezeWindow` signal `grabbed(monitor, result)`, `_grab`; `Veil` signals
+  `ready(monitor)`, `faded(monitor)`; `LockSurface` signal `contentGone(monitor)`, `focusPill`;
+  `LockPill` signal `submitted(password)`, `forceFocus`, `clear`.
+- Sheet, card, prompt: `SessionSheet.back`, `_step`, `_act`; `SessionTile` signal `activated`;
+  `StillOpenCard._press`; `PolkitPrompt.back`, `_submit`.
+- `tests/e2e/s6env.py`: `TEST_PASSWORD`, `FAILLOCK_TEXT`, `FAKE_TOOLS`; `S6World.tool_calls`,
+  `set_config`, `lid`, `sleep`, `lockout`, `fingers`, `session`, `idle`, `lock`,
+  `type_password`, `unlock`, `polkit_request`, `polkit_log`, `shell_pid`; `prepare`, `pam_stack`,
+  `fake_tool`, `world` (context manager), `shot`.
+
+**Shared signatures (written in phase 7, each its own `S6 shared:` commit):** `Hypr.capsLock`
+(readonly bool: the last state the Caps Lock bind reported, first from `hyprctl devices`);
+`Notch.scrim` (readonly bool: the current mode asks for the scrim) and a `Scrim` in MonitorShell
+behind the notch; Ipc `serviceSummary` `session: Session.summary()`, `idle: Idle.summary()`;
+Shortcuts `session` out of `notBuilt`; tokens `surfaces.lock.captureMaxWaitMs`,
+`secureTimeoutMs`, `fingerprintTries`, the bottom row's inset and the message gap,
+`surfaces.polkit` heights; `lib/aptus/lid` (`UNIT`, `start(paths)`, `stop(paths)`,
+`status(paths) -> bool`, `main(argv)`), `aptus lid start|stop|status` (cli.py),
+`session.py lid_step(paths, report)` (after the guard, when `power.lidAction = lock`);
+`Session._release`'s body (`aptus-session stop`); the hyprlock.conf template.
+
+**Planned tests:** `tst_sessionlogic.qml` (every lock transition incl. refused in each phase,
+late authOk, handover timeout, instant; PAM lines incl. the hidden prompt and faillock; idle
+timers incl. locked, Keep awake, dim ≥ lock, test override; dimTarget floor; logind lines and
+Get answers; tiles with and without suspend; every sheet key incl. arming, same key, Enter,
+other key, Esc twice, elapsed, clicks; labels; uptime; every end transition incl. a window that
+closes during "surfaces", timeout, show, closeAnyway → all gone, cancel in each phase, released
+failure; texts); `test_lid.py`, `test_lid_session.py`; e2e `test_s6_lock.py`, `test_s6_idle.py`,
+`test_s6_lid.py`, `test_s6_sheet.py`, `test_s6_end.py`, `test_s6_polkit.py`, `test_s6_shots.py`.
+
+**Checked.** `tests/lint.sh` 187 files, 0 warnings; `s6env.py` parses.
+

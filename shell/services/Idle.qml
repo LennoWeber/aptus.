@@ -26,4 +26,16 @@ Singleton {
 
     // Keep awake (Deck tile, Spotlight Caffeine).
     function setKeepAwake(on: bool): void { Log.info("service.idle", "setKeepAwake: not available yet"); }
+
+    // Recompute `timers` (settings, the test override, locked, Keep awake).
+    function _retime(): void { throw new Error("not implemented"); }
+    // The dim stage: eDP-1's backlight to dimTarget over idleDimMs (externals: `dimmed` drives the
+    // overlay); back over idleRestoreMs on input.
+    function _dim(): void { throw new Error("not implemented"); }
+    function _undim(): void { throw new Error("not implemented"); }
+    // The screen-off stage (also the locked one): dpms off for every monitor; on at input.
+    function _screenOff(): void { throw new Error("not implemented"); }
+    function _screenOn(): void { throw new Error("not implemented"); }
+    // `aptus msg shell state`'s idle part.
+    function summary(): var { throw new Error("not implemented"); }
 }

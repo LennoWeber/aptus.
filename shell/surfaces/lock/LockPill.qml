@@ -20,4 +20,12 @@ Item {
     property int wrongCount: 0
     // The shake's offset in px (animated).
     property real _shake: 0
+
+    // Enter with the typed password.
+    signal submitted(string password)
+
+    // Take the keyboard.
+    function forceFocus(): void { throw new Error("not implemented"); }
+    // Empty the field (after an answer; it keeps the keyboard).
+    function clear(): void { throw new Error("not implemented"); }
 }

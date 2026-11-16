@@ -20,4 +20,16 @@ Scope {
     property var _contentGone: []
     // The monitors whose veil finished its fade (veil).
     property var _veilsDone: []
+
+    // A freeze window grabbed its output: keep the result, report "captured".
+    function _grabbed(monitor: string, result: var): void { throw new Error("not implemented"); }
+    // A lock surface finished the unlock fade; a veil swapped its first frame; a veil faded out.
+    // Each reports to Session once every current screen has.
+    function _surfaceGone(monitor: string): void { throw new Error("not implemented"); }
+    function _veilReady(monitor: string): void { throw new Error("not implemented"); }
+    function _veilFaded(monitor: string): void { throw new Error("not implemented"); }
+    // Drop the frozen images (Session's freeImages, and every return to unlocked).
+    function _freeImages(): void { throw new Error("not implemented"); }
+    // The names of the current screens.
+    function _screenNames(): var { throw new Error("not implemented"); }
 }

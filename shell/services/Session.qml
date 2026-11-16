@@ -96,4 +96,80 @@ Singleton {
     function poweroff(): void { Log.info("service.session", "poweroff: not available yet"); }
     // Only while power.allowSuspend.
     function suspend(): void { Log.info("service.session", "suspend: not available yet"); }
+
+    // ── The lock ──
+    // Lock reports what happened (session.js lock event: captured, captureTimeout is Session's own,
+    // secure, refused, contentGone, veilReady, veilDone).
+    function lockEvent(event: var): void { throw new Error("not implemented"); }
+    // The pill's Enter: answer PAM's password prompt (kept until PAM asks when it has not yet).
+    function submit(password: string): void { throw new Error("not implemented"); }
+    // One lock event through session.js; the new state is written before the effects run.
+    function _applyLock(event: var): void { throw new Error("not implemented"); }
+    function _runLockEffect(effect: var): void { throw new Error("not implemented"); }
+    // Write (on) or remove the locked marker.
+    function _marker(on: bool): void { throw new Error("not implemented"); }
+    // Start PAM (and fprintd-verify when `fingerprint` is "verify"); stop both.
+    function _startAuth(): void { throw new Error("not implemented"); }
+    function _stopAuth(): void { throw new Error("not implemented"); }
+    // PamContext's completed(result) and its message changes.
+    function _pamCompleted(result: int): void { throw new Error("not implemented"); }
+    function _pamMessage(): void { throw new Error("not implemented"); }
+    // fprintd-list's answer: whether a finger is enrolled; then which fingerprint path applies.
+    function _fingersListed(stdout: string, code: int): void { throw new Error("not implemented"); }
+    // fprintd-verify ended: code 0 is a match (unlock), anything else retries up to the token's limit.
+    function _fingerVerified(code: int): void { throw new Error("not implemented"); }
+    // Start hyprlock (aptus's hyprlock.conf when it exists, else plain) for a refused lock.
+    function _startFallback(): void { throw new Error("not implemented"); }
+
+    // ── Lid and sleep ──
+    // One line of the logind monitor.
+    function _logindLine(line: string): void { throw new Error("not implemented"); }
+    // The lid closed (true) or opened.
+    function _lid(closed: bool): void { throw new Error("not implemented"); }
+    // PrepareForSleep(start): lock, then let the delay inhibitor go; on resume take it again.
+    function _sleep(start: bool): void { throw new Error("not implemented"); }
+    // `aptus lid status` answered; `aptus lid start|stop` for power.lidAction.
+    function _lidStatus(stdout: string, code: int): void { throw new Error("not implemented"); }
+    function _applyLidAction(): void { throw new Error("not implemented"); }
+    // dpms on/off for one monitor ("" all) through Hyprland.
+    function _dpms(on: bool, monitor: string): void { throw new Error("not implemented"); }
+    // Disable (or re-enable) the internal monitor while the lid is closed and docked.
+    function _internal(enabled: bool): void { throw new Error("not implemented"); }
+    // The monitor that plays eDP-1 (testConfig.internal under APTUS_TEST).
+    function internalMonitor(): string { throw new Error("not implemented"); }
+
+    // ── The graceful end ──
+    // Start the end for "logout" | "reboot" | "poweroff" (the sheet's countdown already ran, or a
+    // key skipped it).
+    function _startEnd(action: string): void { throw new Error("not implemented"); }
+    // The stillOpen card's buttons.
+    function showStillOpen(): void { throw new Error("not implemented"); }
+    function closeAnyway(): void { throw new Error("not implemented"); }
+    function cancelEnd(): void { throw new Error("not implemented"); }
+    function _applyEnd(event: var): void { throw new Error("not implemented"); }
+    function _runEndEffect(effect: var): void { throw new Error("not implemented"); }
+    // Tell the guard to release the lease now (`aptus-session stop`); its answer is the end
+    // event "released".
+    function _release(): void { throw new Error("not implemented"); }
+    // Hyprland exit, or systemctl reboot / poweroff / suspend.
+    function _act(action: string): void { throw new Error("not implemented"); }
+    // An external tool: under APTUS_TEST only $HOME/.aptus-test/bin/<name>.
+    function _tool(name: string): string { throw new Error("not implemented"); }
+
+    // ── Polkit ──
+    // A new authentication flow from the agent (or the double).
+    function _polkitRequest(flow: var): void { throw new Error("not implemented"); }
+    // Open the prompt on the active monitor (on unlock when the request came while locked).
+    function _openPolkit(): void { throw new Error("not implemented"); }
+    // The prompt's Authenticate / Enter, Cancel / Esc, and the identity choice.
+    function polkitSubmit(password: string): void { throw new Error("not implemented"); }
+    function polkitCancel(): void { throw new Error("not implemented"); }
+    function polkitIdentity(index: int): void { throw new Error("not implemented"); }
+    // The flow ended (succeeded, cancelled, or the agent dropped it): the prompt closes.
+    function _polkitDone(): void { throw new Error("not implemented"); }
+
+    // $HOME/.aptus-test/session.json's text (APTUS_TEST only).
+    function _loadTestConfig(text: string): void { throw new Error("not implemented"); }
+    // `aptus msg shell state`'s session part.
+    function summary(): var { throw new Error("not implemented"); }
 }

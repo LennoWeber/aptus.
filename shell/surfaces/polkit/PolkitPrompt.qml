@@ -20,4 +20,10 @@ NotchMode {
     property int wrongCount: 0
     // The shake's offset in px (animated).
     property real _shake: 0
+
+    // Esc: closes Details first (true), else cancels the request (Session.polkitCancel) and lets
+    // the prompt close.
+    function back(): bool { throw new Error("not implemented"); }
+    // Authenticate / Enter: the field's text to the flow.
+    function _submit(): void { throw new Error("not implemented"); }
 }

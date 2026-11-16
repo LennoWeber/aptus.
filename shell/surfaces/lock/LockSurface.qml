@@ -23,4 +23,10 @@ Item {
     property real _t: 0
     // The unlock fade's progress (0 → 1 over unlockContentFadeMs).
     property real _out: 0
+
+    // The unlock fade (0 → 160) ended here.
+    signal contentGone(string monitor)
+
+    // Give the pill the keyboard (the primary surface, at once and whenever it becomes primary).
+    function focusPill(): void { throw new Error("not implemented"); }
 }

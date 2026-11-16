@@ -13,4 +13,7 @@ NotchCard {
     property bool replying: true
     // The focused button: 0 Show, 1 Close anyway, 2 Cancel.
     property int focusIndex: 0
+
+    // Press a button: 0 Show (Session.showStillOpen), 1 Close anyway, 2 Cancel.
+    function _press(index: int): void { throw new Error("not implemented"); }
 }

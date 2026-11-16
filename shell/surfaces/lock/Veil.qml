@@ -17,4 +17,9 @@ PanelWindow {
     property bool _ready: false
     // The fade's progress 0 → 1 (opacity 1 → 0, blur 48 → 0).
     property real _progress: 0
+
+    // Its first frame is on screen (under the lock): it can take over.
+    signal ready(string monitor)
+    // The fade ended.
+    signal faded(string monitor)
 }

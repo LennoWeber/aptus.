@@ -127,3 +127,81 @@
 //   { kind: "act", action }      Hyprland exit / systemctl reboot / systemctl poweroff
 // The stillOpen card's payload: { card: "stillOpen", text: "Zen and 1 other window are still
 //   open", remaining: [{ address, class, title }], action }
+
+// The lock's phases and the events lockStep() takes.
+var LOCK_PHASES = ["unlocked", "capturing", "locking", "locked", "unlocking", "veil", "fallback"]
+var LOCK_EVENTS = ["request", "captured", "captureTimeout", "secure", "refused", "authOk", "contentGone", "veilReady",
+                   "handoverTimeout", "veilDone", "fallbackExit"]
+// The graceful end's phases, events and actions.
+var END_PHASES = ["idle", "surfaces", "closing", "blocked", "killing", "releasing", "acting"]
+var END_EVENTS = ["start", "surfacesClosed", "windows", "timeout", "show", "closeAnyway", "cancel", "released"]
+var END_ACTIONS = ["logout", "reboot", "poweroff"]
+// The sheet's actions in tile order (suspend only with power.allowSuspend).
+var SHEET_ACTIONS = ["lock", "logout", "reboot", "poweroff", "suspend"]
+
+// ── The lock ──
+
+// The state with no lock.
+function lockIdle() { throw new Error("not implemented") }
+// One event: { state, effects } (see the header).
+function lockStep(state, event) { throw new Error("not implemented") }
+// The session counts as locked in this phase (from the request until the release): Session.locked,
+// SurfaceManager.locked, the locked idle timer.
+function isLocked(phase) { throw new Error("not implemented") }
+// The WlSessionLock is (or must be) locked in this phase: locking, locked, unlocking.
+function holdsLock(phase) { throw new Error("not implemented") }
+
+// ── PAM ──
+
+// The line under the pill for a PAM message: { text, error }. responseRequired with the echo off
+// is PAM's password prompt (never shown); "" shows nothing.
+function pamLine(message, isError, responseRequired, responseVisible) { throw new Error("not implemented") }
+// The line after PAM's result: "Wrong password" (crit) for a failure, the error text for an error,
+// "" after a success. result: "success" | "failed" | "error" | "maxTries".
+function resultLine(result) { throw new Error("not implemented") }
+
+// ── Idle ──
+
+// The idle timers (seconds, 0 = off) from the settings (idle.* values), the test override (an
+// object or null), whether the session is locked and whether Keep awake is on.
+function idleTimers(settings, test, locked, keepAwake) { throw new Error("not implemented") }
+// The dimmed backlight value (0..1) for the current one: idleDimFraction of it, never below the
+// brightness floor `minimum`.
+function dimTarget(current, fraction, minimum) { throw new Error("not implemented") }
+
+// ── logind ──
+
+// One line of `gdbus monitor` as a logind event, null otherwise.
+function logindEvent(line) { throw new Error("not implemented") }
+// The LidClosed value from `gdbus call … Properties.Get` ("(<true>,)"): true, false, or null when
+// the answer is not one.
+function lidFromGet(text) { throw new Error("not implemented") }
+
+// ── The session sheet ──
+
+// The tiles in order for power.allowSuspend.
+function tiles(allowSuspend) { throw new Error("not implemented") }
+// The sheet's state when it opens.
+function sheetIdle() { throw new Error("not implemented") }
+// One key, click or the countdown's end: { state, act } (see the header).
+function sheetStep(state, tileList, event) { throw new Error("not implemented") }
+// An armed tile's label: "Restarting in 3…" (seconds left, rounded up).
+function armedLabel(tile, secondsLeft) { throw new Error("not implemented") }
+// The line under the tiles while armed: "Enter to restart now · Esc to cancel".
+function armedLine(tile) { throw new Error("not implemented") }
+// "Up 3 h 12 min" from /proc/uptime's first number (seconds).
+function uptimeText(seconds) { throw new Error("not implemented") }
+// "Up 3 h 12 min · 7 windows open" (the window part "1 window open", left out at 0).
+function sheetLine(uptime, windows) { throw new Error("not implemented") }
+
+// ── The graceful end ──
+
+// The state with no end running.
+function endIdle() { throw new Error("not implemented") }
+// One event: { state, effects } (see the header).
+function endStep(state, event) { throw new Error("not implemented") }
+// "Closing 7 windows…" ("Closing 1 window…").
+function closingText(count) { throw new Error("not implemented") }
+// "Zen and 1 other window are still open" ("Zen is still open"; "Zen and 2 other windows are still
+// open"). remaining: [{ address, class, title, name }] (name: the app's display name).
+function stillOpenText(remaining) { throw new Error("not implemented") }

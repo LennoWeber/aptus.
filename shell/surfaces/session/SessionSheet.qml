@@ -17,4 +17,11 @@ NotchMode {
     property real countdown: 0
     // "Up 3 h 12 min" (from /proc/uptime, read when the sheet opens).
     property string uptime: ""
+
+    // Esc: cancels an armed countdown (true), else lets the sheet close.
+    function back(): bool { throw new Error("not implemented"); }
+    // One key, click or the countdown's end through session.js sheetStep; runs its act.
+    function _step(event: var): void { throw new Error("not implemented"); }
+    // Run an act: close the sheet, then lock / suspend / start the graceful end.
+    function _act(act: string): void { throw new Error("not implemented"); }
 }

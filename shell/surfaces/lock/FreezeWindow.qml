@@ -13,4 +13,10 @@ PanelWindow {
     required property ShellScreen modelData
     // The grab was asked for (once).
     property bool _grabbing: false
+
+    // The frame is grabbed: the ItemGrabResult (its url shows it in memory).
+    signal grabbed(string monitor, var result)
+
+    // The ScreencopyView has its frame: grab it once.
+    function _grab(): void { throw new Error("not implemented"); }
 }
