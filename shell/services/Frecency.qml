@@ -63,10 +63,9 @@ Singleton {
         } catch (e) {
             Log.warn("service.frecency", "frecency.json is not JSON; starting empty");
         }
-        // choices made before the file was read stay (they are newer)
-        const fresh = FJ.normalise(obj, Date.now(), _w);
-        for (const id in store.results) for (const t of store.results[id]) FJ.record(fresh, id, "", t, _w);
-        store = fresh;
+        // choices, prefixes and hides made before the file was read stay (they are newer)
+        const now = Date.now();
+        store = FJ.merge(FJ.normalise(obj, now, _w), store, now, _w);
         loaded = true;
         revision++;
     }

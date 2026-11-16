@@ -13,7 +13,6 @@ pragma ComponentBehavior: Bound
 //   "colour"     a large swatch and hex / rgb / hsl / oklch rows (Enter on one copies it)
 //   "calc"       the expression, the exact result, other units or bases
 import QtQuick
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.core
 import qs.components
@@ -89,12 +88,6 @@ Item {
                                                     code: CJ.looksLikeCode(text, root._t.previewCodeIndicatorMin) }));
         }
     }
-    // The Quickshell toplevel of a window address (the live thumbnail's source).
-    function _toplevel(address: string): var {
-        const list = Hyprland.toplevels.values;
-        for (let i = 0; i < list.length; i++) if ("0x" + list[i].address === address || list[i].address === address) return list[i].wayland;
-        return null;
-    }
     function _size(bytes: real): string {
         if (bytes < 1024) return bytes + " B";
         const units = ["KiB", "MiB", "GiB", "TiB"];
@@ -138,7 +131,7 @@ Item {
                 anchors.margins: Tokens.s2
                 active: root.kind === "window"
                 sourceComponent: ScreencopyView {
-                    captureSource: root._p ? root._toplevel(root._p.address) : null
+                    captureSource: root._p ? (Hypr.toplevel(root._p.address) || { wayland: null }).wayland : null
                     live: true
                     constraintSize: Qt.size(width, height)
                 }

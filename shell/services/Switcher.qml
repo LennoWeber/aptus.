@@ -20,8 +20,8 @@ Singleton {
     property string monitor: ""
 
     // Alt+Tab: first press arms the 150 ms threshold, later presses move the selection.
-    function next(): void { _apply({ kind: "next", items: _snapshot(), monitor: Hypr.focusedMonitor }); }
-    function previous(): void { _apply({ kind: "prev", items: _snapshot(), monitor: Hypr.focusedMonitor }); }
+    function next(): void { _apply({ kind: "next", items: phase === "idle" ? _snapshot() : items, monitor: Hypr.focusedMonitor }); }
+    function previous(): void { _apply({ kind: "prev", items: phase === "idle" ? _snapshot() : items, monitor: Hypr.focusedMonitor }); }
     // Alt released (the release bind; also Enter): focus the selected window and close.
     function commit(): void { _apply({ kind: "commit" }); }
     // Esc: close without switching.

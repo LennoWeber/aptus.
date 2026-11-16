@@ -199,6 +199,24 @@ function parseArg(kind, text, ctx) {
     }
 }
 
+// The argument of a recorded row id back from its stored text ("action:volume:50" → 50 for
+// `percent`): { value, text } as parseArg gives it, null when it is gone (a removed sink, a page).
+function storedArg(kind, stored, ctx) {
+    invariant(typeof kind === "string" && kind !== "", "no argument kind")
+    var s = String(stored)
+    switch (kind) {
+    case "percent": return /^\d{1,3}$/.test(s) && +s <= 100 ? { value: +s, text: s + " %" } : null
+    case "kelvin": return /^\d{4,5}$/.test(s) ? { value: +s, text: s + " K" } : null
+    case "duration": return /^\d+$/.test(s) && +s > 0 ? { value: +s, text: durationText(+s) } : null
+    case "workspace": return parseArg(kind, s, ctx)
+    default:
+        if (CHOICE_KINDS.indexOf(kind) < 0) return null
+        var list = choices(kind, ctx)
+        for (var i = 0; i < list.length; i++) if (String(list[i].value) === s) return list[i]
+        return null
+    }
+}
+
 // The entry's condition holds in the context.
 function holds(entry, ctx) {
     switch (entry.when) {

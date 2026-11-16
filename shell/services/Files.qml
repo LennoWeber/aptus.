@@ -165,7 +165,7 @@ Singleton {
     // The debounced search starts: plocate, then fd when it gave too few.
     function _run(): void {
         const seq = searchSeq, q = _query;
-        const roots = FJ.expandRoots(Config.get("files.roots") || [], Paths.home).filter(r => r !== "/");
+        const roots = FJ.expandRoots((Config.get("files.roots") || []).filter(r => String(r).trim() !== "/"), Paths.home);
         if (roots.length === 0) {               // an empty files.roots: no search
             _finish(seq, [], {});
             return;

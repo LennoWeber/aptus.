@@ -435,7 +435,7 @@ NotchMode {
             apps: Apps.entries, windows: Hypr.windows, workspaces: Hypr.workspaces, schema: Config.schema,
             value: key => Config.get(key), binds: Binds.binds,
             emoji: scope === "emoji" ? EmojiData.search(parsed.folded, _t.maxResults, _t) : [],
-            clips: Clipboard.entries, recentFiles: Files.recent, commands: Frecency.commands(20),
+            clips: Clipboard.entries, recentFiles: Files.recent, commands: scope === "run" ? Frecency.commands(20) : [],
             recentIds: empty ? Frecency.recent(_t.recentRows * 3) : []
         };
     }
@@ -527,6 +527,8 @@ NotchMode {
             if (s !== root.seq || !root.parsed) return;
             root._slow("files", P.fileRows(files, root.parsed.folded, root._ctx, s), s);
         }
+        // a file trashed, opened or changed outside: the empty view's recent files follow
+        function onRecentChanged(): void { if (root.empty) root._refreshKeep(""); }
     }
     Connections {
         target: Clipboard
@@ -674,7 +676,7 @@ NotchMode {
             SpotlightState.confirmId = "";
         }
         Clipboard.watching = false;
-        Files.search("", SpotlightState.lastSeq);
+        Files.search("", SpotlightState.nextSeq());     // a new seq: the stopped runs' answers drop
         SpotlightState.collectSoon();
     }
 }

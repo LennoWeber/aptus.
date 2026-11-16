@@ -179,6 +179,15 @@ TestCase {
                               ctxFor(makeStore()))
         compare(ids(v.recent), ["app:code", "action:lock", "setting:bar.clock.seconds", "cmd:htop"])
     }
+    // Wave-3 review: an action recorded with its argument comes back with it ("Volume 50 %"); a
+    // value that no longer parses is skipped.
+    function test_recent_rows_with_an_argument() {
+        const v = P.emptyView(sources({ recentIds: ["action:volume:50", "action:volume:500", "action:volume"] }),
+                              ctxFor(makeStore()))
+        compare(ids(v.recent), ["action:volume:50"])
+        compare(v.recent[0].title, "Volume 50 %")
+        compare(v.recent[0].enter.arg, { id: "volume", arg: 50 })
+    }
     // Clipboard scope: pinned entries first, then newest.
     function test_clipboard_pinned_first() {
         const clips = [{ id: "9", text: "pinned thing", image: false, pinned: true },

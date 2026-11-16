@@ -625,10 +625,21 @@ function rowForId(id, sources, ctx) {
             if (sources.recentFiles[i].path === rest) return fileRows([sources.recentFiles[i]], "", ctx, 0)[0] || null
         return null
     case "action":
-        var e = Actions.byId(rest)
-        if (!e || e.argRequired || !Actions.holds(e, ctx.catalogue)) return null
-        return row({ id: id, provider: "actions", title: e.title, subtitle: e.group, typeLabel: "Action", glyph: e.glyph,
-                     risk: e.risk, confirm: e.confirm, enter: act("run-action", "Run", { id: e.id, arg: null }), frecency: true, data: e })
+        // "action:<id>" or, for an argument kind of FRECENT_ARGS, "action:<id>:<value>" (actionRows)
+        var cut = rest.indexOf(":")
+        var e = Actions.byId(cut < 0 ? rest : rest.substring(0, cut))
+        if (!e || !Actions.holds(e, ctx.catalogue)) return null
+        var arg = null
+        if (cut >= 0) {
+            if (FRECENT_ARGS.indexOf(e.arg) < 0) return null
+            arg = Actions.storedArg(e.arg, rest.substring(cut + 1), ctx.catalogue)
+            if (!arg) return null
+        } else if (e.argRequired) return null
+        return row({ id: id, provider: "actions", title: arg ? e.titleArg.replace("%s", arg.text) : e.title, subtitle: e.group,
+                     typeLabel: "Action", glyph: e.glyph, risk: e.risk, confirm: e.confirm,
+                     enter: act("run-action", "Run", { id: e.id, arg: arg ? arg.value : null }),
+                     shift: arg && e.shift ? act("run-action-shift", e.shift.label, { id: e.id, arg: arg.value }) : null,
+                     frecency: true, data: e })
     case "setting":
         var entry = sources.schema && sources.schema.keys ? sources.schema.keys[rest] : null
         return entry && entry.label ? settingRow(rest, entry, sources, ctx, null) : null

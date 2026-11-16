@@ -71,6 +71,19 @@ function prune(store, now, w) {
     }
     return store
 }
+// Merge `from` into `into` (Frecency.qml: the choices and hides made before frecency.json was
+// read join the file's store): every timestamp of results and prefixes, the hidden ids; pruned.
+function merge(into, from, now, w) {
+    invariant(into && into.v === 1 && from && from.v === 1, "not a store")
+    var k
+    for (k in from.results) into.results[k] = (into.results[k] || []).concat(from.results[k])
+    for (var p in from.prefixes) {
+        var m = into.prefixes[p] = into.prefixes[p] || {}
+        for (k in from.prefixes[p]) m[k] = (m[k] || []).concat(from.prefixes[p][k])
+    }
+    for (var i = 0; i < from.hidden.length; i++) if (into.hidden.indexOf(from.hidden[i]) < 0) into.hidden.push(from.hidden[i])
+    return prune(into, now, w)
+}
 // The frecency prefix of a query (its first frecencyPrefixChars folded characters; "" when
 // shorter).
 function prefixKey(query, w) {

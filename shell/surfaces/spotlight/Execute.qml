@@ -92,7 +92,7 @@ QtObject {
         case "show-in-folder": Files.showInFolder(a); return _close;
         case "copy-file": Files.copyFile(a); return _close;
         case "open-terminal": Files.openTerminal(a); return _close;
-        case "trash": Files.trash(a); return _keep;
+        case "trash": Files.trash(a); return { close: false, keep: true, drop: row.id };
         case "jot":
         case "jot-open":
             if (!Jot.available) {

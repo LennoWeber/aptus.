@@ -42,6 +42,22 @@ TestCase {
         compare(F.normalise(null, now, w).v, 1)
         compare(F.normalise({ v: 2 }, now, w).results, {})
     }
+    function test_frecency_merge_keeps_prefixes_and_hides() {
+        // wave-3 review: what was chosen or hidden before frecency.json was read joins the file
+        const file = F.empty()
+        F.record(file, "app:a", "fi", now - 5000, w)
+        const early = F.empty()
+        F.record(early, "app:a", "fi", now - 100, w)
+        F.record(early, "app:b", "", now - 50, w)
+        F.hide(early, "app:c")
+        const s = F.merge(file, early, now, w)
+        compare(s.results["app:a"], [now - 5000, now - 100])
+        compare(s.prefixes["fi"]["app:a"], [now - 5000, now - 100])
+        compare(s.results["app:b"], [now - 50])
+        verify(F.isHidden(s, "app:c"))
+        F.hide(s, "app:c")
+        compare(s.hidden, ["app:c"])
+    }
     function test_frecency_recent_top_hidden() {
         const s = F.empty()
         F.record(s, "app:a", "", now - 3000, w)

@@ -593,7 +593,7 @@ Drawer {
                 color: Tokens.raised
                 ScreencopyView {
                     anchors.fill: parent
-                    captureSource: root._drag ? (Hypr.toplevel(root._drag.address) || { wayland: null }).wayland : null
+                    captureSource: root._dragAddress !== "" ? (Hypr.toplevel(root._dragAddress) || { wayland: null }).wayland : null
                     live: true
                 }
             }
