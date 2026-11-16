@@ -67,16 +67,28 @@ Singleton {
     }
     // Focus a window by address (the away catcher's focus replay, Switcher, Overview).
     // S7: a focus dispatched while the shell layer still holds the keyboard (the surface was just
-    // closed, its layer not yet committed without it) is refused, and the release then refocuses
-    // the window focused before; a focus change back to exactly that window within a moment
-    // dispatches the focus once more (P-10, design/probes.md). Any other focus change ends the
-    // replay (the user, or the wanted window itself).
+    // closed, its layer not yet committed without it) is refused. The release then refocuses
+    // Hyprland's last window, or none when that one was closed meanwhile (the overview closed
+    // it). So within a moment: a focus change back to the window focused before dispatches the
+    // focus once more; "no window focused" dispatches it again too (at once, and at the end if
+    // still none), as long as the focused monitor stays on its workspace (the user did not move
+    // on). Any other focus change ends the replay: the user's, or the wanted window's own
+    // (P-10, design/probes.md).
     function focusWindow(address: string): void {
         if (!address) return;
         _wantFocus = address;
         _replayFrom = _focusOrder[0] || "";
+        _replayWorkspace = (monitor(focusedMonitor) || { activeWorkspace: -1 }).activeWorkspace;
         focusReplay.restart();
         dispatch(`hl.dsp.focus({ window = "address:${address}" })`);
+    }
+    // The replay's dispatch: the wanted window again, while it exists and the focused monitor
+    // shows the workspace it showed at focusWindow().
+    function _focusAgain(): void {
+        const want = _wantFocus;
+        if (want === "" || !windows.some(w => w.address === want)) return;
+        if ((monitor(focusedMonitor) || { activeWorkspace: -1 }).activeWorkspace !== _replayWorkspace) return;
+        dispatch(`hl.dsp.focus({ window = "address:${want}" })`);
     }
     // The topmost mapped window under a monitor-local point, or null (away catcher).
     function windowAt(monitor: string, x: real, y: real): var {
@@ -211,14 +223,16 @@ Singleton {
     // `activewindowv2` (address): the focus order for the pills' MRU apps (hypr.js bumpFocus).
     function _onActiveWindow(address: string): void {
         const a = H.address(address);
-        if (!H.isAddress(a)) return;                            // "": no window is focused
+        _activeAddress = H.isAddress(a) ? a : "";
         if (_wantFocus !== "" && focusReplay.running) {
-            const want = _wantFocus, from = _replayFrom;
-            _wantFocus = "";
-            _replayFrom = "";
-            focusReplay.stop();
-            if (a !== want && a === from) dispatch(`hl.dsp.focus({ window = "address:${want}" })`);
+            const step = H.replayStep(_activeAddress, _wantFocus, _replayFrom);
+            if (step.again) _focusAgain();
+            if (step.done) {
+                _wantFocus = "";
+                focusReplay.stop();
+            }
         }
+        if (_activeAddress === "") return;                      // no window is focused
         _focusOrder = H.bumpFocus(_focusOrder, a);
         if (urgent.indexOf(a) >= 0) urgent = urgent.filter(x => x !== a);
     }
@@ -381,16 +395,21 @@ Singleton {
             }
         }
     }
-    // S7: the window focusWindow() asked for and the one focused then, while focusReplay runs (a
-    // focus change back to that one in that time is the layer release's refocus: focus again).
+    // S7: while focusReplay runs, the window focusWindow() asked for, the one focused then and
+    // the focused monitor's workspace then (see focusWindow); the last `activewindowv2` ("" none).
     property string _wantFocus: ""
     property string _replayFrom: ""
+    property int _replayWorkspace: -1
+    property string _activeAddress: ""
     Timer {
         id: focusReplay
         // the layer's release follows the close within a few frames (P-10); a protocol
         // timeout like the other services' timers, not a motion duration
         interval: 500
-        onTriggered: root._wantFocus = ""
+        onTriggered: {
+            if (root._activeAddress === "") root._focusAgain();
+            root._wantFocus = "";
+        }
     }
     // One rebuild per burst: refreshes land as lastIpcObject changes of many objects.
     Timer {

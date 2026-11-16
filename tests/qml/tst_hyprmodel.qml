@@ -112,6 +112,16 @@ TestCase {
         return true
     }
 
+    // P-10 and the wave-3 e2e: what the focus replay does with each focus change after a focus
+    // that the shell layer's release may have undone (want 0xb, focused before 0xa).
+    function test_focus_replay_steps() {
+        compare(H.replayStep("0xb", "0xb", "0xa"), { again: false, done: true })   // it landed
+        compare(H.replayStep("0xa", "0xb", "0xa"), { again: true, done: true })    // the release went back
+        compare(H.replayStep("", "0xb", "0xa"), { again: true, done: false })      // the release left none
+        compare(H.replayStep("0xc", "0xb", "0xa"), { again: false, done: true })   // someone else's focus
+        compare(H.replayStep("0xb", "0xb", ""), { again: false, done: true })      // nothing was focused before
+        compare(H.replayStep("0xa", "0xb", ""), { again: false, done: true })
+    }
     function test_invariants_reject_broken_state() {
         verify(refuses(() => H.fixedIds(null, "eDP-1")))
         const ws = [{ id: 1, name: "1", monitor: "eDP-1" }]
@@ -125,6 +135,8 @@ TestCase {
         verify(refuses(() => H.bumpFocus(["0xa"], "0x")))
         verify(refuses(() => H.bumpFocus(["0xa"], "")))
         verify(refuses(() => H.bumpFocus(["0xa", "0xa"], "0xb")))
+        verify(refuses(() => H.replayStep("0xa", "", "0xb")))
+        verify(refuses(() => H.replayStep("0x", "0xa", "0xb")))
         verify(refuses(() => H.patchTitle([], "a1b2", "x")))
         verify(refuses(() => H.parseTitleEvent(null)))
         verify(refuses(() => H.splitEvent("a,b", 0)))

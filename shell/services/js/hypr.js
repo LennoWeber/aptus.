@@ -167,6 +167,18 @@ function bumpFocus(order, address) {
     for (var i = 0; i < order.length && out.length < 200; i++) if (order[i] !== address) out.push(order[i])
     return out
 }
+// S7, Hypr.focusWindow's replay (P-10): what a focus change (`activewindowv2`) does while the
+// replay runs. `active` is the focused window ("" none), `want` the window asked for, `from` the
+// one focused at the dispatch. No window focused: focus again and keep waiting (the shell
+// layer's release left none, its last window was closed). Back on `from`: focus again, done
+// (the release refocused it). Anything else ends it: the wanted window, or someone else's.
+// Returns { again: bool, done: bool }.
+function replayStep(active, want, from) {
+    invariant(isAddress(want), "want " + want)
+    if (active === "") return { again: true, done: false }
+    invariant(isAddress(active), "active " + active)
+    return { again: active !== want && active === from, done: true }
+}
 // An event's data split into `count` fields at the first count-1 commas (the last field keeps
 // its commas: titles, layout names), e.g. `activespecialv2` "id,name,monitor", `screencast`
 // "state,owner", `activelayout` "keyboard,layout".
