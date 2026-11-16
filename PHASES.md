@@ -2877,3 +2877,52 @@ refusals hit the check they aim at. Findings and what was done:
 
 How it was checked: both logic tests pass (2 + 2 functions; 22 + 26 refusals, 12 + 11 accepted
 calls); qmllint below.
+
+### Phase 7 · implementation (2026-11-13 … 2026-11-16)
+
+**Done:**
+- `switcher.js` and `overview.js` bodies behind the phase-6 checks, with the postconditions
+  implemented (step's state and effects via `done()`, `checkCards` / `checkLayout` results,
+  reconcile / navigate selections, firstFree, scrollFor, windowRects inside the card).
+  `layoutFor` clamps degenerate sizes; `geometry` clamps an index ahead of the rows.
+- `Switcher.qml`: feeds step(), runs the effects; a throwing step is logged (`Log.error`) and
+  the switcher drops to idle. `SwitcherStrip` / `SwitcherCard`: the strip (maxWidth capped to
+  the monitor's room), cover-fit one-shot thumbnails, capture restart after a resize
+  (`thumbRetryMs`), badges from tokens (`badge.pillHeight`, micro line height).
+- Overview from the probe with the phase-5 decisions: windows made after the first frame;
+  above `liveThumbMax` only the selected window live, no periodic refresh; capture restart on
+  a size change; `_publishedAs` (the entry of a removed output goes); the elsewhere line centred
+  in the field–row gap; the drop target's windows dim; the probe's fps counter removed; the fly
+  timeout derived from `drag.fly`.
+- Shared commits (each `S7 shared: …`): Hypr.qml ×3 (rename field, focusOrder / toplevel /
+  refreshWindows / focusMonitor / focus replay, special workspace ids), Field.qml keyFilter,
+  bar.js syncIds role, WorkspaceStrip/Bar/MonitorShell pill lending, tokens + specs + probes.md
+  (P-09, P-10), vpointer.py drag, Ipc.qml state, Shortcuts.qml.
+- Tests: `tst_switcherlogic` (10 functions) and `tst_overviewlogic` (11); `tests/e2e/s7win.py`
+  and `test_s7_switcher` (6), `test_s7_overview` (6), `test_s7_monitors` (2), `test_s7_scratch`
+  (2), `test_s7_shots` (1), `test_s7_zbudgets` (2: budgets, clean log).
+
+**Found by the tests and fixed:**
+1. Shift+Tab reached the strip as Tab with Shift held (wtype): both are "previous".
+2. The first match was selected in `onQueryChanged`, while `filter` still held the previous
+   query's result: now on the filter's change (`_appliedQuery`).
+3. Hyprland 0.57 lists a client's special workspace without an id: every scratch window had
+   workspace −1, so the bar's scratch pill never showed and the switcher left the scratch
+   terminal out (shared fix in Hypr.qml; switcher.js takes −1 as a workspace when a record has
+   that id, which is Quickshell's id for a special workspace).
+
+**Numbers (nested, headless 1920 × 1080, 4 windows, warm opens):** overview first frame 1–2 ms
+after the open (budget 16.7), thumbnails 18–26 ms (budget 120).
+
+**Screenshots** (`tests/e2e/shots/`, 1920 × 1080, dark and light): `s7-switcher-*` (six cards,
+workspace badges, cover-fit thumbnails), `s7-overview-filter-*` ("build": two matches ringed,
+others dimmed, the first selected), `s7-overview-rename-*` (card 3's label a field with
+"Code"), `s7-overview-drag-*` (the lifted proxy over card 4, its windows dimmed),
+`s7-scratch-*` (ghostty floating 70 % × 60 %, 8 px under the bar, the bar's scratch pill).
+Compared with overview.md §1–§3: layout, sizes, rings and badges as specified. Ghostty shows its
+default dark colours in both modes (the test HOME has no terminal theme).
+
+How it was checked: `APTUS_PYTEST=… bash tests/run e2e`: unit 369 passed, QML 318 passed,
+qmllint 158 files 0 warnings, e2e 84 passed (all passed); `hyprctl configerrors` empty (checked
+in test_s7_switcher / scratch / zbudgets); the shell log clean apart from Quickshell's own
+screencopy warning on a resize and Qt's portal line (both listed in test_s7_zbudgets).
