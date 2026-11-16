@@ -317,6 +317,19 @@ Two behaviours of Quickshell 0.3.2's `ScreencopyView`:
   Quickshell's warnings. aptus restarts the capture when the window's size changes (the
   `Hypr.windows` record), once at once and then after `thumbRetryMs`.
 
+Wave-3 e2e (2026-11-16, nested, `WAYLAND_DEBUG=client` on the shell): a capture request
+(`capture_toplevel_with_wlr_toplevel_handle`) that reaches Hyprland 0.57.1 after its window went
+is dropped. `captureToplevel` returns before it creates the frame, and no `failed` is sent. When
+Quickshell later destroys that frame (on the handle's `closed`, or when the view's source
+changes), Hyprland answers `invalid object <frame>`. That is a fatal protocol error: the shell
+ends, and the supervisor starts it again. A live capture requests a frame on every paint, so
+closing a live-captured window crashed the shell 2 of 10 times, whether it was closed by a
+middle click in the overview or from outside with `hyprctl`. The overview now stops a window's
+capture before it closes the window (Ctrl+Delete, middle click): 0 of 40 crashes. A window that
+closes on its own while captured live can still hit the race (3 of 50 crashes when closed from
+outside). That needs a fix in Hyprland (create the frame, send `failed`) or in Quickshell;
+aptus cannot see the close coming.
+
 **Path:** live captures for ≤ `liveThumbMax` (10) windows on the monitor, created one turn after
 the overview's first frame. Above that, captured once on open and after a resize, with the
 selected window live (overview.md §2); the 1 s refresh of 11-roadmap is not used.
@@ -333,6 +346,16 @@ selected window live (overview.md §2); the 1 s refresh of 11-roadmap is not use
   selection; `Qt.callLater` before the dispatch does not help.
 - Fix (`Hypr.focusWindow`): remember the wanted window for 500 ms; the first focus change to
   another window in that time dispatches the focus once more. With it: 100 of 100.
+- Phase-7 review: the replay fires only for a focus change back to the window focused at the
+  dispatch (the release's refocus), so it cannot undo someone else's focus change.
+- Wave-3 e2e (2026-11-16): sometimes the release leaves no window focused, because Hyprland's
+  last window was closed in the overview meanwhile. Then socket2 sends only `activewindow>>,`.
+  This happened in 2 of 6 such runs, after `test_s4_spotlight` in 1 of 2 combined runs. A
+  closed window now leaves the MRU order, and "no window focused" also dispatches the focus
+  again: at once, and when the 500 ms end with still none. It does so only while the focused
+  monitor still shows the workspace it showed at the dispatch, so a user who moved on is not
+  pulled back (`hypr.js replayStep`). Probe loop: 18 of 18. Before the change, the "closed then
+  click" case failed 2 of 6.
 - The physical release (hold Alt, Tab twice, let go) is a manual check for Lenno (PHASES.md S7).
 
 **Path:** commit on the `Alt_L` release as designed; `Enter`, a click and `Esc` work as well. The
