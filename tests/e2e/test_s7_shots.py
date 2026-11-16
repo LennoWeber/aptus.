@@ -36,6 +36,10 @@ def test_screenshots_dark_and_light(nested: Nested) -> None:
                     ("shot4", "build-docs", a + 1), ("shot5", "music", a + 2), ("shot6", "chat", a + 2)]
             wins = [s7win.spawn(nested, n, t, ws, run) for (n, t, ws), run in zip(spec, show)]
             nested.hyprctl("dismissnotify")               # Hyprland's own start notice
+            # every window was on screen once (a kitty never shown has drawn nothing)
+            for ws in (a + 1, a + 2, a):
+                nested.hyprctl("dispatch", f'hl.dsp.focus({{ workspace = "{ws}" }})')
+                s7win.settle(0.8)
             nested.wait_for(lambda: {a, a + 1, a + 2} <= set(nested.state()["services"]["bar"]["strips"][OUT]), 5)
             for mode in ("dark", "light"):
                 assert nested.msg("theme", "mode", mode) == "ok"
@@ -94,7 +98,10 @@ def test_screenshots_dark_and_light(nested: Nested) -> None:
                 # the scratch terminal
                 nested.hyprctl("dispatch", TOGGLE)
                 nested.wait_for(lambda: scratch_client(nested), 15)
-                s7win.settle(1.5)
+                s7win.settle(1.0)
+                s7win.type_text(nested, " PS1='$ '; clear")    # no host name or path in the picture
+                nested.key("Return")
+                s7win.settle(0.8)
                 shot("scratch")
                 nested.hyprctl("dispatch", TOGGLE)
                 s7win.settle(0.5)

@@ -51,6 +51,12 @@ TestCase {
         // a window record whose workspace is unknown keeps its own monitor; duplicates once
         items = S.itemsFor([win("0x1", 9, 0, { monitor: "eDP-1" }), win("0x1", 9, 0, { monitor: "eDP-1" })], [], [], "eDP-1", "monitor");
         compare(addrs(items), ["0x1"]);
+        // Quickshell's id of a special workspace is -1; -1 without a record is "no workspace"
+        const scratch = [{ id: -1, name: "special:scratch", monitor: "DP-1", special: true }];
+        items = S.itemsFor([win("0x5", -1, 0)], scratch, [], "eDP-1", "monitor");
+        compare(items.length, 1);
+        compare(items[0].scratch, true);
+        compare(S.itemsFor([win("0x5", -1, 0)], [], [], "eDP-1", "all").length, 0);
         verify(!S.spansWorkspaces([item("0x1", "a", 1), item("0x2", "a", 1)]));
         verify(S.spansWorkspaces([item("0x1", "a", 1), item("0x2", "a", 2)]));
     }

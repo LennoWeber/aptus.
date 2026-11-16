@@ -44,7 +44,8 @@ def test_toggle_starts_ghostty_floating_below_the_bar(nested: Nested) -> None:
             w.focus()
             nested.shortcut("switcher-next")
             nested.wait_for(lambda: s7win.surface_open(nested, "switcher", OUT), 5)
-            assert c["address"] in s7win.switcher(nested)["items"]
+            sw = s7win.switcher(nested)
+            assert c["address"] in sw["items"] and sw["badges"]      # scratch counts as a workspace
             nested.key("Escape")
             nested.wait_for(lambda: not s7win.surface_open(nested, "switcher", OUT), 5)
             # a second toggle shows the same terminal (no second ghostty)

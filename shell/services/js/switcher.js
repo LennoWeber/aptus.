@@ -89,8 +89,11 @@ function itemsFor(windows, workspaces, focusOrder, monitor, scope) {
     var out = [], seen = {}
     for (var j = 0; j < windows.length; j++) {
         var w = windows[j]
-        if (!H.isAddress(w.address) || w.workspace === -1 || seen[w.address]) continue
+        if (!H.isAddress(w.address) || seen[w.address]) continue
+        // -1 is "no workspace", unless a record has that id: Quickshell gives a special
+        // workspace the id -1
         var ws = byId[w.workspace] || null
+        if (w.workspace === -1 && !ws) continue
         var special = ws ? !!ws.special : w.workspace < 0
         var scratch = special && !!ws && ws.name === H.SCRATCH
         if (special && !scratch) continue
