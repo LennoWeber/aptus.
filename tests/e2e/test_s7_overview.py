@@ -233,6 +233,7 @@ def test_closing_windows_and_the_click_on_the_dimmed_area(nested: Nested, stage:
     one = stage["wins"]["one"]
     s7win.settle(0.5)
     open_overview(nested)
+    fatal = s7win.shell_log(nested).count("fatal error")
     s7win.type_text(nested, "delta-x")
     nested.wait_for(lambda: ov(nested)["address"] == x.address, 3)
     s7win.chord(nested, ["ctrl"], "Delete")
@@ -246,7 +247,11 @@ def test_closing_windows_and_the_click_on_the_dimmed_area(nested: Nested, stage:
     s7win.click(nested, OUT, px, py, "mclick")
     nested.wait_for(lambda: y.client() is None, 5)
     s7win.settle(0.6)
-    # a click on a window goes to it
+    # their captures stopped before the close: no capture request for a window that went, which
+    # Hyprland 0.57.1 answers with a protocol error that ends the shell (P-09)
+    assert s7win.shell_log(nested).count("fatal error") == fatal
+    # a click on a window goes to it (when x or y was focused, the release leaves no window
+    # focused and Hypr's replay focuses it again: P-10)
     px, py = window_point(nested, stage["wins"]["two"], ov(nested)["cards"])
     s7win.click(nested, OUT, px, py)
     nested.wait_for(lambda: s7win.active(nested) == stage["wins"]["two"].address, 5)

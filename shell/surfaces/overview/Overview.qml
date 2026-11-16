@@ -121,6 +121,8 @@ Drawer {
     property bool _frameLogged: true
     property bool _thumbsLogged: true
     property var _thumbsArrived: ({})
+    // The windows closed from here since the open (address → true): their captures stopped.
+    property var _closing: ({})
     // Hypr.windows by address.
     readonly property var _windowByAddress: {
         const out = {};
@@ -218,9 +220,19 @@ Drawer {
         renaming = -1;
         field.forceFocus();
     }
-    // Ctrl+Delete, a middle click: close a window.
+    // Ctrl+Delete, a middle click: close a window. Its capture stops first: Hyprland 0.57.1
+    // never creates the frame of a capture request that arrives after its window went (no
+    // `failed` either), and Quickshell's later destroy of that frame is a fatal protocol error
+    // that ends the shell (wave-3 e2e, design/probes.md P-09). With the capture stopped no
+    // request for the window is sent after the close; its frame in flight was created while
+    // the window was mapped, so destroying it is fine. A window that stays (its app asks
+    // first) shows its icon until the next open.
     function _closeWindow(address: string): void {
-        if (address !== "") Hypr.closeWindow(address);
+        if (address === "") return;
+        const c = Object.assign({}, _closing);
+        c[address] = true;
+        _closing = c;
+        Hypr.closeWindow(address);
     }
     // The field's key filter: ← → ↑ ↓, Enter, Shift+Enter, F2, Ctrl+Delete and the digits (no
     // text typed) act on the overview; everything else types. True when taken.
@@ -296,7 +308,8 @@ Drawer {
         _frameLogged = false;
         _thumbsLogged = false;
         _thumbsArrived = {};
-        _focused = Hypr.activeWindow ? Hypr.activeWindow.address : (Hypr.focusOrder[0] || "");
+        _closing = {};
+        _focused =Hypr.activeWindow ? Hypr.activeWindow.address : (Hypr.focusOrder[0] || "");
         Hypr.refreshWindows();
         dropOut.stop();
         stageFade.stop();
@@ -551,6 +564,7 @@ Drawer {
                                       || ({ address: address, x: 0, y: 0, width: 0, height: 0, radius: 0, floating: false, fullscreen: false })
                                 window: root._windowByAddress[address] || ({})
                                 live: root.open && (root._live || selected)
+                                closing: !!root._closing[address]
                                 thumbShown: root._thumbShown
                                 selected: root.selection.address === address
                                 focused: address === root._focused
