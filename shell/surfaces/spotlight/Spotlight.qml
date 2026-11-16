@@ -487,12 +487,6 @@ NotchMode {
         running: true
         onTriggered: root._grown = true
     }
-    Timer {
-        // the emoji list loads after the open choreography (or at once on the first `:`)
-        interval: 400
-        running: true
-        onTriggered: EmojiData.load()
-    }
     Connections {
         target: Calc
         function onAnswered(answer: var): void {
@@ -656,5 +650,6 @@ NotchMode {
         }
         Clipboard.watching = false;
         Files.search("", SpotlightState.lastSeq);
+        SpotlightState.collectSoon();
     }
 }

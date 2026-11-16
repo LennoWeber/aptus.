@@ -88,13 +88,26 @@ Item {
                 size: root._t.rowIconSize
             }
         }
-        Glyph {
-            anchors.centerIn: parent
-            visible: root._glyph !== "" && (root.confirming || root.row.icon === "") && root.row.emoji === "" && root.row.swatch === ""
-            name: root._glyph
-            size: Tokens.glyphHeader
-            on: root.selected
-            colour: root.confirming ? Tokens.crit : (root._selectable ? (root.selected ? Tokens.inkMain : Tokens.inkSec) : Tokens.inkMeta)
+        // 03 §8: the selected row's glyph turns FILL 1. Two faces with a fixed FILL cross-fade (the
+        // P-17 fallback) instead of one animating the axis: every in-between FILL value is another
+        // font instance, and those paged most of the 15 MB icon font into the shell (S4 phase 7).
+        property real fill: root.selected ? 1 : 0
+        Behavior on fill {
+            enabled: !Motion.reduced
+            StandardAnimation { duration: Motion.ms("small", !root.selected) }
+        }
+        Repeater {
+            model: root._glyph !== "" && (root.confirming || root.row.icon === "") && root.row.emoji === "" && root.row.swatch === "" ? 2 : 0
+            Glyph {
+                required property int index
+                anchors.centerIn: parent
+                opacity: index === 1 ? lead.fill : 1 - lead.fill
+                visible: opacity > 0
+                name: root._glyph
+                size: Tokens.glyphHeader
+                on: index === 1
+                colour: root.confirming ? Tokens.crit : (root._selectable ? (root.selected ? Tokens.inkMain : Tokens.inkSec) : Tokens.inkMeta)
+            }
         }
         Text {
             anchors.centerIn: parent

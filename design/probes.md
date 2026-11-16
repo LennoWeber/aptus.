@@ -265,6 +265,14 @@ once is far more than the shell ever does (one glyph per state change).
 cross-fade fallback is not needed. (A probe note: inside a `Text`, `font` names the Text's own font
 property, so a `FontLoader` must not have the id `font`.)
 
+**Later finding (S4, 2026-11-16): memory.** Every in-between axis value is a font instance of its
+own, and each new instance pages more of the 15 MB font into the shell: Spotlight's selected-row
+glyph (FILL 0 → 1 on every selection move) took the font from 2.4 to 15.2 MB resident, and the
+shell to 260 MB after one search instead of 241–243 MB (nested, `/proc/<pid>/smaps`); FILL
+quantised to quarters still paged 8.6 MB, two fixed faces 4.9–6.1 MB. Spotlight's rows therefore use the cross-fade (two
+`Glyph`s with FILL 0 and 1, opacity over `small`). `Glyph.qml` itself still animates the axes for
+the rare single-glyph state changes; a surface that animates FILL often uses the cross-fade.
+
 ## P-20 · aptus owns `org.freedesktop.Notifications` — **pass** (2026-11-09, nested)
 
 - Activatable services on this machine (read only): only

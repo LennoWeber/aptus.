@@ -4,6 +4,7 @@ pragma Singleton
 // the instance (the last open's timings stay readable after close).
 import QtQuick
 import Quickshell
+import qs.core
 
 Singleton {
     id: root
@@ -45,6 +46,19 @@ Singleton {
         pointerX = x;
         pointerY = y;
         return moved;
+    }
+    // After a close: collect the closed Spotlight's garbage while nothing is typed (left alone,
+    // the next open collects it between keystrokes, 07 §12) and keep the JS heap small (S4
+    // phase 7: about 3 MB less RSS after searches, and no growth from one search to the next).
+    function collectSoon(): void { collector.restart(); }
+    readonly property Timer _collector: Timer {
+        id: collector
+        interval: Tokens.surfaces.spotlight.collectAfterCloseMs
+        onTriggered: {
+            const t0 = Date.now();
+            gc();
+            Log.debug("spotlight", "gc after close: " + (Date.now() - t0) + " ms");
+        }
     }
     // The summary as one object (`shell state`: Ipc.serviceSummary's "spotlight").
     function summary(): var {
