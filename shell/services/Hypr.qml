@@ -68,11 +68,13 @@ Singleton {
     // Focus a window by address (the away catcher's focus replay, Switcher, Overview).
     // S7: a focus dispatched while the shell layer still holds the keyboard (the surface was just
     // closed, its layer not yet committed without it) is refused, and the release then refocuses
-    // the window focused before; the first focus change to another window within a moment
-    // dispatches the focus once more (P-10, design/probes.md).
+    // the window focused before; a focus change back to exactly that window within a moment
+    // dispatches the focus once more (P-10, design/probes.md). Any other focus change ends the
+    // replay (the user, or the wanted window itself).
     function focusWindow(address: string): void {
         if (!address) return;
         _wantFocus = address;
+        _replayFrom = _focusOrder[0] || "";
         focusReplay.restart();
         dispatch(`hl.dsp.focus({ window = "address:${address}" })`);
     }
@@ -211,10 +213,11 @@ Singleton {
         const a = H.address(address);
         if (!H.isAddress(a)) return;                            // "": no window is focused
         if (_wantFocus !== "" && focusReplay.running) {
-            const want = _wantFocus;
+            const want = _wantFocus, from = _replayFrom;
             _wantFocus = "";
+            _replayFrom = "";
             focusReplay.stop();
-            if (a !== want) dispatch(`hl.dsp.focus({ window = "address:${want}" })`);
+            if (a !== want && a === from) dispatch(`hl.dsp.focus({ window = "address:${want}" })`);
         }
         _focusOrder = H.bumpFocus(_focusOrder, a);
         if (urgent.indexOf(a) >= 0) urgent = urgent.filter(x => x !== a);
@@ -370,11 +373,14 @@ Singleton {
             }
         }
     }
-    // S7: the window focusWindow() asked for, while focusReplay runs (a focus change to another
-    // window in that time is the layer release's refocus: focus again).
+    // S7: the window focusWindow() asked for and the one focused then, while focusReplay runs (a
+    // focus change back to that one in that time is the layer release's refocus: focus again).
     property string _wantFocus: ""
+    property string _replayFrom: ""
     Timer {
         id: focusReplay
+        // the layer's release follows the close within a few frames (P-10); a protocol
+        // timeout like the other services' timers, not a motion duration
         interval: 500
         onTriggered: root._wantFocus = ""
     }
