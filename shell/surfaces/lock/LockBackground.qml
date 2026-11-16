@@ -17,4 +17,8 @@ Item {
     property real blurRadius: 0
     // The scrim's share (0 → 1 with the blur).
     property real dim: 1
+
+    // TODO(phase): content: the wallpaper Image (PreserveAspectCrop) under a MultiEffect blur
+    // (blurMax from catalogue lock.blur), the frozen Image on top at frozenShare, the scrim
+    // (Tokens.scrim) at `dim`.
 }

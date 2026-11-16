@@ -24,4 +24,9 @@ NotchMode {
     function _step(event: var): void { throw new Error("not implemented"); }
     // Run an act: close the sheet, then lock / suspend / start the graceful end.
     function _act(act: string): void { throw new Error("not implemented"); }
+
+    // TODO(phase): scrim: true; bulge surfaces.session sheetWidth × sheetHeight; tiles from
+    // S.tiles(power.allowSuspend); a row of SessionTile; the line (sheetLine, or armedLine while
+    // armed) in ink.meta; Keys → _step; the countdown NumberAnimation over sessionRing.countdown →
+    // elapsed; /proc/uptime read on open; keys for the "?" overlay.
 }

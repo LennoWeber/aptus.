@@ -28,4 +28,8 @@ Item {
     function forceFocus(): void { throw new Error("not implemented"); }
     // Empty the field (after an answer; it keeps the keyboard).
     function clear(): void { throw new Error("not implemented"); }
+
+    // TODO(phase): content: Field (password, placeholder "Password for <user>", sunken, radius
+    // pillRadius) with the end glyph (lock / fingerprint / check); the shake on wrongCount
+    // (catalogue lock.shake × shakeCount over shakeMs) and clear; Enter → submitted.
 }

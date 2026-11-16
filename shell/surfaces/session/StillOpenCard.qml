@@ -16,4 +16,8 @@ NotchCard {
 
     // Press a button: 0 Show (Session.showStillOpen), 1 Close anyway, 2 Cancel.
     function _press(index: int): void { throw new Error("not implemented"); }
+
+    // TODO(phase): content: the text (payload.text), three Buttons (Close anyway in the risk
+    // style), the focused one ringed; a key item with the focus: ← → Tab Shift+Tab, Enter, Esc;
+    // `replying` turned on after creation so the Notch hands the card the keyboard.
 }

@@ -25,7 +25,12 @@ Singleton {
     property real _dimFrom: -1
 
     // Keep awake (Deck tile, Spotlight Caffeine).
+    // TODO(phase): set keepAwake, start/stop the `systemd-inhibit --what=idle` child, _retime().
     function setKeepAwake(on: bool): void { Log.info("service.idle", "setKeepAwake: not available yet"); }
+
+    // TODO(phase): children: four IdleMonitors (respectInhibitors, timeouts from `timers`, enabled
+    // when > 0; isIdle → _dim/_undim, Session.lock, _screenOff/_screenOn), the idle inhibitor Run,
+    // Connections (Config idle.*, Session.locked, Session.testConfig) → _retime.
 
     // Recompute `timers` (settings, the test override, locked, Keep awake).
     function _retime(): void { throw new Error("not implemented"); }

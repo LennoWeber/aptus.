@@ -29,4 +29,11 @@ Item {
 
     // Give the pill the keyboard (the primary surface, at once and whenever it becomes primary).
     function focusPill(): void { throw new Error("not implemented"); }
+
+    // TODO(phase): content: LockBackground (frozen → wallpaper 0 → lockFadeMs), the clock and date
+    // (display size by monitor height, rising clockRise from clockDelay to clockFadeEndMs), on
+    // primary: LockPill at pillTopFraction (from fieldDelay), the PAM line, "Caps Lock is on"
+    // (Hypr.capsLock), LockStatus, the OSD (SurfaceManager.monitorState passiveTop kind osd);
+    // the unlock fade (_out) and contentGone; the content in a Loader with a built-in fallback
+    // pill when it fails (testConfig.brokenContent forces it under APTUS_TEST).
 }

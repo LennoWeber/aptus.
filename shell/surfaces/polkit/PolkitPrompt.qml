@@ -26,4 +26,10 @@ NotchMode {
     function back(): bool { throw new Error("not implemented"); }
     // Authenticate / Enter: the field's text to the flow.
     function _submit(): void { throw new Error("not implemented"); }
+
+    // TODO(phase): scrim: true; bulge surfaces.polkit width × the content's height; the icon
+    // (flow.iconName, else shield), message, the meta line with Details ›, the details (action id,
+    // program), Segmented for several identities, the password Field (placeholder from
+    // flow.inputPrompt or "Password for <user>"), the supplementary message, Cancel and
+    // Authenticate; the shake on wrongCount; the field takes the keyboard on open.
 }

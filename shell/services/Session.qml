@@ -23,6 +23,7 @@ Singleton {
     property bool veilFade: true
     // The session is locked or about to be (from the request until the lock is released): the
     // surface manager refuses opens, the idle timers switch to lockedScreenOff.
+    // TODO(phase): bind to S.isLocked(lockPhase) (shell.qml binds SurfaceManager.locked to it).
     property bool locked: false
     // The compositor confirmed the lock (WlSessionLock.secure, reported by Lock).
     property bool secure: false
@@ -30,8 +31,10 @@ Singleton {
     property bool _markerAtStart: false
     // The lock screen exists: `session lock` answers "ok" (Ipc), not the error that makes the
     // bind fall back to hyprlock.
+    // TODO(phase): true (false only while the phase is "fallback": hyprlock holds the session).
     readonly property bool canLock: false
     // Reboot and power off arrive with S6; until then Ipc answers "error: … is not available yet".
+    // TODO(phase): true; the comment goes.
     readonly property bool canPower: false
 
     // ── Authentication ──
@@ -84,18 +87,29 @@ Singleton {
     property var testConfig: ({})
 
     // Lock now (Super+L, IPC, idle, lid).
+    // TODO(phase): _applyLock({ kind: "request", instant: _markerAtStart && first lock, screens }).
     function lock(): void { Log.info("service.session", "lock: not available yet"); }
     // The graceful logout of surfaces/session.md §3, without the countdown when called from a key.
     // Until S6: a plain Hyprland exit (what Super+M did before install.sh took the chord); the
     // guard releases the lease at exit either way (§3 step 4).
+    // TODO(phase): _startEnd("logout"); the comment's "until S6" part goes.
     function logout(): void {
         Log.info("service.session", "logout: plain Hyprland exit (the graceful logout arrives with S6)");
         Hyprland.dispatch("hl.dsp.exit()");
     }
+    // TODO(phase): reboot/poweroff → _startEnd; suspend → only with power.allowSuspend: lock, then
+    // systemctl suspend once secure (no window closing).
     function reboot(): void { Log.info("service.session", "reboot: not available yet"); }
     function poweroff(): void { Log.info("service.session", "poweroff: not available yet"); }
     // Only while power.allowSuspend.
     function suspend(): void { Log.info("service.session", "suspend: not available yet"); }
+
+    // TODO(phase): children: PamContext (production service hyprlock in /etc/pam.d; APTUS_TEST:
+    // the test stack), Runs (fprintd-list, fprintd-verify, hyprlock, aptus lid, aptus-session
+    // stop, systemctl, the sleep delay inhibitor), the logind monitor Process, FileViews (marker at
+    // start, session.json under test), timers (capture, handover, close timeout), the PolkitAgent
+    // (LazyLoader, never under APTUS_TEST) or the double, Connections (Hypr.windows during the end,
+    // Config power.lidAction, SurfaceManager surfaceClosed during "surfaces").
 
     // ── The lock ──
     // Lock reports what happened (session.js lock event: captured, captureTimeout is Session's own,

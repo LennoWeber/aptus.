@@ -3820,3 +3820,34 @@ failure; texts); `test_lid.py`, `test_lid_session.py`; e2e `test_s6_lock.py`, `t
 
 **Checked.** `tests/lint.sh` 187 files, 0 warnings; `s6env.py` parses.
 
+### Phase 4 · TODO markers (2026-11-16)
+
+**What.** `TODO(phase)` markers (22) at every place of the owned code that changes: Session's
+`locked`, `canLock`, `canPower`, the stub bodies of lock / logout / reboot / poweroff / suspend
+and its children (PAM, the Runs, the logind monitor, FileViews, timers, the polkit agent or its
+double, Connections); Idle's `setKeepAwake` and children (IdleMonitors, the inhibitor child,
+Connections); Lock's children (freeze windows, WlSessionLock and its surfaces, veils, dim
+overlays, Keep awake); the content of LockBackground, LockSurface (incl. the fail-closed fallback
+pill), LockPill, LockStatus, FreezeWindow, Veil, DimOverlay, KeepAwake, SessionSheet, SessionTile,
+StillOpenCard and PolkitPrompt.
+
+**Shared change points** (not marked in the shared files: a marker there would be a shared change
+of its own and collide with the parallel S5 worktree; each becomes one `S6 shared:` commit in
+phase 7):
+
+| File | Change |
+|---|---|
+| `shell/services/Hypr.qml` | `capsLock` (set by `showCapsLock(on)`; first value from the devices JSON `_loadLayouts` already reads: the main keyboard's `capsLock`) |
+| `shell/surfaces/notch/Notch.qml` | `readonly property bool scrim`: the current mode layer's content asks for it (`scrim === true`) |
+| `shell/windows/MonitorShell.qml` | `Scrim { anchors.fill: parent; shown: notch.scrim }` between the bar and the notch (M-27) |
+| `shell/registry/Ipc.qml` | `session: Session.summary()`, `idle: Idle.summary()` in `serviceSummary` |
+| `shell/registry/Shortcuts.qml` | `session` out of `notBuilt` |
+| `theme/tokens.json` (+ the QML mock copy via mkmock) | `surfaces.lock.captureMaxWaitMs`, `secureTimeoutMs`, `fingerprintTries`, `bottomInset`, `messageGap`; `surfaces.polkit` heights |
+| `lib/aptus/lid/__init__.py`, `lib/aptus/cli.py` | the `aptus-lid` unit: `start`, `stop`, `status`, `aptus lid …` (isolation; with `tests/unit/test_lid.py`) |
+| `lib/aptus/session.py` | `lid_step` after the guard when `power.lidAction = lock` (isolation; `tests/unit/test_lid_session.py`) |
+| `shell/services/Session.qml` `_release` | `aptus-session stop` (isolation; its own commit; the base body logs that the guard releases at exit and answers `released`) |
+| `theme/templates/hyprlock/hyprlock.conf`, `tests/golden/*/hyprlock/hyprlock.conf` | the fallback in the lock's layout and words |
+| `design/surfaces/session.md`, `design/07-architecture.md`, `design/probes.md` | P-12/14/18/19/22 results; the fingerprint path with `pam_fprintd` in the stack; polkit while locked; the sleep inhibitor in both lid modes |
+
+**Checked.** `tests/lint.sh` 187 files, 0 warnings.
+

@@ -32,4 +32,11 @@ Scope {
     function _freeImages(): void { throw new Error("not implemented"); }
     // The names of the current screens.
     function _screenNames(): var { throw new Error("not implemented"); }
+
+    // TODO(phase): children: Variants of FreezeWindow while Session.lockPhase is "capturing";
+    // WlSessionLock (locked: S.holdsLock(phase); surface: WlSessionLockSurface with LockSurface,
+    // primary = SurfaceManager.activeMonitor; secure/locked changes → Session.lockEvent);
+    // Variants of Veil in unlocking/veil; Variants of DimOverlay while Idle.dimmed on monitors
+    // other than Session.internalMonitor(); a LazyLoader of KeepAwake while Idle.keepAwake;
+    // Connections to Session for freeImages.
 }

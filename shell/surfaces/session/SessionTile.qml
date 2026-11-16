@@ -18,4 +18,8 @@ Item {
 
     // A click on the tile.
     signal activated()
+
+    // TODO(phase): content: raised rectangle tileWidth × tileHeight, radius tileRadius, the
+    // selected focus ring, the glyph (a Ring around it while armed), the label (armedLabel while
+    // armed), the Keycap; hover wash; click → activated.
 }

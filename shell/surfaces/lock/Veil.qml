@@ -22,4 +22,9 @@ PanelWindow {
     signal ready(string monitor)
     // The fade ended.
     signal faded(string monitor)
+
+    // TODO(phase): window: Overlay layer, namespace aptus-veil, exclusion ignore, no keyboard, an
+    // empty input mask; content: LockBackground (frozen ""), opacity 1 − _progress, blur
+    // lock.blur × (1 − _progress); the first frameSwapped → ready; `fading` animates _progress
+    // over catalogue lock.veilFade on the exit curve → faded.
 }

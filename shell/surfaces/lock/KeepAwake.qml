@@ -6,4 +6,7 @@ import Quickshell
 
 PanelWindow {
     id: root
+
+    // TODO(phase): window: Background layer, namespace aptus-awake, 1 × 1, exclusion ignore, no
+    // keyboard, an empty input mask, transparent; an IdleInhibitor { window: root; enabled: true }.
 }

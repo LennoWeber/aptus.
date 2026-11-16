@@ -12,4 +12,8 @@ PanelWindow {
     required property ShellScreen modelData
     // Idle.dimmed.
     property bool shown: false
+
+    // TODO(phase): window: Overlay layer, namespace aptus-dim, exclusion ignore, no keyboard, an
+    // empty input mask; a Rectangle in the shadow role at idleExternalDimAlpha whose opacity
+    // follows `shown` (idleDimMs in, idleRestoreMs out).
 }

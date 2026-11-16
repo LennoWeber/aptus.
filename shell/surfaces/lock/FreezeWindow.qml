@@ -19,4 +19,8 @@ PanelWindow {
 
     // The ScreencopyView has its frame: grab it once.
     function _grab(): void { throw new Error("not implemented"); }
+
+    // TODO(phase): window: screen modelData, Overlay layer, namespace aptus-freeze, exclusion
+    // ignore, no keyboard, an empty input mask, transparent; content: a ScreencopyView of the
+    // screen (live: false) filling it; hasContent → _grab.
 }
