@@ -21,6 +21,9 @@ Item {
     property real maxWidth: 0
     // 0 → 1 during the session intro (M-01: pills stagger in 30 ms apart).
     property real introProgress: 1
+    // S7 (M-14): the overview is loaded and its cards stand where the pills are: the pills and
+    // the capsule hide (geometry kept, so pillRects stays valid).
+    property bool lent: false
 
     // Icon collapse (bar.js collapseLevel): 0 icons on every pill, 1 numbers on the inactive
     // pills, 2 numbers only.
@@ -174,6 +177,7 @@ Item {
             width: pillRow.implicitWidth
             height: Tokens.surfaces.bar.pillHeight
             anchors.verticalCenter: parent.verticalCenter
+            opacity: root.lent ? 0 : 1
             // the accent capsule under the active pill (M-02)
             Rectangle {
                 visible: root._lastActive >= 0

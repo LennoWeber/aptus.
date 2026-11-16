@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Io
 import qs.core
 import qs.services
+import qs.surfaces.overview
 import "../core/js/config.js" as ConfigLib
 
 Scope {
@@ -37,7 +38,10 @@ Scope {
             progress: { items: Progress.items.map(i => ({ id: i.id, fraction: i.fraction, cancellable: i.cancellable })) },
             media: { players: Media.players.length, active: Media.active ? Media.active.dbusName : "" },
             privacy: { mic: Privacy.mic.length, camera: Privacy.camera.length, screencast: Privacy.screencast },
-            bar: { strips: Hypr.monitors.reduce((o, m) => { o[m.name] = Hypr.stripFor(m.name).pills.map(p => p.id); return o; }, {}) }
+            bar: { strips: Hypr.monitors.reduce((o, m) => { o[m.name] = Hypr.stripFor(m.name).pills.map(p => p.id); return o; }, {}) },
+            // S7: the switcher's state and what each monitor's overview shows (the e2e tests)
+            switcher: Switcher.summary(),
+            overview: OverviewState.monitors
         };
     }
     // The answer of a service's IPC functions until its stage fills it (07 §7: never an empty answer).

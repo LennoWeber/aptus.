@@ -184,6 +184,15 @@ Item {
             compare(editSpy.count, 2);
             keyClick(Qt.Key_Backspace, Qt.ControlModifier);
             compare(field.text, "");
+            // keyFilter (S7): a taken key does not type, the others do
+            let seen = [];
+            field.keyFilter = event => { seen.push(event.key); return event.key === Qt.Key_1; };
+            keyClick(Qt.Key_1);
+            keyClick(Qt.Key_Y);
+            compare(field.text, "y");
+            compare(seen, [Qt.Key_1, Qt.Key_Y]);
+            field.keyFilter = null;
+            field.clear();
         }
         function test_slider() {
             compare(slider._glyph, "c");

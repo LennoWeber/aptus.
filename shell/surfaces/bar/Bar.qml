@@ -21,6 +21,8 @@ Item {
     })
     // How far the frame is slid out under a fullscreen window (Frame.hide, M-31); the bar follows.
     property real hide: 0
+    // S7 (M-14): the workspace pills are lent to the overview (its cards stand in their place).
+    property bool pillsLent: false
 
     // Quiet bar (M-31b, Focus.quietBar): title, tray, date and non-critical status collapse.
     // TODO(S8): the hover reveal, together with M-31b's fade and collapse (`small`) of the title,
@@ -66,6 +68,7 @@ Item {
             maxWidth: root.width * Tokens.surfaces.bar.stripMaxWidthFraction
             showIcons: !!Config.get("bar.workspaces.icons")
             introProgress: root.introProgress
+            lent: root.pillsLent
         }
         ActiveWindow {
             anchors.verticalCenter: parent.verticalCenter

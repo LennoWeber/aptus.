@@ -124,6 +124,7 @@ Scope {
                 introProgress: root.introProgress
                 notchWidth: notch.restWidth
                 hide: frame.hide
+                pillsLent: overview.item !== null
             }
             // The input part of the bar band; under a fullscreen window only a 2 px strip, and a
             // 400 ms push against it brings the bar back (M-31, catalogue fullscreen.hotEdgePush).

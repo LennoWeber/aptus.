@@ -55,6 +55,8 @@ Singleton {
 
     // Window addresses, most recently focused first (MRU app order on the pills).
     property var _focusOrder: []
+    // S7: the same MRU order for the switcher (read-only outside).
+    readonly property var focusOrder: _focusOrder
     // Urgent workspaces already told about with a toast (once per urgency).
     property var _urgentToasted: ({})
 
@@ -64,8 +66,17 @@ Singleton {
         Hyprland.dispatch(lua);
     }
     // Focus a window by address (the away catcher's focus replay, Switcher, Overview).
+    // S7: a focus dispatched while the shell layer still holds the keyboard (the surface was just
+    // closed, its layer not yet committed without it) is refused, and the release then refocuses
+    // the window focused before; a focus change back to exactly that window within a moment
+    // dispatches the focus once more (P-10, design/probes.md). Any other focus change ends the
+    // replay (the user, or the wanted window itself).
     function focusWindow(address: string): void {
-        if (address) dispatch(`hl.dsp.focus({ window = "address:${address}" })`);
+        if (!address) return;
+        _wantFocus = address;
+        _replayFrom = _focusOrder[0] || "";
+        focusReplay.restart();
+        dispatch(`hl.dsp.focus({ window = "address:${address}" })`);
     }
     // The topmost mapped window under a monitor-local point, or null (away catcher).
     function windowAt(monitor: string, x: real, y: real): var {
@@ -99,7 +110,8 @@ Singleton {
     }
     function focusWorkspace(workspace: string): void { dispatch(`hl.dsp.focus({ workspace = ${JSON.stringify(workspace)} })`); }
     function renameWorkspace(id: int, name: string): void {
-        dispatch(`hl.dsp.workspace.rename({ id = ${id}, name = ${JSON.stringify(name)} })`);
+        // Hyprland 0.57 names the field `workspace` ("'workspace' is required" for `id`; S7 P-09).
+        dispatch(`hl.dsp.workspace.rename({ workspace = ${id}, name = ${JSON.stringify(name)} })`);
     }
     // hyprctl reload (Spotlight "Reload Hyprland").
     function reload(): void { dispatch("hl.dsp.reload_config()"); }
@@ -137,6 +149,18 @@ Singleton {
     function moveToMonitor(address: string, monitor: string): void {
         dispatch(`hl.dsp.window.move(${_target(address, `monitor = ${JSON.stringify(monitor)}, follow = false`)})`);
     }
+    // S7: the HyprlandToplevel of a window address (ScreencopyView's captureSource is its
+    // `wayland`), or null.
+    function toplevel(address: string): var {
+        const bare = String(address || "").replace(/^0x/, "");
+        if (bare === "") return null;
+        for (const t of Hyprland.toplevels.values) if (t.address === bare) return t;
+        return null;
+    }
+    // S7: refresh the toplevels once (the overview opening: `hyprctl clients`, overview.md §2 Data).
+    function refreshWindows(): void { _refresh(["toplevels"]); }
+    // S7: focus a monitor (the overview's "N matches on <monitor>" jump).
+    function focusMonitor(name: string): void { dispatch(`hl.dsp.focus({ monitor = ${JSON.stringify(name)} })`); }
     // The scratch pill (bar.md §3): show or hide special:scratch on the focused monitor.
     function toggleScratch(): void { dispatch(`hl.dsp.workspace.toggle_special("scratch")`); }
     // The window of an app (a toast without a default action focuses it, notch.md §6): by the
@@ -188,6 +212,13 @@ Singleton {
     function _onActiveWindow(address: string): void {
         const a = H.address(address);
         if (!H.isAddress(a)) return;                            // "": no window is focused
+        if (_wantFocus !== "" && focusReplay.running) {
+            const want = _wantFocus, from = _replayFrom;
+            _wantFocus = "";
+            _replayFrom = "";
+            focusReplay.stop();
+            if (a !== want && a === from) dispatch(`hl.dsp.focus({ window = "address:${want}" })`);
+        }
         _focusOrder = H.bumpFocus(_focusOrder, a);
         if (urgent.indexOf(a) >= 0) urgent = urgent.filter(x => x !== a);
     }
@@ -257,6 +288,15 @@ Singleton {
         } catch (e) { Log.warn("service.hypr", "workspaces.json: " + e); }
     }
 
+    // S7: the id of a client's `workspace` object, -1 none. Hyprland 0.57 lists a special
+    // workspace there without an id ({ name: "special:scratch", type: "special" }): its id is
+    // looked up by name (else the window counted for no workspace: no scratch pill, no badge).
+    function _workspaceId(ws: var): int {
+        if (!ws) return -1;
+        if (ws.id !== undefined) return ws.id;
+        const w = Hyprland.workspaces.values.find(x => x.name === ws.name);
+        return w ? w.id : -1;
+    }
     // A toplevel as the plain record above (from lastIpcObject; fresh after refreshToplevels).
     function _client(t: var): var {
         const o = t.lastIpcObject || {};
@@ -264,7 +304,7 @@ Singleton {
         const mon = Hyprland.monitors.values.find(m => m.id === o.monitor);
         return {
             address: o.address || (t.address ? "0x" + t.address : ""), "class": o["class"] || "", title: t.title || o.title || "",
-            monitor: mon ? mon.name : "", workspace: o.workspace ? o.workspace.id : -1,
+            monitor: mon ? mon.name : "", workspace: _workspaceId(o.workspace),
             x: at[0], y: at[1], width: size[0], height: size[1], floating: !!o.floating, pinned: !!o.pinned,
             fullscreen: (o.fullscreen || 0) > 0, hidden: !!o.hidden, focusHistoryId: o.focusHistoryID === undefined ? 99 : o.focusHistoryID
         };
@@ -332,6 +372,17 @@ Singleton {
                 rebuildTimer.restart();
             }
         }
+    }
+    // S7: the window focusWindow() asked for and the one focused then, while focusReplay runs (a
+    // focus change back to that one in that time is the layer release's refocus: focus again).
+    property string _wantFocus: ""
+    property string _replayFrom: ""
+    Timer {
+        id: focusReplay
+        // the layer's release follows the close within a few frames (P-10); a protocol
+        // timeout like the other services' timers, not a motion duration
+        interval: 500
+        onTriggered: root._wantFocus = ""
     }
     // One rebuild per burst: refreshes land as lastIpcObject changes of many objects.
     Timer {

@@ -119,8 +119,8 @@ class Nested:
                 shutil.rmtree(runtime, ignore_errors=True)
 
     def hyprctl(self, *args: str, as_json: bool = False) -> Any:
-        if not self.signature:
-            raise RuntimeError("no nested signature")
+        if not self.signature or self.signature == real_signature():
+            raise RuntimeError("no nested signature: refusing to talk to the real session")
         cmd = ["hyprctl", "-i", self.signature, *args] + (["-j"] if as_json else [])
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout
         if as_json:
@@ -164,7 +164,7 @@ class Nested:
 
     def vpointer(self, *args: object) -> None:
         """vpointer.py (zwlr_virtual_pointer_v1) on the nested socket: a command and its numbers."""
-        if not self.wayland_display:
+        if not self.wayland_display or self.wayland_display == os.environ.get("WAYLAND_DISPLAY"):
             raise RuntimeError("no nested display: refusing to point into the real session")
         runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
         subprocess.run(["python3", "-I", str(Path(__file__).with_name("vpointer.py")),
@@ -185,6 +185,8 @@ class Nested:
 
     def screenshot(self, path: Path) -> Path:
         """grim of the nested output (WAYLAND_DISPLAY = the nested socket)."""
+        if not self.wayland_display or self.wayland_display == os.environ.get("WAYLAND_DISPLAY"):
+            raise RuntimeError("no nested display: refusing to capture the real session")
         env = dict(os.environ, WAYLAND_DISPLAY=self.wayland_display)
         subprocess.run(["grim", str(path)], env=env, check=True, timeout=10)
         return path

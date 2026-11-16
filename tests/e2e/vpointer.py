@@ -6,6 +6,7 @@ Usage: vpointer.py <wayland-socket> click X Y [W H]    (absolute, in output pixe
        vpointer.py <wayland-socket> mclick X Y [W H]   (the middle button)
        vpointer.py <wayland-socket> wheel X Y W H N    (N wheel notches: < 0 up, > 0 down)
        vpointer.py <wayland-socket> move X Y [W H]
+       vpointer.py <wayland-socket> drag X0 Y0 X1 Y1 W H [HOLD_MS]   (press, move in steps, hold, release)
 Only ever point it at a nested compositor's socket.
 """
 import os
@@ -57,8 +58,13 @@ def main():
     if not sock.startswith("/"):
         sock = os.path.join(os.environ["XDG_RUNTIME_DIR"], sock)
     cmd, x, y = sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
-    w = int(sys.argv[5]) if len(sys.argv) > 5 else 1920
-    h = int(sys.argv[6]) if len(sys.argv) > 6 else 1080
+    if cmd == "drag":
+        x1, y1 = int(sys.argv[5]), int(sys.argv[6])
+        w, h = int(sys.argv[7]), int(sys.argv[8])
+        hold = int(sys.argv[9]) / 1000 if len(sys.argv) > 9 else 0.0
+    else:
+        w = int(sys.argv[5]) if len(sys.argv) > 5 else 1920
+        h = int(sys.argv[6]) if len(sys.argv) > 6 else 1080
     c = Wire(sock)
     registry = c.new_id()
     c.send(1, 1, struct.pack("<I", registry))          # wl_display.get_registry
@@ -91,6 +97,21 @@ def main():
             c.send(ptr, 7, struct.pack("<IIii", tt, 0, step * 15 * 256, step))  # axis_discrete(vertical, 15.0, ±1)
             c.send(ptr, 4, struct.pack("<I", tt))
             time.sleep(0.03)
+    if cmd == "drag":
+        time.sleep(0.05)
+        c.send(ptr, 2, struct.pack("<III", t + 50, 0x110, 1))     # BTN_LEFT pressed
+        c.send(ptr, 4, struct.pack("<I", t + 50))
+        steps = 20
+        for i in range(1, steps + 1):
+            time.sleep(0.02)
+            tt = t + 50 + 20 * i
+            px, py = x + (x1 - x) * i // steps, y + (y1 - y) * i // steps
+            c.send(ptr, 1, struct.pack("<IIIII", tt, px, py, w, h))
+            c.send(ptr, 4, struct.pack("<I", tt))
+        time.sleep(hold)
+        tt = t + 100 + 20 * steps + int(hold * 1000)
+        c.send(ptr, 2, struct.pack("<III", tt, 0x110, 0))         # released
+        c.send(ptr, 4, struct.pack("<I", tt))
     if cmd in ("click", "rclick", "mclick"):
         btn = {"click": 0x110, "rclick": 0x111, "mclick": 0x112}[cmd]  # BTN_LEFT / BTN_RIGHT / BTN_MIDDLE
         time.sleep(0.05)

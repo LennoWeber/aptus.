@@ -192,13 +192,17 @@ function wheelSteps(carry, delta) {
 // Wave-2 review: bring a ListModel of { wsId } rows to `ids` in place (the strip's pills keep
 // their delegates, so a record update reaches the existing pill: the urgent nudge, hover and
 // tooltip survive a rebuild). Rows whose id left are removed, the others moved, new ones inserted.
-function syncIds(model, ids) {
+// S7: `key` names the row's id role (default "wsId"; the switcher's rows use "address").
+function syncIds(model, ids, key) {
     invariant(model && Array.isArray(ids), "syncIds without a model or ids")
-    for (var i = model.count - 1; i >= 0; i--) if (ids.indexOf(model.get(i).wsId) < 0) model.remove(i, 1)
+    var role = key || "wsId"
+    for (var i = model.count - 1; i >= 0; i--) if (ids.indexOf(model.get(i)[role]) < 0) model.remove(i, 1)
     for (var j = 0; j < ids.length; j++) {
         var at = -1
-        for (var k = j; k < model.count && at < 0; k++) if (model.get(k).wsId === ids[j]) at = k
-        if (at < 0) model.insert(j, { wsId: ids[j] })
+        for (var k = j; k < model.count && at < 0; k++) if (model.get(k)[role] === ids[j]) at = k
+        var row = {}
+        row[role] = ids[j]
+        if (at < 0) model.insert(j, row)
         else if (at !== j) model.move(at, j, 1)
     }
     if (model.count > ids.length) model.remove(ids.length, model.count - ids.length)

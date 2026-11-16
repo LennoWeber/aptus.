@@ -23,7 +23,6 @@ Scope {
         "spotlight",                            // S4
         "deck",                                 // S5
         "session",                              // S6
-        "overview",                             // S7
         "today", "jot", "keys", "keysPeek",     // S8
         "gallery", "settings"                   // S10
     ]

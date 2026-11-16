@@ -2426,3 +2426,552 @@ Checks:
   6. Power-off variant: Hyprland, lease held, hold the power button ~10 s, boot, Umbriel, repeat 5;
      `journalctl --user -b -u aptus-recover.service` shows the recovery.
   7. P-04: steps 5–7 of P-04 in design/probes.md.
+
+## S7 · Windows
+
+### Phase 1 · plan (2026-11-13)
+
+**Goal.** surfaces/overview.md complete: §1 the switcher (MRU from `activewindowv2`, the 150 ms
+quick switch, cards with thumbnails captured once, app cycling, close, cancel, commit on Alt
+release, click and Enter), §2 the overview (the bar's lower edge drops, the workspace pills morph
+into the cards (M-14), live thumbnails, type-to-filter with "N matches on <monitor>", keyboard and
+pointer interactions, drag to move a window (M-15), F2 rename with `workspaces.json`, the edge
+cases), §3 the scratch terminal (special workspace `scratch`, its rule and animation, the bar's
+scratch pill, `Super+Shift+minus`). Probes P-09 and P-10. Worktree note: the worktree was created
+from `main` (v1); its branch was reset to `v2` at `fd00107` before any work (brief).
+
+**What exists** (S1–S3): the stubs `Switcher` (service), `SwitcherStrip` (NotchMode, registered
+in NotchModes), `Overview` (Drawer with `pillRects`, hosted by a DrawerSlot in MonitorShell with
+the back handler registered); the Shortcuts routes `switcher-next/-prev/-commit` (to the service)
+and `overview`, `overview-open`, `overview-close` (behind `notBuilt`); the binds of 09 §7
+(`ALT + Tab`, `ALT + SHIFT + Tab`, the `ALT + Alt_L` release bind, `SUPER + Tab`,
+`SUPER + minus`, `SUPER + SHIFT + minus`) and the gestures; the scratch window rule, the
+`workspace.created` handler and the `specialWorkspace` animation; `rules.js` (Overview alone,
+notch-mode morphs, the away catcher); `Hypr` (windows with geometry, workspace records, names in
+`workspaces.json` through `setWorkspaceName`, `moveToWorkspace`, `focusWindow`, `closeWindow`,
+`windowAt`, the scratch pill in the strip); `Bar.pillRects`; the tokens `surfaces.switcher.*`,
+`surfaces.overview.*`, `motion.catalogue.overview` and `drag`; the setting `switcher.scope`;
+the bar's pill menu opens the overview with `{ workspace, rename: true }`.
+
+**Architecture decisions** (not spelled out in the spec):
+
+1. **Logic in pure JS** (the S1/S3 pattern), tested by qmltestrunner:
+   `shell/services/js/switcher.js` (the switcher's window list in MRU order for a monitor and
+   `switcher.scope`, with the seed from Hyprland's `focusHistoryID` for windows the MRU has not
+   seen; the selection steps (wrap), app cycling (next card of the same class), the selection
+   after a card leaves (it moves right, the last one left), whether badges show (windows span
+   workspaces), strip width (`cards × cardPitch + padding`, ≤ `maxWidth`) and the scroll that
+   keeps the selection centred; the state machine idle → armed (150 ms) → shown with its
+   transitions as a pure `step(state, event)` returning the next state and the effects
+   (`open`, `close`, `focus`), so the Alt timing races are unit-tested) and
+   `shell/surfaces/overview/js/overview.js` (cards of a monitor: used + active workspaces in id
+   order, then "new"; the layout: card scale = monitor logical width × `cardScale`, the body
+   height from `overview.drop`, field/cards/labels rows; a window's rectangle inside its card
+   (radius `windowRadius × scale`, min 4), z-order (tiled, then floating by focus, fullscreen
+   filling the card); reading order for ↑↓; the filter (title, class, workspace name; matches,
+   first match, cards without a match, matches on other monitors); keyboard navigation over
+   (card, window) selections; the first free workspace of this monitor for a drop on "new"
+   (its fixed ids from `hypr.js fixedIds`, else the lowest unused id); the scroll that keeps the
+   selected card visible (centred beyond 5); `lerpRect` for the pill → card morph). switcher.js
+   reuses `hypr.js` (`bumpFocus`, `isAddress`) through `.import`.
+2. **Switcher service** (`Switcher.qml`, thin): keeps `mru` from `Hyprland.rawEvent`
+   `activewindowv2` (`H.bumpFocus`), holds `phase` ("idle" | "armed" | "shown"), `items` (the
+   snapshot taken at the first Alt+Tab: window records), `index`, `monitor`; a 150 ms timer
+   (`altThresholdMs`) moves armed → shown (`SurfaceManager.open("switcher")`); `commit()` focuses
+   the selected window (`Hypr.focusWindow`, which switches workspace and monitor; the surface is
+   closed first, as the away catcher does) or, armed, does it without any UI; `cancel()`;
+   `select(i)`, `cycleApp()`, `closeSelected()` (`Hypr.closeWindow`; the card leaves when Hyprland
+   drops the window, then the selection moves right). `surfaceClosed(…, "switcher")` from anyone
+   else (another surface opened, the active monitor changed) returns it to idle without focusing.
+   A commit while idle (every Alt release fires the transparent bind) does nothing.
+3. **SwitcherStrip** (NotchMode): `bulgeWidth = min(n × cardPitch + padding, maxWidth)`, height
+   card + the same outer margin as the sides; a horizontal ListView (model synced by address like
+   `bar.js syncIds`, so a leaving card keeps its delegate): `SwitcherCard` (thumbnail 160 × 96 r 8:
+   `ScreencopyView` of the toplevel, `live: false`, captured once on creation; app icon on `raised`
+   when there is no content or the window is hidden; icon 20 + app `bodyStrong`; title `micro`
+   `ink.meta`; workspace badge `micro` top-left when windows span workspaces, a `terminal` badge
+   for scratch windows); the `current` wash as one highlight moving on `spring.snappy`, the
+   selected thumbnail lifted `selectedLift`; cards stagger `staggerMs` on open; a leaving card
+   fades and slides `dismiss.slide` (M-21 style), the others close the gap (`standard` 200); the
+   strip scrolls past `maxWidth` with the selection centred. Keys while shown (exclusive): Tab /
+   Shift+Tab / ← → step, `` ` ``/`^` (the key above Tab, by scan code, any layout) app cycling,
+   Q close, Esc cancel, Enter commit; pointer: click selects and commits, middle click closes, hover
+   wash.
+4. **Overview** (Drawer, loaded only while open or closing): its `bulge` is dock `topFull`, height
+   = `overview.drop − bar.height` on `spring.notch` when opening and `exit` 260 ms when closing;
+   `busy` while that height is above 0; the morph progress of every card is that height over its
+   target, so the cards, the frame's dropping edge and the pills move as one (M-14). Each card's
+   rectangle is `lerpRect(pill rect, card slot, progress)` (its pill from `pillRects`; the "new"
+   card and cards without a pill start at the strip's end), the pill's look (accent fill for the
+   active one, `raised` for used ones, the label) crossfades into the card's (`raised`, windows,
+   2 px accent ring on the active card); window thumbnails fade in from `thumbDelay`, the field
+   from `fieldFadeDelayMs`. The content area below the drop is dimmed (`scrim` ×
+   `backdropScrimAlpha`, rounded like the frame's inner corners); a click there goes through the
+   away catcher (close + focus replay). Live `ScreencopyView`s (`live: true`) for every window
+   while open (P-09 decides the fallback: captured on open, refreshed every 1 s). Keys: the
+   field keeps the focus; the overview sees each key first (a `keyFilter` hook on Field) for
+   ← → cards, ↑ ↓ windows (reading order), Enter / Shift+Enter, F2, Ctrl+Delete, digits while the
+   field is empty; everything else types. Selection = (card, window or none); the selected card
+   or window shows the focus-ring geometry in accent (03 §9 Thumb), the focused window a 1.5 px
+   accent ring, filter matches a 1.5 px `ink.sec` ring, non-matches 25 %, cards without a match
+   dim. "N matches on <monitor>" (the monitor with the most) shows below the field when nothing
+   here matches; Enter closes this overview, focuses that monitor and opens its overview with the
+   query. F2 turns the label into a Field (Enter saves through `Hypr.setWorkspaceName`, which
+   writes `workspaces.json` and renames; Esc cancels through the back handler; empty removes);
+   `args.rename` (the pill menu) starts it on `args.workspace`. Drag (threshold
+   `Tokens.dragThreshold`): a proxy thumbnail lifts (`drag.liftScale`, shadow) and follows 1:1,
+   the card under it gets `accentWash`; a drop moves the window (`Hypr.moveToWorkspace`, onto "new":
+   the first free workspace of this monitor) and the new card's window flies from the drop point
+   into its slot (`standard`, `drag.fly`); a drop elsewhere flies back. Click: card → workspace,
+   window → window; middle click closes a window.
+5. **Shared element M-14 needs the bar's pills hidden** while the overview is loaded (they are
+   the cards then): MonitorShell passes `overview.item !== null` to the Bar, the strip fades its
+   pills and capsule out (opacity, geometry kept, so `pillRects` stays valid). Shared commit.
+6. **Observability for the e2e tests**: `OverviewState` (singleton in qs.surfaces.overview)
+   holds per monitor { loaded, query, card, window, renaming, cards, elsewhere }, written by the
+   Overview; Ipc's `shell state` lists it and the Switcher's { phase, index, items, monitor }.
+7. **Scratch terminal**: the rule, binds, `close_special_on_empty` and the animation exist (S1);
+   S7 checks them nested with ghostty (size 70 % × 60 %, x centred, top 8 px below the bar, the
+   slide), checks that `Super+Shift+minus` into a scratch workspace that does not exist yet does
+   not also start a terminal (the `workspace.created` handler sees `is_empty`), the scratch pill
+   and the switcher's `terminal` badge; a defect found there is fixed in `hypr/` (shared commit,
+   09 updated).
+
+**Files** (new unless noted):
+
+| Area | Files |
+|---|---|
+| switcher | `shell/services/Switcher.qml` (filled), `shell/services/js/switcher.js`, `shell/surfaces/switcher/{SwitcherStrip (filled),SwitcherCard}.qml`, `switcher/qmldir` |
+| overview | `shell/surfaces/overview/{Overview (filled),OverviewCard,OverviewWindow,OverviewState}.qml`, `overview/js/overview.js`, `overview/qmldir` |
+| tests | `tests/qml/tst_switcherlogic.qml`, `tests/qml/tst_overviewlogic.qml`, `tests/e2e/s7win.py` (test windows, typing, pointer drag), `tests/e2e/test_s7_switcher.py`, `test_s7_overview.py`, `test_s7_scratch.py`, `test_s7_monitors.py`, `test_s7_budgets.py` |
+| probes | `design/probes.md` P-09, P-10 |
+
+**Shared changes expected** (each its own `S7 shared: <file>: <why>` commit):
+`shell/services/Hypr.qml` (`toplevel(address)`: the Wayland toplevel for `ScreencopyView`;
+`refreshWindows()`: the clients once on open; `focusMonitor(name)`: the jump to another
+monitor's matches); `shell/registry/Shortcuts.qml` (`overview` out of `notBuilt`);
+`shell/registry/Ipc.qml` (switcher and overview summaries); `shell/windows/MonitorShell.qml` +
+`shell/surfaces/bar/{Bar,WorkspaceStrip}.qml` (pills lent to the overview, decision 5);
+`shell/components/Field.qml` (`keyFilter`, decision 4); `theme/tokens.json` (what the spec implies
+but has no token for: the "new" card's width, the live-thumbnail limit and the refresh period of
+P-09's fallback, the switcher card's inner layout if spacing tokens do not cover it);
+`tests/e2e/vpointer.py` (a `drag` command: press, move, hold, release in one connection, for
+M-15 and its screenshot); `hypr/*.lua` only if the scratch check finds a defect.
+
+**Risks.** (a) `ScreencopyView` of toplevels in the nested session (protocol, `live: false`
+capturing once): measured in phase 5; without content every surface shows the app icon (spec edge
+case). (b) Full-size capture buffers per window (P-09's 40 MB). (c) The `ALT + Alt_L` release bind
+while the shell holds the keyboard (P-10): nested only through `hl.dsp.global`; the physical part
+is Lenno's. (d) `focuswindow` while the layer still holds the keyboard: the surface closes first,
+then the focus is dispatched (as the away catcher); e2e checks the focused window. (e) The morph
+when the strip changes while the overview is open (a drop creates a workspace): cards fly back to
+the pill rects of the moment. (f) Removing an output with live `ScreencopyView`s open. (g) The
+150 ms timer racing the release: one state machine decides, unit-tested. (h) `workspace.created`
+with `is_empty` on a move into a new scratch workspace.
+
+**Checks (end of S7).** `tests/run` green (pytest, qmltestrunner with the two logic tests,
+qmllint 0); `pytest tests/e2e` green incl. `test_s7_*`: every switcher, overview, workspace and
+scratch key of 05 §6 (binds listed in `hyprctl binds`, shortcuts through `hl.dsp.global`); ways
+out (switcher: Esc, release, click, Enter; overview: Esc, Super+Tab, a click on the dimmed area
+whose focus reaches the window under it, activation); multi-monitor (only this monitor's
+workspaces; "N matches on <monitor>" with a headless second output; removing it with the overview
+open); the overview unloads after its exit; P-09 numbers and the 07 §12 overview budgets;
+screenshots at 1920 × 1080, dark and light (switcher with 5+ cards, overview with 3 workspaces and
+a filter typed, a rename, a drag, the scratch terminal), compared with overview.md;
+`hyprctl configerrors` empty; no shell-log line above `info`.
+
+### Phase 2 · structures (2026-11-13)
+
+**What.** The data shapes, no behaviour: `services/js/switcher.js` and
+`surfaces/overview/js/overview.js` hold only their header (item, state, event, effect, geometry;
+card, layout, window rect, selection, filter result, drop). Properties added: `Switcher.qml`
+(`mru`, `phase`, `items`, `index`, `monitor`; the stub functions stay), `SwitcherStrip.qml`
+(`items`, `index`, `badges`, `_geometry`, `_highlightX`, `_scroll`, `_model`, `_leaving`),
+`Overview.qml` (`pillRects`, `query`, `selection`, `renaming`, `monitorRecord`, `layout`, `cards`,
+`windowsByCard`, `filter`, `progress`, `_drop`, `_scroll`, `_drag`, `_flyFrom`, `_openedAt`).
+New types, properties and signals only: `SwitcherCard`, `OverviewCard`, `OverviewWindow`,
+`OverviewState` (singleton, `monitors`); both qmldirs list them. `tests/e2e/s7win.py`:
+`CLASS_PREFIX` and the `S7Window` record (named so that pytest does not collect it as a test
+class).
+
+**Checked.** `tests/lint.sh`: 158 files, 0 warnings (the unused `qs.components` imports of the new
+types dropped until phase 7 needs them); `s7win.py` parses.
+
+### Phase 2 review (fresh subagent, the phase-2 diff only)
+
+No must-fix; eight should-fix, six nits. All taken, in the phase-3 commit (the same files):
+1. `Switcher.mru` duplicated Hypr's `_focusOrder` (same event, same `bumpFocus`): dropped; Hypr
+   gets a readonly `focusOrder` (shared commit, phase 7).
+2. `selection.card` was an index into `cards` while rename, drag and drop used workspace ids (a
+   drop on "new" or an emptied workspace shifts indices): every card reference is now a workspace
+   id, `NEW` (0) for "new", `NONE` (−1) for none.
+3. Drawer → Choreographed fades and lifts the whole root from `contentDelay`, which breaks M-14
+   (cards must leave the pills at t = 0): Overview sets `choreographed: false`, `opacity: 1`,
+   `transform: []` and has its own `_fieldShown` / `_thumbShown`.
+4. The monitor record's units: x, y logical, width, height physical, windows logical; the
+   logical monitor size comes from the Overview item (rotation needs no handling). Header fixed.
+5. Closing a window (Q, middle click) bypassed the state machine: event `close` and effect
+   `closeWindow` added.
+6. A leaving switcher card had no record once it left `Switcher.items`: switcher.js `rows`
+   (`[{ address, item, leaving }]`, `rowsFor`, `dropRow`), the strip's `_rows`; `_leaving` gone.
+7. `OverviewWindow.dragging` / `_dragging`: the public one is set from `Overview._drag.address`,
+   the private one is `_pastThreshold`; `shown` / `thumbsShown` → `thumbShown` on both types.
+8. `OverviewCard.cardWidth/cardHeight` duplicated the slot: dropped; the header defines the slot
+   (the body, overview coordinates, scroll applied; the label below it).
+9. Drag naming: `_drag.from` / `to` like a drop; −1 is "none" everywhere (`renaming` too).
+10. `OverviewCard._nameNow` (a computing binding) and `renameCancelled` dropped: Esc reaches
+    the overview's `back()`, which cancels a rename.
+11. `SwitcherCard.index` (clashes with a delegate's `index`) → `position`; `badge` →
+    `workspaceBadge`.
+12. Item fields: `workspaceLabel` dropped (the badge shows the workspace number), `hidden` is
+    Hyprland's flag only (capture failure is the card's `_hasThumb`), `fullscreen` dropped.
+13. `OverviewState.loaded` dropped (an entry exists only while loaded); `selection.window` →
+    `address`.
+14. `next` / `prev` events always carry the snapshot candidates; step() uses them only when idle,
+    so Switcher.qml never decides by phase.
+
+### Phase 3 · signatures (2026-11-13)
+
+**What.** Every function with its doc comment and a body that throws "not implemented":
+- `switcher.js` (imports hypr.js): constants `PHASES`, `EVENTS`, `SCOPES`; `idle`, `itemsFor`,
+  `spansWorkspaces`, `step`, `wrap`, `nextOfApp`, `without`, `rowsFor`, `dropRow`, `geometry`,
+  `cardX`.
+- `overview.js` (imports hypr.js): `NEW`, `NONE`, `DIRECTIONS`; `cardLabel`, `cardsFor`,
+  `layoutFor`, `cardIndex`, `contentWidth`, `slotRect`, `scrollFor`, `windowRects`,
+  `readingOrder`, `matches`, `filterFor`, `navigate`, `initialSelection`, `firstFree`,
+  `dropTarget`, `digitWorkspace`, `lerpRect`, `pillRect`.
+- `Switcher.qml`: `pick`, `cycleApp`, `closeWindow`, `summary`, `_apply`, `_snapshot`,
+  `_onWindows` (next/previous/commit/cancel keep their stub bodies until phase 7, the shortcuts
+  call them).
+- `SwitcherStrip.qml`: `back`, `_onKey`, `_syncRows`, `_dropRow`, `_rowX`; `SwitcherCard`
+  signal `exited` (qmllint: `left` shadows Item's final member).
+- `Overview.qml`: `back`, `_activate`, `_moveFocusedHere`, `_goToWorkspace`, `_goToWindow`,
+  `_jumpElsewhere`, `_startRename`, `_finishRename`, `_closeWindow`, `_onKey`, `_dragStart`,
+  `_dragMove`, `_dragEnd`, `_publish`; `OverviewWindow._pressed/_moved/_released`;
+  `OverviewState.set`.
+- `tests/e2e/s7win.py`: `S7Window` (`client`, `address`, `workspace`, `focus`, `to_workspace`,
+  `close`), `spawn`, `close_all`, `active`, `switcher`, `overview`, `surface_open`, `type_text`,
+  `chord`, `drag`, `headless` (context manager), `shot`; `SHOT_MODE`, `SHOT_POSITION`.
+
+**Shared signatures (written in phase 7, each its own `S7 shared` commit):** `Hypr.focusOrder`
+(readonly, the MRU), `Hypr.toplevel(address)` (the `HyprlandToplevel` for `ScreencopyView`),
+`Hypr.refreshWindows()` (the clients once on open), `Hypr.focusMonitor(name)`; `Field.keyFilter`
+(`function(event): bool`, called before the TextInput handles a key); `Bar`/`WorkspaceStrip`
+`lent: bool` (pills hidden while the overview is loaded); `bar.js syncIds(model, ids, key)` (the
+key's name, default `wsId`; the switcher's rows sync by address); `Ipc` summaries `switcher`
+(`Switcher.summary()`) and `overview` (`OverviewState.monitors`); `Shortcuts` (`overview` out of
+`notBuilt`); `vpointer.py drag X0 Y0 X1 Y1 W H [HOLD_MS]`; tokens `surfaces.overview.newCardWidth`,
+`liveThumbMax`, `thumbRefreshMs` (P-09's fallback).
+
+**Planned tests:** `tst_switcherlogic.qml` (items and MRU, scope, scratch, badges, every state
+transition incl. commit while idle, wrap, app cycling, without, rows, geometry and scroll),
+`tst_overviewlogic.qml` (cards, labels, layout at 1920 × 1080, slots and scroll, window rects incl.
+floating order, fullscreen and clamping, reading order, filter incl. elsewhere, navigation,
+initial selection, firstFree in each monitor arrangement, drop target, digits, lerp, pill rects);
+e2e `test_s7_switcher.py`, `test_s7_overview.py`, `test_s7_scratch.py`, `test_s7_monitors.py`,
+`test_s7_budgets.py`.
+
+**Checked.** `tests/lint.sh` 0 warnings; `s7win.py` parses.
+
+### Phase 4 · TODO markers (2026-11-13)
+
+**What.** `TODO(phase)` markers (27) at every place of the owned code that changes: the
+Switcher's stub bodies, its timer and connections; the strip's derived properties, bulge size,
+keys, content and key handling; the cards' look, entrance, leave and pointer handling; the
+Overview's derived properties, bulge and `busy`, open/close sequence, dimmed area, field, card
+row, drag proxy and fly, OverviewState publishing and perf log; OverviewCard's morph, window
+layer, rings and rename field; OverviewWindow's capture, rings and press handling.
+
+**Shared change points** (not marked in the shared files: a marker there would be a shared
+change of its own and collide with the parallel S4 worktree; each becomes one `S7 shared`
+commit in phase 7):
+
+| File | Change |
+|---|---|
+| `shell/services/Hypr.qml` | readonly `focusOrder` (= `_focusOrder`); `toplevel(address)` (the `HyprlandToplevel` of a window, for `ScreencopyView.captureSource`); `refreshWindows()` (queue a toplevel refresh, `_refresh(["toplevels"])`, the overview's "once on open"); `focusMonitor(name)` (`hl.dsp.focus({ monitor = … })`) |
+| `shell/components/Field.qml` | `keyFilter` (a function(event) → bool the TextInput's `Keys.onPressed` asks first; digits with no text, Ctrl+Delete) |
+| `shell/surfaces/bar/Bar.qml`, `WorkspaceStrip.qml` | `lent: bool`: the pills and the capsule fade out (opacity, geometry kept) while the overview is loaded, since its cards are the pills then (M-14) |
+| `shell/windows/MonitorShell.qml` | `Bar { lent: overview.item !== null }` |
+| `shell/surfaces/bar/js/bar.js` | `syncIds(model, ids, key)`: the key's name (default `wsId`), so the switcher's rows sync by `address` |
+| `shell/registry/Ipc.qml` | `switcher: Switcher.summary()` and `overview: OverviewState.monitors` in `serviceSummary` |
+| `shell/registry/Shortcuts.qml` | `overview` out of `notBuilt` |
+| `theme/tokens.json` (+ `tests/qml/mock` copy via mkmock) | `surfaces.overview.newCardWidth`, `liveThumbMax`, `thumbRefreshMs` |
+| `tests/e2e/vpointer.py` | `drag X0 Y0 X1 Y1 W H [HOLD_MS]` (press, stepped motion, hold, release in one connection) |
+| `design/probes.md`, `design/surfaces/overview.md`, `design/09-hyprland.md` | P-09 and P-10 results; spec updates where a fallback applies |
+| `hypr/*.lua` | only if the scratch check finds a defect |
+
+**Checked.** `tests/lint.sh` 0 warnings.
+
+### Phase 3 review (fresh subagent, the phase-3 diff only; arrived after the phase-4 commit)
+
+One must-fix, ten should-fix, nits. All taken (fixed under the rules of phases 2–4, one commit):
+1. (must) OverviewCard had no way to hold or report its windows: it gets a default property
+   `windows` (alias of its window layer); the Overview puts a Repeater of OverviewWindows into
+   each card, binds their state and handles their signals itself (header says so).
+2. `SurfaceManager.open` returns false also when the open is queued behind polkit; a late queued
+   open would show the switcher while idle: event `opened` (from `surfaceOpened`), which closes a
+   switcher that is not `shown`; `close` effects carry their monitor; `closed` carries the
+   monitor too, so Switcher.qml forwards every event without deciding.
+3. Re-entrancy: `_apply` writes the state before it runs the effects (documented in both
+   files); the header lists the idle no-ops (commit from the release bind, a stale threshold,
+   late closed/gone).
+4. `without`: the selection stays on its window when another card left (index − 1 when that one
+   was left of it); only when the selected card left does it move right.
+5. New `reconcile(selection, previousCards, cards, order)`: a stale selection after Ctrl+Delete,
+   a drop that empties a workspace, a window closed from outside; Overview `_previousCards` and a
+   TODO.
+6. `layoutFor` loses `count` (unused) and states the rule for tall monitors: the scale shrinks so
+   the row fits above `drop`; the layout carries `width`, `height` and `top`.
+7. `scrollFor` decides by "content wider than the row" (the token `maxCardsBeforeScroll` is what
+   that means at 1920 px); `i = −1` keeps 0. `pillRect`'s fallback uses `layout.top`.
+8. `SwitcherStrip._rowX` dropped: a card sits at `cardX(item index)`, a leaving card keeps its x
+   (header and TODO say so).
+9. The focused window comes from the moment the overview opened: `Overview._focused`
+   (`Hypr.activeWindow`, else `Hypr.focusOrder[0]`), since Hyprland may report none while the
+   overview holds the keyboard.
+10. `Switcher.closeSelected()` (Q) beside `closeWindow(index)` (middle click): no −1 sentinel.
+11. Nits: `_apply`'s effect list; `windowRects(…, monitorRecord, …)`; `initialSelection` args
+    `{ workspace, rename, query }`; "new" → `firstFree` for Enter, click, digits; OverviewCard's
+    default card id −1; OverviewWindow's signals in scene coordinates (= the overview's);
+    `badges` in `Switcher.summary()`.
+12. s7win.py: `S7Window.address` is a field cached at spawn; every wtype/grim call goes through
+    `nested_env()` (refuses a missing or real display); `drag`'s hold is in seconds. Noted:
+    `Nested.screenshot` (shared) has no such check; S7 does not call it.
+
+### Phase 4 review (fresh subagent, the phase-4 diff; it ran before the phase-3 fixes landed)
+
+3 must-fix, 11 should-fix, 3 nits. Fixed (markers 27 → 79, each one change point):
+1. (must) A card's window slot: already the phase-3 fix (default property `windows`).
+2. (must) The card row was "a clipped Item (layout.row)", but the cards start on the pills in
+   the bar, outside the row: the clip now spans row.x to its right edge and y 0 to the row's
+   bottom, the cards stay in overview coordinates.
+3. (must) Clicks between the cards fell through to the away catcher (closing the overview and
+   focusing a window under the body): a MouseArea over the dropped body eats them; the strip
+   likewise over its padding.
+4. The strip syncs its rows also in `Component.onCompleted` (the items exist before it does).
+5. Markers for `_highlightX` (cardX(index), SnappySpring) and `_scroll` (standard, selectMs);
+   `_geometry` counts the rows (a leaving card keeps its room); `_rowX` was already gone.
+6. Delegate and signal wiring marked for SwitcherCard, OverviewCard, OverviewWindow ("new"
+   clicked → the first free workspace).
+7. Selection upkeep: query → `filter.first`; cards / order changes → `reconcile`, a vanished
+   rename or drag target ends; a finished rename gives the field its focus back.
+8. Publishing: `_entry` (new readonly property) binds everything OverviewState shows, its change
+   publishes; the perf marker names its sources (first `frameSwapped`, all thumbnails in).
+9. P-09's fallback has its place: `_live` (new readonly property: window count against
+   `liveThumbMax`) and a refresh Timer per window (`thumbRefreshMs`).
+10. Reduced motion (04 §7) marked in Overview and SwitcherCard.
+11. The fly waits for the moved window in its new card; it stays hidden there until it lands.
+12. Tokens: the dragged original fades to `filterDimAlpha` (no "faint" alpha); the card's icon
+    is `surfaces.switcher.iconSize`, the overview's `appIcon.overview`; focused compares the
+    address with `_focused`. OverviewCard gets `labelGap` / `labelHeight` from the layout.
+13. Every marker is now one change point with at most two lines.
+14. `_apply`'s doc: `closeWindow`, and a refused or queued open feeds `refused`.
+15. The Switcher markers describe the calls instead of spelling out JS.
+16. `bar.js syncIds(…, key)` stays a shared change (reuse over a second copy, rule 7).
+17. The window layer clips to the card body (pill and slot differ in aspect during the morph).
+
+### Phase 5 · probe (2026-11-13)
+
+What was done: the whole stage written once quickly on the throwaway branch `s7-probe` (kept as
+the phase-7 reference: switcher.js and overview.js bodies, Switcher, SwitcherStrip, SwitcherCard,
+Overview, OverviewCard, OverviewWindow, OverviewState, the shared changes, and `probe/` with the
+drive helper, the P-09 / P-10 scripts and the notes), then run in a nested Hyprland with kitty test
+windows started inside it (5 on the nested window's output, 10–13 on a 1920 × 1080 headless output
+created with `hyprctl -i <nested> output create headless`); binds driven with `hl.dsp.global`,
+keys with wtype and the pointer with vpointer on the nested socket only. The machine rebooted in
+between (the scratchpad and the first nested session gone); the probe branch was committed after
+every step since.
+
+How it was checked, and the result:
+- Switcher: Alt+Tab arms, shows after 150 ms, Tab / ← move, commit focuses, a quick Alt+Tab
+  switches without showing, Esc cancels, Q closes the window and its card leaves. Works.
+- Overview: Super+Tab drops the edge to 330, pills grow into cards (grim burst during open and
+  close), active ring, focused and selection rings, typing filters ("gam": 1 match, selected),
+  F2 renames (workspaces.json in the temp HOME), a vpointer drag moves w9 to workspace 2, a click
+  on the dimmed area closes and focuses the window under the pointer, "5 matches on S7SHOT ·
+  Enter jumps there" jumps, removing the output with the overview open does not crash.
+- Scratch: `toggle_special("scratch")` starts ghostty --class=aptus.scratch floating
+  1344 × 648 at (288, 40) on 1920 × 1080 (70 %, 60 %, 8 px below the bar). Works as configured.
+- P-09 and P-10: see design/probes.md (entered in phase 7): live 10 windows 60 fps held,
+  +10 MB Pss cold / +0–1 MB warm; P-10 100/100 after the focus fix.
+
+Gaps found and filled into phases 2–4 here (structures, signatures, markers; no bodies):
+1. switcher.js: the MRU helper `rank(window, focusOrder)` was missing from the signatures.
+2. The strip overflowed a 931 px monitor: geometry gets maxWidth lowered to the room inside the
+   frame (marker).
+3. ScreencopyView paints aspect-fit inside its own size: the switcher thumbnail sizes the view to
+   cover (marker).
+4. A capture ends when its window resizes meanwhile (tiling reflow; Quickshell logs "Ending
+   recording due to screencopy failure", no `stopped`): SwitcherCard and OverviewWindow get
+   `_paused`, `_retries`, `_restartCapture()` (restart on a size change and on `stopped`).
+5. P-09's fallback changed: a `captureFrame()` per window every second cost ~300 ms/s CPU at
+   ~40 fps (as much as live); without it 0 fps. The fallback now captures once (and after a
+   resize) and keeps only the selected window live; `thumbRefreshMs` becomes `thumbRetryMs` (the
+   delay of a repeated restart).
+6. First frame 18–30 ms with the windows' captures starting in it; making the windows after the
+   first `frameSwapped` gives 3–11 ms: `_windowsMade`, `_createdAt` (the log also shows
+   created → frame), `_openedAt` set in onOpenChanged (args arrive after `open`).
+7. `_flyFrom` carries `to`; the flying window is hidden through the delegate's `visible`.
+8. The drop target's accentWash was hidden under its windows: they dim to filterDimAlpha.
+9. The row clip ends at the dropped edge (the row's bottom cut the rename field).
+10. The elsewhere line overlapped the row: centred in the padDrawer gap.
+11. OverviewState kept a stale entry after an output's removal (monitorName already ""):
+    `_publishedAs`.
+12. Shared (phase-7 commits): Hypr.focusWindow is refused while the shell layer still holds the
+    keyboard and the release refocuses the previous window (1/100 commits right; `Qt.callLater`
+    does not help): it remembers the wanted window for 500 ms and re-dispatches once on the
+    first activewindowv2 to another window (100/100); S3's Hypr.renameWorkspace sent `id =` but
+    hl.dsp.workspace.rename wants `workspace =` ("'workspace' is required").
+13. e2e: kitty with `-o remember_window_size=no` (a kitty opened after a full-size one closed came
+    up maximized); vpointer coordinates span the layout's bounding box from its origin (4000 once
+    the headless output sits at SHOT_POSITION): `layout_box` and `at` in s7win.py.
+14. Quickshell's own WARN lines ("Ending recording due to screencopy failure") appear when a
+    window resizes during a capture; they cannot be silenced from QML (noted for the clean-log
+    check).
+
+### Phase 6 · invariants (2026-11-13)
+
+**Done** (checks only; the stubs keep their `throw`, no TODO removed, new `TODO(phase)` markers for
+the postconditions):
+- `switcher.js`: `invariant()` ("switcher invariant: …"), `checkState` (a known phase; idle holds
+  no snapshot, selection or monitor; armed / shown hold a non-empty snapshot with unique
+  addresses, the selection inside it and a monitor), `checkEvent` (a known kind with its fields:
+  next/prev carry items and monitor, pick an index, close an optional integer index, gone an
+  address, opened/closed a monitor), `checkItems`, `checkRows`, `checkTokens`. Every public
+  function checks its arguments before the stub's throw; `step` checks state and event.
+- `overview.js`: `invariant()` ("overview invariant: …"), `checkTokens`, `checkLayout` (positive
+  sizes, the row inside the monitor, a dropped body), `checkCards` (workspaces ascending and once,
+  exactly one "new" last), `checkSelection` (no window selected on "new" or none), `checkOrder`,
+  `checkRect`. Every public function checks its arguments; Hyprland's records are clamped, not
+  refused.
+- QML: Switcher._apply gets the marker for a throwing step (logged, back to idle); OverviewState
+  refuses an entry without a monitor; Overview notes that its selections come from
+  reconcile / navigate only.
+- Tests: `tests/qml/tst_switcherlogic.qml` and `tst_overviewlogic.qml`,
+  `test_invariants_reject_broken_state` (19 + 20 refusals), run now and pass.
+
+How it was checked: qmllint 0 warnings (158 files); both test files pass with qmltestrunner.
+
+### Phase 6 review (fresh subagent, the phase-6 diff only)
+
+The reviewer saw the goal, the phase-6 rules and `git show 50f9842`; it confirmed the scope
+(checks, comments and markers only; every stub keeps its throw; no TODO removed) and that all 39
+refusals hit the check they aim at. Findings and what was done:
+1. *must* `geometry` refused `index ≥ count`, but the strip's rows follow the items a moment later
+   (`geometry(0, 1)` on the first evaluation): only `index ≥ −1` is checked; phase 7 clamps.
+2. *must* Hypr's focused monitor is `""` for a tick after a workspace or fullscreen change: a
+   next/prev while idle with monitor `""` (or no items) stays idle (header + marker).
+3. *should* `cardX(index)` while the strip leaves with index −1: the marker says `max(0, index)`.
+4. *should* the strip's maxWidth is at least `cardPitch + padding` (a monitor not yet sized).
+5. *should* `firstFree` no longer refuses a monitor missing from Hyprland's list (no fixed ids).
+6. *should* `layoutFor` clamps degenerate sizes so its result always passes `checkLayout` (marker).
+7. *should* `OverviewState.set("", null)` (an overview that never published) is a no-op.
+8. *should* `navigate` checks that the selection names a card of `cards` and a window of its
+   order (reconcile stays lenient).
+9. *should* positive controls: `test_invariants_take_legal_calls` in both files (idle no-ops,
+   next without items or monitor, empty lists, NONE with no cards, slotRect of one card, a
+   spring overshoot in lerpRect, a portrait layout, an unknown monitor in firstFree).
+10–13. *nits* `isInt` rejects Infinity; overview checks numbers with `isNum` (no coercion);
+   `checkSelection` refuses a card below NONE; `checkRows` checks `item.address`.
+14. tokens: `newCardWidth`, `liveThumbMax`, `thumbRetryMs` landed in the shared commit 3738300.
+
+How it was checked: both logic tests pass (2 + 2 functions; 22 + 26 refusals, 12 + 11 accepted
+calls); qmllint below.
+
+### Phase 7 · implementation (2026-11-13 … 2026-11-16)
+
+**Done:**
+- `switcher.js` and `overview.js` bodies behind the phase-6 checks, with the postconditions
+  implemented (step's state and effects via `done()`, `checkCards` / `checkLayout` results,
+  reconcile / navigate selections, firstFree, scrollFor, windowRects inside the card).
+  `layoutFor` clamps degenerate sizes; `geometry` clamps an index ahead of the rows.
+- `Switcher.qml`: feeds step(), runs the effects; a throwing step is logged (`Log.error`) and
+  the switcher drops to idle. `SwitcherStrip` / `SwitcherCard`: the strip (maxWidth capped to
+  the monitor's room), cover-fit one-shot thumbnails, capture restart after a resize
+  (`thumbRetryMs`), badges from tokens (`badge.pillHeight`, micro line height).
+- Overview from the probe with the phase-5 decisions: windows made after the first frame;
+  above `liveThumbMax` only the selected window live, no periodic refresh; capture restart on
+  a size change; `_publishedAs` (the entry of a removed output goes); the elsewhere line centred
+  in the field–row gap; the drop target's windows dim; the probe's fps counter removed; the fly
+  timeout derived from `drag.fly`.
+- Shared commits (each `S7 shared: …`): Hypr.qml ×3 (rename field, focusOrder / toplevel /
+  refreshWindows / focusMonitor / focus replay, special workspace ids), Field.qml keyFilter,
+  bar.js syncIds role, WorkspaceStrip/Bar/MonitorShell pill lending, tokens + specs + probes.md
+  (P-09, P-10), vpointer.py drag, Ipc.qml state, Shortcuts.qml.
+- Tests: `tst_switcherlogic` (10 functions) and `tst_overviewlogic` (11); `tests/e2e/s7win.py`
+  and `test_s7_switcher` (6), `test_s7_overview` (6), `test_s7_monitors` (2), `test_s7_scratch`
+  (2), `test_s7_shots` (1), `test_s7_zbudgets` (2: budgets, clean log).
+
+**Found by the tests and fixed:**
+1. Shift+Tab reached the strip as Tab with Shift held (wtype): both are "previous".
+2. The first match was selected in `onQueryChanged`, while `filter` still held the previous
+   query's result: now on the filter's change (`_appliedQuery`).
+3. Hyprland 0.57 lists a client's special workspace without an id: every scratch window had
+   workspace −1, so the bar's scratch pill never showed and the switcher left the scratch
+   terminal out (shared fix in Hypr.qml; switcher.js takes −1 as a workspace when a record has
+   that id, which is Quickshell's id for a special workspace).
+
+**Numbers (nested, headless 1920 × 1080, 4 windows, warm opens):** overview first frame 1–2 ms
+after the open (budget 16.7), thumbnails 18–26 ms (budget 120).
+
+**Screenshots** (`tests/e2e/shots/`, 1920 × 1080, dark and light): `s7-switcher-*` (six cards,
+workspace badges, cover-fit thumbnails), `s7-overview-filter-*` ("build": two matches ringed,
+others dimmed, the first selected), `s7-overview-rename-*` (card 3's label a field with
+"Code"), `s7-overview-drag-*` (the lifted proxy over card 4, its windows dimmed),
+`s7-scratch-*` (ghostty floating 70 % × 60 %, 8 px under the bar, the bar's scratch pill).
+Compared with overview.md §1–§3: layout, sizes, rings and badges as specified. Ghostty shows its
+default dark colours in both modes (the test HOME has no terminal theme).
+
+How it was checked: `APTUS_PYTEST=… bash tests/run e2e`: unit 369 passed, QML 318 passed,
+qmllint 158 files 0 warnings, e2e 84 passed (all passed); `hyprctl configerrors` empty (checked
+in test_s7_switcher / scratch / zbudgets); the shell log clean apart from Quickshell's own
+screencopy warning on a resize and Qt's portal line (both listed in test_s7_zbudgets).
+
+### Phase 7 review (fresh subagent, the phase-7 diff only)
+
+The reviewer saw the goal, the phase-7 rules and `git diff bcd844c HEAD` (stage and shared
+commits); no must-fix. Findings and what was done:
+1. *should* A commit or cancel writes the idle state before the strip closes, so every card
+   left and the wash vanished during the exit: the strip keeps the last snapshot while
+   `Switcher.phase` is idle (`Binding … when`, `RestoreNone`).
+2. *should* The entrance stagger read `position` set in the delegate's onCompleted (order
+   undefined): `position` is now a binding, known before the card's onCompleted.
+3. *should* The focus replay fired on any focus change within 500 ms: it now fires only when
+   the focus goes back to the window focused at the dispatch (`_replayFrom`), which is what the
+   layer release does (shared commit). The 500 ms stays a literal like the other services'
+   protocol timeouts (not a motion duration), with a comment.
+4. *should* Drag and fly raced: a new drag completes a running fly and stops its timeout; a
+   finished fly clears only its own `_flyFrom` and starts a waiting one.
+5. *should* A rename whose card went gives the keyboard back to the field.
+6. *should* The budget test timed the first frame from `_openedAt` (after the Loader made the
+   item): it now asserts on "created → frame" (4–15 ms, budget 16.7). Thumbnails count each
+   window once (a restarted capture arrived twice).
+7. *should* Sleeps in the e2e tests: OverviewState publishes `ready` (open, dropped, windows
+   made, thumbnails shown) and `open_overview` waits for it; the Switcher summary carries
+   `focused` (the MRU head) and `S7Window.focus()` waits for the shell to know; the badge test
+   waits for the strip instead of a sleep. The settles left wait for Hyprland's own reflow
+   animation before a pointer action.
+8. *should* `test_s7_shots` started vpointer with a bare Popen: `s7win.drag_async` with the
+   nested-display guard. `nested.py` (shared commit) refuses the real session's signature in
+   `hyprctl` and the real `WAYLAND_DISPLAY` in `vpointer` and `screenshot`.
+9. *nit* kept: the fly timeout is derived from `drag.fly` (named in a comment); the reading
+   order's 4 px row tolerance is logic, not a drawn size.
+10. *nit* captures stop being live once the close starts (`root.open && …`).
+11. *nit* `_entry` reads `_dragAddress` (a string), not `_drag`, so a drag does not rewrite
+   OverviewState on every pointer move.
+12. *nit* no self-referential `rect` binding (a zero rect for a window leaving the card).
+13. *nit* `switcher.scope` other than "all" means "monitor" (no throw outside `_apply`).
+14. *nit* the click test reads cardPitch and padding from tokens.json.
+15. *nit* test comments fixed; the workspaces.json path assertion says what it guards; the
+   unused `id: win` removed.
+
+How it was checked: qmllint 0 warnings; the S7 e2e files 19 passed (created → frame 14, 4,
+15 ms; thumbnails 36, 17, 50 ms). Full `tests/run e2e`: unit 369, QML 318, qmllint 158 files 0
+warnings, e2e 83 of 84: `test_s3_budgets::test_idle_rss_cpu_and_wakeups` measured 0.37 % cpu
+(budget 0.3 %), and 2.63 main-thread wakeups/s (budget 2) when run alone, while the S4 agent
+measured RSS in its own nested sessions on the same laptop. An A/B of that test on the stage
+base (`fd00107`, extracted with `git archive`) and on HEAD, alternating, gave base 7.37 and
+5.27 wakeups/s (0.38, 0.30 % cpu, 228–229 MB), HEAD 7.25 and 5.57 (0.33, 0.25 %, 221 MB): both
+fail the same way, so the idle numbers are the shared machine, not S7 (nothing of S7 runs at
+rest: no timer, the overview unloaded, the strip without cards). Open: rerun the idle test
+when the laptop is quiet (it measured 1.2–1.5/s before).
