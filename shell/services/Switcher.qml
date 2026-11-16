@@ -34,10 +34,11 @@ Singleton {
     // once Hyprland reports the window gone.
     function closeSelected(): void { _apply({ kind: "close" }); }
     function closeWindow(index: int): void { _apply({ kind: "close", index: index }); }
-    // What `aptus msg shell state` lists: { phase, index, monitor, badges, items: [address] }.
+    // What `aptus msg shell state` lists: { phase, index, monitor, badges, items: [address],
+    // focused: the MRU's first address (what the shell knows is focused; the tests wait on it) }.
     function summary(): var {
         return { phase: phase, index: index, monitor: monitor, badges: S.spansWorkspaces(items),
-                 items: items.map(i => i.address) };
+                 items: items.map(i => i.address), focused: Hypr.focusOrder[0] || "" };
     }
 
     // Feed one switcher.js event through step(): write the new state first, then run its effects
@@ -71,8 +72,9 @@ Singleton {
     }
     // The snapshot of the first Alt+Tab: switcher.js itemsFor on the focused monitor.
     function _snapshot(): var {
+        // anything but "all" is the current monitor (a hand-edited setting never throws here)
         return S.itemsFor(Hypr.windows, Hypr.workspaces, Hypr.focusOrder, Hypr.focusedMonitor,
-                          Config.get("switcher.scope") || "monitor");
+                          Config.get("switcher.scope") === "all" ? "all" : "monitor");
     }
     // Hypr.windows changed: a "gone" event per item whose window is no longer there.
     function _onWindows(): void {

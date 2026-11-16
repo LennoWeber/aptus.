@@ -74,8 +74,11 @@ Drawer {
     readonly property var _entry: ({
         open: open, query: query, card: selection.card, address: selection.address, renaming: renaming,
         cards: cards.map(c => c.id), matches: Object.keys(filter.matched).length, elsewhere: filter.elsewhere,
-        dragging: _drag ? _drag.address : "", live: _live
+        dragging: _dragAddress, live: _live, ready: open && progress >= 1 && _windowsMade && _thumbShown
     })
+    // The dragged window's address ("" none): _entry reads this, not _drag, which changes on
+    // every pointer move.
+    readonly property string _dragAddress: _drag ? _drag.address : ""
 
     // The dropped edge's animated height below the bar (spring.notch in, `exit` overview.out).
     property real _drop: 0
@@ -117,7 +120,7 @@ Drawer {
     // thumbnails arrived since the open.
     property bool _frameLogged: true
     property bool _thumbsLogged: true
-    property int _thumbsArrived: 0
+    property var _thumbsArrived: ({})
     // Hypr.windows by address.
     readonly property var _windowByAddress: {
         const out = {};
@@ -257,6 +260,9 @@ Drawer {
     function _dragStart(address: string, x: real, y: real): void {
         const r = _windowRect(address);
         if (!r) return;
+        // a fly still running ends where it was going; its timeout must not clear a later one
+        flyTimeout.stop();
+        flyAnim.complete();
         _flyFrom = null;
         _drag = { address: address, from: r.card, grab: { x: x - r.x, y: y - r.y }, x: r.x, y: r.y,
                   width: r.width, height: r.height, to: O.NONE };
@@ -289,7 +295,7 @@ Drawer {
         if (!open) return;
         _frameLogged = false;
         _thumbsLogged = false;
-        _thumbsArrived = 0;
+        _thumbsArrived = {};
         _focused = Hypr.activeWindow ? Hypr.activeWindow.address : (Hypr.focusOrder[0] || "");
         Hypr.refreshWindows();
         dropOut.stop();
@@ -336,7 +342,10 @@ Drawer {
         if (!open) return;
         selection = O.reconcile(selection, _previousCards, cards, orderByCard);
         _previousCards = cards;
-        if (renaming >= 0 && O.cardIndex(cards, renaming) < 0) renaming = -1;
+        if (renaming >= 0 && O.cardIndex(cards, renaming) < 0) {
+            renaming = -1;
+            field.forceFocus();
+        }
         if (_drag && !_windowRect(_drag.address)) _drag = null;
     }
     // "new" (NEW) → the first free workspace of this monitor; other ids as they are.
@@ -376,11 +385,13 @@ Drawer {
         flyAnim.start();
     }
     // A thumbnail captured its first frame (the perf log: when all of them are there).
-    function _thumbArrived(): void {
-        _thumbsArrived++;
+    function _thumbArrived(address: string): void {
+        if (_thumbsLogged) return;
+        // a restarted capture arrives twice: each window counts once
+        _thumbsArrived[address] = true;
         let n = 0;
         for (const id in windowsByCard) n += windowsByCard[id].length;
-        if (!_thumbsLogged && _thumbsArrived >= n) {
+        if (Object.keys(_thumbsArrived).length >= n) {
             _thumbsLogged = true;
             Log.info("surface.overview", "perf: thumbnails " + (Date.now() - _openedAt) + " ms (" + n + " windows, live " + _live + ")");
         }
@@ -429,7 +440,11 @@ Drawer {
         NumberAnimation { id: flyY; target: flyer; property: "y"; duration: Motion.catalogueValue("drag.fly"); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard }
         NumberAnimation { id: flyW; target: flyer; property: "width"; duration: Motion.catalogueValue("drag.fly"); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard }
         NumberAnimation { id: flyH; target: flyer; property: "height"; duration: Motion.catalogueValue("drag.fly"); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard }
-        onFinished: root._flyFrom = null
+        // the fly that ended is cleared; a newer drop waiting for its fly starts now
+        onFinished: {
+            if (root._flyFrom && root._flyFrom.address === flyer.address) root._flyFrom = null;
+            else root._tryFly();
+        }
     }
     // The perf log (07 §12): the first frame after the open.
     Connections {
@@ -530,11 +545,12 @@ Drawer {
                         Repeater {
                             model: root._windowsMade ? cardItem._winModel : null
                             delegate: OverviewWindow {
-                                id: win
                                 required property string address
-                                rect: cardItem._rects.find(r => r.address === address) || rect
+                                // a window that left the card is removed in the same turn
+                                rect: cardItem._rects.find(r => r.address === address)
+                                      || ({ address: address, x: 0, y: 0, width: 0, height: 0, radius: 0, floating: false, fullscreen: false })
                                 window: root._windowByAddress[address] || ({})
-                                live: root._live || selected
+                                live: root.open && (root._live || selected)
                                 thumbShown: root._thumbShown
                                 selected: root.selection.address === address
                                 focused: address === root._focused
@@ -543,7 +559,7 @@ Drawer {
                                 dimmed: (root.filter.active && !root.filter.matched[address]) || cardItem.dropTarget
                                 dragging: root._drag !== null && root._drag.address === address
                                 visible: !(root._flyFrom !== null && root._flyFrom.address === address)
-                                on_HasThumbChanged: if (_hasThumb) root._thumbArrived()
+                                on_HasThumbChanged: if (_hasThumb) root._thumbArrived(address)
                                 onClicked: root._goToWindow(address)
                                 onMiddleClicked: root._closeWindow(address)
                                 onDragStarted: (x, y) => root._dragStart(address, x, y)

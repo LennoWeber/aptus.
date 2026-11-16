@@ -10,7 +10,7 @@ from collections.abc import Iterator
 import pytest
 
 import s7win
-from nested import Nested
+from nested import REPO, Nested
 
 OUT = "S7SW"
 
@@ -111,10 +111,12 @@ def test_a_click_commits(nested: Nested, wins: list[s7win.S7Window]) -> None:
     sw = show(nested)
     s7win.settle(0.6)
     n = len(sw["items"])
-    # the strip is centred under the bar: n cards of 184 px plus 16 px padding
-    x0 = (1920 - (n * 184 + 16)) // 2 + 8
+    # the strip is centred under the bar: n cards of cardPitch plus padding (tokens.json)
+    t = json.loads((REPO / "theme" / "tokens.json").read_text())["surfaces"]["switcher"]
+    pitch, pad = t["cardPitch"], t["padding"]
+    x0 = (1920 - (n * pitch + pad)) // 2 + pad // 2
     target = sw["items"][2]
-    s7win.click(nested, OUT, x0 + 2 * 184 + 92, 70)
+    s7win.click(nested, OUT, x0 + 2 * pitch + pitch // 2, 70)
     nested.wait_for(lambda: s7win.active(nested) == target, 5)
     nested.wait_for(lambda: not s7win.surface_open(nested, "switcher", OUT), 5)
 
@@ -123,10 +125,11 @@ def test_badges_and_q_closes_the_selected_window(nested: Nested, wins: list[s7wi
     extra = s7win.spawn(nested, "swx", "swx")
     home = extra.workspace()
     wins[0].to_workspace(home + 20)
+    # the shell's window records follow the move (the strip shows a workspace with a window)
+    nested.wait_for(lambda: home + 20 in nested.state()["services"]["bar"]["strips"][OUT], 5)
     try:
         wins[1].focus()
         extra.focus()
-        s7win.settle(0.5)                                    # Hypr's window records follow the move
         sw = show(nested)
         assert sw["badges"]                                  # the windows span workspaces
         assert wins[0].address in sw["items"]

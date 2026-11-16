@@ -55,8 +55,10 @@ class S7Window:
         return c["workspace"]["id"]
 
     def focus(self) -> None:
+        """Focus it and wait until Hyprland and the shell's MRU (Switcher summary) both say so."""
         self.nested.hyprctl("dispatch", f'hl.dsp.focus({{ window = "address:{self.address}" }})')
         self.nested.wait_for(lambda: active(self.nested) == self.address, 5)
+        self.nested.wait_for(lambda: switcher(self.nested)["focused"] == self.address, 5)
 
     def to_workspace(self, workspace: int | str) -> None:
         """Move it without following it (a number, or "special:scratch")."""
@@ -142,6 +144,17 @@ def chord(nested: Nested, mods: list[str], keysym: str) -> None:
     for m in reversed(mods):
         args += ["-m", m]
     subprocess.run(args, env=nested_env(nested), check=True, timeout=10)
+
+
+def drag_async(nested: Nested, x0: int, y0: int, x1: int, y1: int, hold: float) -> subprocess.Popen:
+    """drag() in the background (a screenshot while the button is held); the same guard as
+    every pointer call: only the nested socket."""
+    nested_env(nested)
+    _, _, w, h = layout_box(nested)
+    runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    return subprocess.Popen(["python3", "-I", str(Path(__file__).with_name("vpointer.py")),
+                             os.path.join(runtime, nested.wayland_display), "drag",
+                             *map(str, (x0, y0, x1, y1, w, h, int(hold * 1000)))])
 
 
 def drag(nested: Nested, x0: int, y0: int, x1: int, y1: int, hold: float = 0.0) -> None:

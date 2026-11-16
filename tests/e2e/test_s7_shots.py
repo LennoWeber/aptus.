@@ -3,9 +3,6 @@ the switcher with six cards, the overview with three workspaces and a typed filt
 progress, a drag in progress, the scratch terminal. Compared by eye with overview.md."""
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -83,10 +80,7 @@ def test_screenshots_dark_and_light(nested: Nested) -> None:
                 p0 = s7win.at(nested, OUT, round(x0 + (c["at"][0] - mon["x"] + c["size"][0] / 2) * 304 / 1920),
                               round(104 + (c["at"][1] - mon["y"] + c["size"][1] / 2) * 171 / 1080))
                 p1 = s7win.at(nested, OUT, round(x0 + 2 * 320 + 200), 104 + 110)
-                _, _, bw, bh = s7win.layout_box(nested)
-                runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-                drag = subprocess.Popen([sys.executable, "-I", str(Path(__file__).with_name("vpointer.py")),
-                                         os.path.join(runtime, nested.wayland_display), "drag", *map(str, (*p0, *p1, bw, bh, 1500))])
+                drag = s7win.drag_async(nested, *p0, *p1, hold=1.5)
                 nested.wait_for(lambda: s7win.overview(nested, OUT)["dragging"] == wins[0].address, 5)
                 time.sleep(0.9)
                 shot("overview-drag")

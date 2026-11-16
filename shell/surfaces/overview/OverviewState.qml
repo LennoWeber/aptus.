@@ -12,7 +12,8 @@ Singleton {
     // Monitor name → { open: bool, query, card: int (selected workspace id; 0 new, −1 none),
     // address: string (selected window, "" none), renaming: int (−1 none), cards: [workspace id,
     // 0 for "new"], matches: int, elsewhere: { monitor, count } | null, dragging: string
-    // (address, "" none), live: bool (the thumbnails capture live, P-09) }.
+    // (address, "" none), live: bool (the thumbnails capture live, P-09), ready: bool (open, the
+    // edge dropped, the windows made and the thumbnails shown: what a test waits for) }.
     property var monitors: ({})
 
     // Set or remove (entry null) a monitor's entry. Removing "" (an overview that never

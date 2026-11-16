@@ -40,8 +40,8 @@ def ov(nested: Nested) -> dict | None:
 
 def open_overview(nested: Nested) -> dict:
     nested.shortcut("overview")
-    nested.wait_for(lambda: (e := ov(nested)) is not None and e["open"], 5)
-    s7win.settle(0.7)                     # the drop's spring, the thumbnails, the field
+    # the edge dropped, the windows made, the thumbnails shown (OverviewState `ready`)
+    nested.wait_for(lambda: (e := ov(nested)) is not None and e["ready"], 5)
     return ov(nested)
 
 
@@ -144,7 +144,7 @@ def test_arrows_digits_and_a_card_click(nested: Nested, stage: dict) -> None:
         s7win.type_text(nested, str(b % 10))
         nested.wait_for(lambda: active_workspace(nested) == b, 5)
         gone(nested)
-    # a click on a card (beside its window: the "new" card is empty, so use card a's label gap)
+    # a click on a card: the "new" card (empty, so the click lands on the card itself)
     open_overview(nested)
     s7win.click(nested, OUT, round(card_x(4, 3) + NEW_W / 2), ROW_Y + CARD_H // 2)
     gone(nested)
@@ -174,7 +174,7 @@ def test_f2_renames_the_workspace(nested: Nested, stage: dict) -> None:
     nested.key("Return")
     nested.wait_for(lambda: name_of(b) == "Code", 5)
     nested.wait_for(lambda: names.exists() and json.loads(names.read_text())["names"].get(str(b)) == "Code", 5)
-    assert str(nested.home) in str(names)
+    assert str(nested.home) in str(names)                                     # never the real HOME's file
     # the filter finds the workspace by its name
     s7win.type_text(nested, "code")
     nested.wait_for(lambda: ov(nested)["matches"] == 1 and ov(nested)["address"] == stage["wins"]["three"].address, 3)

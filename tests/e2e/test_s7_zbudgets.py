@@ -30,13 +30,14 @@ def test_overview_first_frame_and_thumbnails(nested: Nested) -> None:
                 nested.wait_for(lambda: "perf: thumbnails" in s7win.shell_log(nested)[mark:], 5)
                 log = s7win.shell_log(nested)[mark:]
                 if run > 0:                                  # the first open compiles the components
-                    frames.append(int(re.search(r"perf: first frame (\d+) ms", log).group(1)))
+                    # from the item's creation (the Loader's cost included) to its first frame
+                    frames.append(int(re.search(r"perf: first frame \d+ ms \(created → frame (\d+) ms\)", log).group(1)))
                     thumbs.append(int(re.search(r"perf: thumbnails (\d+) ms", log).group(1)))
                 assert "live true" in log
                 nested.key("Escape")
                 nested.wait_for(lambda: s7win.overview(nested, OUT) is None, 5)
                 s7win.settle(0.3)
-            print(f"S7 budgets: first frame {frames} ms, thumbnails {thumbs} ms")
+            print(f"S7 budgets: created → first frame {frames} ms, thumbnails {thumbs} ms")
             assert statistics.median(frames) <= 16.7, frames
             assert statistics.median(thumbs) <= 120, thumbs
         finally:

@@ -2926,3 +2926,43 @@ How it was checked: `APTUS_PYTEST=… bash tests/run e2e`: unit 369 passed, QML 
 qmllint 158 files 0 warnings, e2e 84 passed (all passed); `hyprctl configerrors` empty (checked
 in test_s7_switcher / scratch / zbudgets); the shell log clean apart from Quickshell's own
 screencopy warning on a resize and Qt's portal line (both listed in test_s7_zbudgets).
+
+### Phase 7 review (fresh subagent, the phase-7 diff only)
+
+The reviewer saw the goal, the phase-7 rules and `git diff bcd844c HEAD` (stage and shared
+commits); no must-fix. Findings and what was done:
+1. *should* A commit or cancel writes the idle state before the strip closes, so every card
+   left and the wash vanished during the exit: the strip keeps the last snapshot while
+   `Switcher.phase` is idle (`Binding … when`, `RestoreNone`).
+2. *should* The entrance stagger read `position` set in the delegate's onCompleted (order
+   undefined): `position` is now a binding, known before the card's onCompleted.
+3. *should* The focus replay fired on any focus change within 500 ms: it now fires only when
+   the focus goes back to the window focused at the dispatch (`_replayFrom`), which is what the
+   layer release does (shared commit). The 500 ms stays a literal like the other services'
+   protocol timeouts (not a motion duration), with a comment.
+4. *should* Drag and fly raced: a new drag completes a running fly and stops its timeout; a
+   finished fly clears only its own `_flyFrom` and starts a waiting one.
+5. *should* A rename whose card went gives the keyboard back to the field.
+6. *should* The budget test timed the first frame from `_openedAt` (after the Loader made the
+   item): it now asserts on "created → frame" (4–15 ms, budget 16.7). Thumbnails count each
+   window once (a restarted capture arrived twice).
+7. *should* Sleeps in the e2e tests: OverviewState publishes `ready` (open, dropped, windows
+   made, thumbnails shown) and `open_overview` waits for it; the Switcher summary carries
+   `focused` (the MRU head) and `S7Window.focus()` waits for the shell to know; the badge test
+   waits for the strip instead of a sleep. The settles left wait for Hyprland's own reflow
+   animation before a pointer action.
+8. *should* `test_s7_shots` started vpointer with a bare Popen: `s7win.drag_async` with the
+   nested-display guard. `nested.py` (shared commit) refuses the real session's signature in
+   `hyprctl` and the real `WAYLAND_DISPLAY` in `vpointer` and `screenshot`.
+9. *nit* kept: the fly timeout is derived from `drag.fly` (named in a comment); the reading
+   order's 4 px row tolerance is logic, not a drawn size.
+10. *nit* captures stop being live once the close starts (`root.open && …`).
+11. *nit* `_entry` reads `_dragAddress` (a string), not `_drag`, so a drag does not rewrite
+   OverviewState on every pointer move.
+12. *nit* no self-referential `rect` binding (a zero rect for a window leaving the card).
+13. *nit* `switcher.scope` other than "all" means "monitor" (no throw outside `_apply`).
+14. *nit* the click test reads cardPitch and padding from tokens.json.
+15. *nit* test comments fixed; the workspaces.json path assertion says what it guards; the
+   unused `id: win` removed.
+
+How it was checked: qmllint 0 warnings; the S7 e2e files 19 passed; full run below.

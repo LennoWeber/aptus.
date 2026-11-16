@@ -15,9 +15,11 @@ import "../bar/js/bar.js" as B
 NotchMode {
     id: root
 
-    // The cards: Switcher.items (switcher.js items) and the selection Switcher.index.
-    readonly property var items: Switcher.items
-    readonly property int index: Switcher.index
+    // The cards: Switcher.items (switcher.js items) and the selection Switcher.index. A commit
+    // or cancel writes the idle state before the strip closes: the strip keeps the last
+    // snapshot while it leaves (its cards would otherwise all leave and the wash vanish).
+    property var items: []
+    property int index: -1
     // Whether the cards carry a workspace badge (the windows span workspaces, switcher.js).
     readonly property bool badges: S.spansWorkspaces(items)
 
@@ -53,6 +55,20 @@ NotchMode {
            { keys: "Enter", does: "Switch" }, { keys: "Esc", does: "Cancel" }]
 
     // The items are set before the strip exists: the first sync runs on completion.
+    Binding {
+        target: root
+        property: "items"
+        value: Switcher.items
+        when: Switcher.phase !== "idle"
+        restoreMode: Binding.RestoreNone
+    }
+    Binding {
+        target: root
+        property: "index"
+        value: Switcher.index
+        when: Switcher.phase !== "idle"
+        restoreMode: Binding.RestoreNone
+    }
     onItemsChanged: _syncRows()
     Component.onCompleted: {
         _syncRows();
@@ -147,6 +163,8 @@ NotchMode {
                     leaving: !!_r && _r.leaving
                     selected: _itemIndex >= 0 && _itemIndex === root.index
                     workspaceBadge: root.badges
+                    // read once by the card's entrance (its onCompleted)
+                    position: Math.max(0, _itemIndex)
                     x: _x
                     Behavior on x {
                         enabled: !card.leaving
@@ -155,7 +173,6 @@ NotchMode {
                             StandardAnimation { duration: Motion.catalogueMs("dismiss.closeGap", false) }
                         }
                     }
-                    Component.onCompleted: position = Math.max(0, _itemIndex)
                     onLeavingChanged: if (leaving) _x = x
                     onClicked: if (_itemIndex >= 0) Switcher.pick(_itemIndex)
                     onMiddleClicked: if (_itemIndex >= 0) Switcher.closeWindow(_itemIndex)
