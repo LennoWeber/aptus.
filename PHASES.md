@@ -2965,4 +2965,13 @@ commits); no must-fix. Findings and what was done:
 15. *nit* test comments fixed; the workspaces.json path assertion says what it guards; the
    unused `id: win` removed.
 
-How it was checked: qmllint 0 warnings; the S7 e2e files 19 passed; full run below.
+How it was checked: qmllint 0 warnings; the S7 e2e files 19 passed (created → frame 14, 4,
+15 ms; thumbnails 36, 17, 50 ms). Full `tests/run e2e`: unit 369, QML 318, qmllint 158 files 0
+warnings, e2e 83 of 84: `test_s3_budgets::test_idle_rss_cpu_and_wakeups` measured 0.37 % cpu
+(budget 0.3 %), and 2.63 main-thread wakeups/s (budget 2) when run alone, while the S4 agent
+measured RSS in its own nested sessions on the same laptop. An A/B of that test on the stage
+base (`fd00107`, extracted with `git archive`) and on HEAD, alternating, gave base 7.37 and
+5.27 wakeups/s (0.38, 0.30 % cpu, 228–229 MB), HEAD 7.25 and 5.57 (0.33, 0.25 %, 221 MB): both
+fail the same way, so the idle numbers are the shared machine, not S7 (nothing of S7 runs at
+rest: no timer, the overview unloaded, the strip without cards). Open: rerun the idle test
+when the laptop is quiet (it measured 1.2–1.5/s before).
