@@ -285,6 +285,15 @@ Singleton {
         } catch (e) { Log.warn("service.hypr", "workspaces.json: " + e); }
     }
 
+    // S7: the id of a client's `workspace` object, -1 none. Hyprland 0.57 lists a special
+    // workspace there without an id ({ name: "special:scratch", type: "special" }): its id is
+    // looked up by name (else the window counted for no workspace: no scratch pill, no badge).
+    function _workspaceId(ws: var): int {
+        if (!ws) return -1;
+        if (ws.id !== undefined) return ws.id;
+        const w = Hyprland.workspaces.values.find(x => x.name === ws.name);
+        return w ? w.id : -1;
+    }
     // A toplevel as the plain record above (from lastIpcObject; fresh after refreshToplevels).
     function _client(t: var): var {
         const o = t.lastIpcObject || {};
@@ -292,7 +301,7 @@ Singleton {
         const mon = Hyprland.monitors.values.find(m => m.id === o.monitor);
         return {
             address: o.address || (t.address ? "0x" + t.address : ""), "class": o["class"] || "", title: t.title || o.title || "",
-            monitor: mon ? mon.name : "", workspace: o.workspace ? o.workspace.id : -1,
+            monitor: mon ? mon.name : "", workspace: _workspaceId(o.workspace),
             x: at[0], y: at[1], width: size[0], height: size[1], floating: !!o.floating, pinned: !!o.pinned,
             fullscreen: (o.fullscreen || 0) > 0, hidden: !!o.hidden, focusHistoryId: o.focusHistoryID === undefined ? 99 : o.focusHistoryID
         };
