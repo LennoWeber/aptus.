@@ -22,7 +22,18 @@ QtObject {
     readonly property var sinks: []
     readonly property var sources: []
     readonly property var streams: []
+    function setVolume(v: real): void { throw new Error("not implemented"); }
+    function setMuted(m: bool): void { throw new Error("not implemented"); }
+    function setMicMuted(m: bool): void { throw new Error("not implemented"); }
+    function setMicVolume(v: real): void { throw new Error("not implemented"); }
+    function setDefaultSink(id: int): void { throw new Error("not implemented"); }
+    function setDefaultSource(id: int): void { throw new Error("not implemented"); }
+    function setNodeVolume(id: int, v: real): void { throw new Error("not implemented"); }
+    function setNodeMuted(id: int, m: bool): void { throw new Error("not implemented"); }
 
     // ── The double ──
     readonly property HardwareFile file: HardwareFile { name: "aptus-test-audio.json" }
+    // A node of the file (a sink, source or stream) changed, written back; without a file the
+    // in-memory default sink and source change instead (S3's double).
+    function _setNode(id: int, fields: var): void { throw new Error("not implemented"); }
 }

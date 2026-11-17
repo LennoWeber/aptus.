@@ -62,6 +62,26 @@ Singleton {
     function connectDevice(address: string): void { Log.info("service.bt", "connectDevice: not available yet"); }
     function disconnectDevice(address: string): void { Log.info("service.bt", "disconnectDevice: not available yet"); }
 
+    // ── S5 ──
+    // A page that shows the list asks for discovery (on: one more asker): it runs while anyone
+    // asks, at most deck.bluetoothDiscoveryMaxMs per request.
+    function setDiscovering(on: bool): void { throw new Error("not implemented"); }
+    function forget(address: string): void { throw new Error("not implemented"); }
+    function rename(address: string, name: string): void { throw new Error("not implemented"); }
+    function setTrusted(address: string, on: bool): void { throw new Error("not implemented"); }
+    // Pair a nearby device through bluetoothctl (the agent); one pairing at a time.
+    function pair(address: string): void { throw new Error("not implemented"); }
+    // The passkey confirm's or the authorization's answer.
+    function confirmPairing(yes: bool): void { throw new Error("not implemented"); }
+    // A PIN or passkey typed into the row.
+    function enterPin(pin: string): void { throw new Error("not implemented"); }
+    function cancelPairing(): void { throw new Error("not implemented"); }
+    // bluetoothctl's output (a chunk), its parsed events, a line to its stdin, its end.
+    function _agentRead(chunk: string): void { throw new Error("not implemented"); }
+    function _agentEvent(event: var): void { throw new Error("not implemented"); }
+    function _agentWrite(line: string): void { throw new Error("not implemented"); }
+    function _agentExited(code: int): void { throw new Error("not implemented"); }
+
     // A device connected: the event "<name> connected · 70 %" (notch.md §7, status.js).
     function _deviceConnected(device: var): void {
         if (!_started) return;

@@ -18,4 +18,9 @@ DeckPage {
     // Battery details (pages.js) and the two idle steppers.
     readonly property var batteryRows: []
     readonly property var steppers: []
+
+    function pageKey(event: var): bool { throw new Error("not implemented"); }
+    function rowRect(id: string): var { throw new Error("not implemented"); }
+    // An idle stepper changed (minutes; 0 never) → its setting in seconds.
+    function _idleChanged(key: string, minutes: int): void { throw new Error("not implemented"); }
 }

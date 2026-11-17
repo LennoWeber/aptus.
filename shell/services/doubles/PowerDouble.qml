@@ -19,6 +19,7 @@ QtObject {
     readonly property var details: ({ energyRate: 0, health: -1, cycleCount: -1, state: "unknown" })
     readonly property string profile: "balanced"
     readonly property bool hasPerformance: false
+    function setProfile(name: string): void { throw new Error("not implemented"); }
 
     // ── The double ──
     // Whether the profiles daemon "runs" (the service asks the double instead of the bus).

@@ -73,4 +73,35 @@ Drawer {
            { keys: "Space / Enter", does: "Toggle or activate" }, { keys: "Shift+Enter", does: "Open its page or menu" },
            { keys: "M", does: "Mute the focused slider" }, { keys: "[ ]", does: "Previous / next player" },
            { keys: "Tab", does: "Next section" }, { keys: "Esc", does: "Back, then close" }]
+
+    // The keys (the Deck holds the keyboard while open): the page on top first (an expanded
+    // row's Esc), then the main view's model. True when taken; an Esc not taken reaches the
+    // shell's ladder (SurfaceManager.back: pop the page, then close).
+    function _onKey(event: var): bool { throw new Error("not implemented"); }
+    // The main view's actions: a tile's toggle and its alternative (page, menu, settings).
+    function _toggleTile(id: string): void { throw new Error("not implemented"); }
+    function _tileAlternate(id: string, x: real, y: real): void { throw new Error("not implemented"); }
+    function _sliderMoved(id: string, value: real): void { throw new Error("not implemented"); }
+    function _sliderGlyph(id: string): void { throw new Error("not implemented"); }
+    // Push a page (SurfaceManager.open("deck", { page, … })).
+    function _openPage(id: string, args: var): void { throw new Error("not implemented"); }
+    function _media(action: string): void { throw new Error("not implemented"); }
+    function _footer(id: string, x: real, y: real): void { throw new Error("not implemented"); }
+    // A menu row chosen (deck.js menu action ids).
+    function _menuAction(row: var): void { throw new Error("not implemented"); }
+    // Enter / Space (alternate: Shift+Enter) on the focused item of the main view.
+    function _activateFocused(alternate: bool): void { throw new Error("not implemented"); }
+    // The open (M-16 in, the focus, the section target) and the close (M-16 out; no content fade
+    // when another surface is the hero, 04 §3 rule 8).
+    function _begin(): void { throw new Error("not implemented"); }
+    function _end(): void { throw new Error("not implemented"); }
+    // The pages changed (push / pop): M-17 from the view that leaves.
+    function _pagesChanged(previousView: string): void { throw new Error("not implemented"); }
+    // Scroll the main view so a row shows, then pulse an item (§9).
+    function _applySection(): void { throw new Error("not implemented"); }
+    // Write the DeckState entry.
+    function _publish(): void { throw new Error("not implemented"); }
+    // The tile and slider inputs read from the services (deck.js shapes).
+    function _tileInput(): var { throw new Error("not implemented"); }
+    function _sliderInput(): var { throw new Error("not implemented"); }
 }

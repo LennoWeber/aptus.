@@ -15,6 +15,21 @@ Each S5 test module runs its own nested session with this bin in place before th
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from nested import Nested
+
+# The double files under $APTUS_SYSFS (FakeHardware's sysfs dir), by double.
+FILES = {"network": "aptus-test-network.json", "bluetooth": "aptus-test-bluetooth.json",
+         "audio": "aptus-test-audio.json", "battery": "aptus-test-battery.json",
+         "power": "aptus-test-power.json"}
+# The fake programs of the test bin (their bodies: FAKES) and the wrapped real one.
+FAKE_NAMES = ("nmcli", "bluetoothctl", "pw-dump", "wpctl", "ddcutil", "busctl", "nm-connection-editor", "nmtui")
+WRAPPED = ("hyprctl",)
+
 # The files' default documents (services/js/{network,bluetooth,sound,power}.js describe them).
 NETWORK = {
     "backend": True, "hasWifi": True, "wifiEnabled": True, "wifiHardwareEnabled": True,
@@ -85,3 +100,47 @@ BATTERY = {"present": True, "percentage": 64, "charging": False, "onBattery": Tr
 POWER = {"daemon": True, "profile": "balanced", "performance": True}
 
 DDC = {"displays": [{"bus": 7, "connector": "DP-1", "model": "DEL:DELL U2723QE", "brightness": 60, "max": 100}]}
+DEFAULTS = {"network": NETWORK, "bluetooth": BLUETOOTH, "audio": AUDIO, "battery": BATTERY, "power": POWER}
+
+
+def build(home: Path, sysfs: Path) -> Path:
+    """The test bin of `home` (fakes and the hyprctl wrapper) and the default double files in
+    `sysfs`; call before Nested.start. Returns the bin directory."""
+    raise NotImplementedError
+
+
+def write(n: Nested, name: str, doc: dict) -> None:
+    """Replace a double's file (FILES key) with `doc` (atomically: the shell watches it)."""
+    raise NotImplementedError
+
+
+def read(n: Nested, name: str) -> dict:
+    """A double's file now (the shell writes its changes back)."""
+    raise NotImplementedError
+
+
+def reset(n: Nested) -> None:
+    """Every double file back to its default document, the call log emptied."""
+    raise NotImplementedError
+
+
+def calls(n: Nested, name: str | None = None) -> list[list[str]]:
+    """The recorded calls of the test bin (argv, the program's name first), oldest first."""
+    raise NotImplementedError
+
+
+def deck(n: Nested, monitor: str | None = None) -> dict | None:
+    """The DeckState entry of a monitor (the active one when None), or None."""
+    raise NotImplementedError
+
+
+def service(n: Nested, name: str) -> dict:
+    """A service summary of `shell state` (network, bt, audio, power, nightlight, ddc)."""
+    raise NotImplementedError
+
+
+@pytest.fixture(scope="module")
+def s5(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Nested]:
+    """A nested session of its own with the S5 test bin and double files in place before the
+    shell starts, and hyprsunset running inside it (night light acts on the nested output only)."""
+    raise NotImplementedError

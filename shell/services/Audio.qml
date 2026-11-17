@@ -77,6 +77,17 @@ Singleton {
     function setDefaultSource(id: int): void { if (_refused("setDefaultSource")) return; Log.info("service.audio", "setDefaultSource: not available yet"); }
     function setStreamVolume(id: int, volume: real): void { if (_refused("setStreamVolume")) return; Log.info("service.audio", "setStreamVolume: not available yet"); }
 
+    // ── S5 ──
+    function setMicVolume(v: real): void { throw new Error("not implemented"); }
+    // A device's or a stream's own volume and mute (the Sound page).
+    function setDeviceVolume(id: int, v: real): void { throw new Error("not implemented"); }
+    function setDeviceMuted(id: int, m: bool): void { throw new Error("not implemented"); }
+    function setStreamMuted(id: int, m: bool): void { throw new Error("not implemented"); }
+    // Read a device's profiles (pw-dump) into `profiles`; then `done()`.
+    function loadProfiles(deviceId: int, done: var): void { throw new Error("not implemented"); }
+    // Switch a device's profile (wpctl set-profile).
+    function setProfile(deviceId: int, index: int): void { throw new Error("not implemented"); }
+
     // Post the OSD of a kind ("volume" | "mic") on the active monitor, unless the Deck is open
     // there (its slider moves instead, notch.md §8; levels.js deckReplaces).
     function _osd(kind: string): void {

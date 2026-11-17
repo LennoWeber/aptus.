@@ -1,4 +1,8 @@
 .pragma library
+.import "../../../core/js/format.js" as F
+.import "../../../services/js/levels.js" as L
+.import "../../../services/js/network.js" as N
+.import "../../../services/js/bluetooth.js" as B
 // The Deck's pages (surfaces/deck.md §8): the page records, the Wi-Fi and Bluetooth lists, the
 // sound sections, the battery details, the display and night-light texts, a page's keyboard rows.
 // Pure functions of plain data, tested by tests/qml/tst_deck_pages.qml.
@@ -58,3 +62,64 @@
 //   | "field" | "button" | "stepper" }]; the page focus is a row id ("" none). ↑ ↓ move,
 //   Enter activates, Space toggles the header switch or a row's switch, Shift+Enter opens a row's
 //   menu, ← → move a slider, a segmented control or a stepper.
+
+// The pages (§8) by id.
+var PAGES = {
+    network: { id: "network", title: "Wi-Fi", switchName: "Wi-Fi" },
+    bluetooth: { id: "bluetooth", title: "Bluetooth", switchName: "Bluetooth" },
+    sound: { id: "sound", title: "Sound", switchName: "" },
+    display: { id: "display", title: "Display", switchName: "" },
+    power: { id: "power", title: "Power", switchName: "" }
+}
+// The sections' titles.
+var WIFI_TITLES = { current: "", known: "Known networks", other: "Other networks", more: "" }
+var BT_TITLES = { connected: "", paired: "Paired devices", nearby: "Nearby" }
+// The idle steppers' minutes (0 = never, shown last).
+var IDLE_STEPS = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 0]
+// The night-light schedule's segments (Segmented options).
+var SCHEDULES = [{ value: "sunset", label: "Sunset to sunrise" }, { value: "custom", label: "Custom" },
+                 { value: "off", label: "Off" }]
+// The lid action's segments (power.lidAction).
+var LID_ACTIONS = [{ value: "lock", label: "Lock" }, { value: "suspend", label: "Suspend" }]
+
+// The page record of an id, or null (not a page).
+function page(id) { throw new Error("not implemented") }
+// The Wi-Fi list (§8): current, known in range, others by strength, "Other…".
+function wifiSections(networks, attempt) { throw new Error("not implemented") }
+// One Wi-Fi row.
+function wifiRow(network, attempt) { throw new Error("not implemented") }
+// What a click on a Wi-Fi row does: "details" (the current one), "password" (secured, unknown),
+// "enterprise", "hidden" (Other…), "connect" (known or open: at once), "collapse" (expanded).
+function wifiClick(row, expanded) { throw new Error("not implemented") }
+// The VPN rows.
+function vpnRows(vpns) { throw new Error("not implemented") }
+// The Bluetooth list (§8): connected, paired, nearby (while discovering).
+function btSections(devices, discovering, pairing) { throw new Error("not implemented") }
+// One device row.
+function btRow(device, pairing) { throw new Error("not implemented") }
+// A device's menu (§8: Disconnect, Forget (risk), Rename, trust).
+function btMenu(device) { throw new Error("not implemented") }
+// The Sound page's sections.
+function sound(sinks, sources, streams) { throw new Error("not implemented") }
+// A device's profile menu rows.
+function profileMenu(profiles) { throw new Error("not implemented") }
+// The night-light texts from NightLight's state ({ active, temperature, plan }), the settings and
+// the sun ({ sunrise, sunset } or null).
+function nightLight(state, settings, sun) { throw new Error("not implemented") }
+// The external monitors' rows.
+function ddcRows(displays) { throw new Error("not implemented") }
+// The battery details (§8 Power).
+function batteryRows(battery, details) { throw new Error("not implemented") }
+// An idle stepper from a setting in seconds.
+function idleStepper(key, label, seconds) { throw new Error("not implemented") }
+// The next IDLE_STEPS value from `minutes` in `direction` (±1), clamped.
+function stepIdle(minutes, direction) { throw new Error("not implemented") }
+// "5 min", "1 h", "1 h 30 min", "Never".
+function minutesText(minutes) { throw new Error("not implemented") }
+// A page's focus moved by ↑ ↓ (direction ±1) over its rows; "" from nothing goes to the first.
+function moveFocus(rows, id, direction) { throw new Error("not implemented") }
+// The focus kept valid after the rows changed.
+function reconcileFocus(rows, id) { throw new Error("not implemented") }
+
+// Invariants (phase 6): they throw "pages invariant: …".
+function invariant(cond, message) { if (!cond) throw new Error("pages invariant: " + message) }

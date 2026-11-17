@@ -21,4 +21,9 @@ DeckPage {
     // The custom schedule's fields while edited ("" not edited).
     property string fromText: ""
     property string toText: ""
+
+    function pageKey(event: var): bool { throw new Error("not implemented"); }
+    function rowRect(id: string): var { throw new Error("not implemented"); }
+    // A custom time field's Enter: kept when it is "HH:mm", else the old text comes back.
+    function _timeEntered(which: string, text: string): void { throw new Error("not implemented"); }
 }

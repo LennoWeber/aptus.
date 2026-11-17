@@ -19,9 +19,18 @@ QtObject {
     readonly property var devices: []
     // A device connected (its record): the service's event (notch.md §7).
     signal deviceConnected(var device)
+    function setEnabled(on: bool): void { throw new Error("not implemented"); }
+    function setDiscovering(on: bool): void { throw new Error("not implemented"); }
+    function connectDevice(address: string): void { throw new Error("not implemented"); }
+    function disconnectDevice(address: string): void { throw new Error("not implemented"); }
+    function forget(address: string): void { throw new Error("not implemented"); }
+    function rename(address: string, name: string): void { throw new Error("not implemented"); }
+    function setTrusted(address: string, on: bool): void { throw new Error("not implemented"); }
 
     // ── The module side ──
     readonly property var _adapter: null
     // The enum map bluetooth.js reads.
     readonly property var _enums: ({})
+    // The module's device object of an address, or null.
+    function _device(address: string): var { throw new Error("not implemented"); }
 }

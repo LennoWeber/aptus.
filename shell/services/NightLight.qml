@@ -18,6 +18,22 @@ Singleton {
     property var sunrise: null
     // Date of today's sunset
     property var sunset: null
+    // On or off now: an override until the next scheduled change (nightlight.js overrideFor).
+    function setActive(on: bool): void { Log.info("service.nightlight", "setActive: not available yet"); }
+    // Store nightLight.temperature (clamped) and turn the light on with it (Spotlight's
+    // "Night light 3500"; the Display page's slider, throttled).
+    function setTemperature(kelvin: int): void { Log.info("service.nightlight", "setTemperature: not available yet"); }
+    // nightLight.schedule; the custom schedule's times ("HH:mm").
+    function setSchedule(schedule: string): void { throw new Error("not implemented"); }
+    function setTimes(from: string, to: string): void { throw new Error("not implemented"); }
+    // Ask hyprsunset whether it answers (available).
+    function refresh(): void { throw new Error("not implemented"); }
+    // The plan, the sun times and the light brought up to date (the minute tick, a setting).
+    function _update(): void { throw new Error("not implemented"); }
+    // Send a temperature (0 identity) when it differs from the last one sent.
+    function _send(kelvin: int): void { throw new Error("not implemented"); }
+    // A test must never reach the real session's hyprsunset: true when this one would.
+    function _refused(): bool { throw new Error("not implemented"); }
 
     // hyprsunset answers its IPC (false: the tile is disabled, "Night light needs hyprsunset").
     property bool available: false

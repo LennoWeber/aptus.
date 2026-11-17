@@ -24,6 +24,7 @@ QtObject {
     readonly property string profile: "balanced"
     // The performance profile is offered.
     readonly property bool hasPerformance: false
+    function setProfile(name: string): void { throw new Error("not implemented"); }
 
     // ── The module side ──
     // The battery's sysfs name (UPower nativePath, "BAT0"): its cycle_count is read from sysfs.

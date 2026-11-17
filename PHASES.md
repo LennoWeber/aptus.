@@ -3774,3 +3774,74 @@ configerrors` empty; no shell-log line above info; P-13 in probes.md.
 - A Wi-Fi password that fails for a network that was not known leaves a saved profile with the
   wrong key in NetworkManager; the service forgets that profile after the failure (phase 7, to be
   confirmed by Lenno's manual P-13 steps).
+
+### Phase 3 · signatures (2026-11-17)
+
+**Done** (every new function with its doc comment and a body that throws / raises
+`NotImplementedError`; constants that are data; existing bodies untouched):
+- `deck/js/deck.js`: `TILES`, `LABELS`, `NAMES`, `PROFILE_GLYPHS`, `PROFILE_LABELS`, `FOOTER`,
+  `SECTION_ITEMS`, `NO_FOCUS`; `tiles`, `tile`, `sliders`, `powerRow`, `rows`, `firstFocus`,
+  `move`, `reconcile`, `rowOf`, `sectionTarget`, `dndMenu`, `focusMenu`, `captureMenu`,
+  `geometry`, `bodyHeight`, `invariant`.
+- `deck/js/pages.js`: `PAGES`, `WIFI_TITLES`, `BT_TITLES`, `IDLE_STEPS`, `SCHEDULES`,
+  `LID_ACTIONS`; `page`, `wifiSections`, `wifiRow`, `wifiClick`, `vpnRows`, `btSections`,
+  `btRow`, `btMenu`, `sound`, `profileMenu`, `nightLight`, `ddcRows`, `batteryRows`,
+  `idleStepper`, `stepIdle`, `minutesText`, `moveFocus`, `reconcileFocus`, `invariant`.
+- `deck/js/qr.js`: `M_BLOCKS` (level M, versions 1–10, checked against ISO 18004 table 9:
+  total = blocks × (data + EC) for every version), `ALIGNMENT`, `EC_M_BITS`, `MAX_VERSION`;
+  `encode`, `utf8`, `capacity`, `dataCodewords`, `reedSolomon`, `gfMul`, `interleave`, `base`,
+  `placeData`, `maskBit`, `formatBits`, `versionBits`, `penalty`, `wifiPayload`, `escape`.
+- `services/js/network.js`: `SECURITY_CLASS`, `FAILURE_TEXT`, `SECURITY_OF`, `REASON_OF`
+  (WifiClientDisconnected counts as a wrong password: the supplicant drops a wrong key during the
+  handshake; Lenno's manual P-13 step checks it), `STATE_OF`; `wifiRecord`, `records`,
+  `enumName`, `securityOf`, `securityClass`, `reasonOf`, `failureText`, `connectivityOf`,
+  `attempt`, `failed`, `splitTerse`, `detailsArgs`/`parseDetails`, `rateArgs`/`parseRate`,
+  `activeArgs`/`parseActiveWifi`/`pskArgs`, `vpnListArgs`/`parseVpns`/`vpnUpArgs`/`vpnDownArgs`,
+  `hiddenArgs`, `nmcliReason`. `bluetooth.js`: `GLYPHS`, `STATE_OF`, `ADAPTER_OF`, `PROMPTS`
+  (the agent's prompt patterns); `deviceRecord`, `records`, `glyphOf`, `adapterStateOf`,
+  `clean`, `parseAgent`, `step`, `startLines`, `answerLine`, `afterPairLines`, `validAddress`.
+  `sound.js`: `GLYPHS`; `kindOf`, `deviceRecord`, `streamRecord`, `activeStreamIds`,
+  `deviceIdOf`, `profilesOf`, `profileArgs`. `nightlight.js`: `MIN_K`, `MAX_K`; `parseTime`,
+  `planAt`, `activeAt`, `overrideFor`, `holds`, `clampTemperature`, `hyprctlArgs`, `probeArgs`.
+  `power.js`: `PROFILES`, `PROFILE_BUS_NAMES`, `STATE_OF`; `profileIds`, `next`, `entry`,
+  `stateOf`, `detailsOf`, `ownerArgs`, `parseOwner`, `parseCycles`. `ddc.js`: `detectArgs`,
+  `getArgs`, `setArgs`, `parseDetect`, `parseGet`, `connectorOf`.
+- Services: `Network.setScanning/scan/connectHidden/disconnect/forget/refreshDetails/
+  sharePayload/refreshVpns/openSettings/clearAttempt/_connectFailed/_connected/_nmcli`;
+  `disconnectVpn(name: var)` (signature only: Spotlight still calls it without a name);
+  `Bt.setDiscovering/forget/rename/setTrusted/pair/confirmPairing/enterPin/cancelPairing/
+  _agentRead/_agentEvent/_agentWrite/_agentExited`; `Audio.setMicVolume/setDeviceVolume/
+  setDeviceMuted/setStreamMuted/loadProfiles/setProfile`; `Power.cycleProfile/refreshDaemon`;
+  `NightLight.setSchedule/setTimes/refresh/_update/_send/_refused` (S0's `setActive` and
+  `setTemperature` keep their logging bodies, which phase 2 had dropped by rewriting the file:
+  restored here); `Ddc.detect/setBrightness/_flush`.
+- Backends and doubles: the same action methods on both sides of each interface
+  (`NetworkBackend`/`NetworkDouble`: `setWifiEnabled`, `setScanning`, `connect`,
+  `connectWithPsk`, `disconnect`, `forget`; `BtBackend`/`BtDouble`: `setEnabled`,
+  `setDiscovering`, `connectDevice`, `disconnectDevice`, `forget`, `rename`, `setTrusted`;
+  `AudioBackend`/`AudioDouble`: `setVolume`, `setMuted`, `setMicMuted`, `setMicVolume`,
+  `setDefaultSink`, `setDefaultSource`, `setNodeVolume`, `setNodeMuted`; `PowerBackend`/
+  `PowerDouble`: `setProfile`), the backends' module lookups (`_network`, `_device`, `_node`),
+  the doubles' file helpers (`_begin`, `_finish`, `_setNetwork`, `_setDevice`,
+  `_finishConnecting`, `_setNode`), `HardwareFile.write/update`.
+- Surface: `Deck._onKey/_toggleTile/_tileAlternate/_sliderMoved/_sliderGlyph/_openPage/_media/
+  _footer/_menuAction/_activateFocused/_begin/_end/_pagesChanged/_applySection/_publish/
+  _tileInput/_sliderInput`; `DeckState.set`; `DeckMain.rowRect/itemRect`;
+  `DeckFooter.buttonRect`; `DeckPage.handleKey/pageKey/ensureVisible/rowRect/openMenu` (pageKey
+  and rowRect have neutral defaults the pages override); `WifiPage.pageKey/rowRect/_rowClicked/
+  _connect/_share/_collapse/_vpnToggled`; `NetworkRow.focusField`; `BluetoothPage.pageKey/
+  rowRect/_rowClicked/_menu/_menuAction`; `DeviceRow.focusField`; `SoundPage.pageKey/rowRect/
+  _deviceMenu`; `DisplayPage.pageKey/rowRect/_timeEntered`; `PowerPage.pageKey/rowRect/
+  _idleChanged`; `StepperRow.step`.
+- `tests/e2e/s5env.py`: `FILES`, `FAKE_NAMES`, `WRAPPED`, `DEFAULTS`; `build`, `write`, `read`,
+  `reset`, `calls`, `deck`, `service`, the module fixture `s5`.
+
+**Changes to the plan found while writing.**
+- The double files must exist before the shell starts, which starts with the nested Hyprland
+  (the session block of the test config): `s5env.build` writes them into the FakeHardware sysfs
+  folder before `Nested.start` (FakeHardware only rewrites the battery file, which the fixture
+  writes again after the start).
+- Wi-Fi details need no interface name: `nmcli -t -f GENERAL.TYPE,GENERAL.CONNECTION,IP4.ADDRESS
+  device show` lists every device; the Wi-Fi block is picked. The QR password is the active Wi-Fi
+  connection's (its name from `connection show --active`, then `-s -g
+  802-11-wireless-security.psk connection show <name>`): Share exists only on the current network.

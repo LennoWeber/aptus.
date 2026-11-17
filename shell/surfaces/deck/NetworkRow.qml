@@ -32,4 +32,7 @@ Item {
     signal settingsRequested()
     // Esc in the field, or Cancel: back to the collapsed row.
     signal collapseRequested()
+
+    // Put the keyboard into the row's field (password or hidden name).
+    function focusField(): void { throw new Error("not implemented"); }
 }

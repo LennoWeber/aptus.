@@ -16,9 +16,19 @@ QtObject {
     readonly property bool discovering: false
     readonly property var devices: []
     signal deviceConnected(var device)
+    function setEnabled(on: bool): void { throw new Error("not implemented"); }
+    function setDiscovering(on: bool): void { throw new Error("not implemented"); }
+    function connectDevice(address: string): void { throw new Error("not implemented"); }
+    function disconnectDevice(address: string): void { throw new Error("not implemented"); }
+    function forget(address: string): void { throw new Error("not implemented"); }
+    function rename(address: string, name: string): void { throw new Error("not implemented"); }
+    function setTrusted(address: string, on: bool): void { throw new Error("not implemented"); }
 
     // ── The double ──
     readonly property HardwareFile file: HardwareFile { name: "aptus-test-bluetooth.json" }
     // Devices connecting now (address → true), finished by the timer.
     property var _connecting: ({})
+    // A device of the file changed (fields merged; null fields: removed), written back.
+    function _setDevice(address: string, fields: var): void { throw new Error("not implemented"); }
+    function _finishConnecting(): void { throw new Error("not implemented"); }
 }

@@ -36,4 +36,9 @@ Item {
     signal footerClicked(string id, real x, real y)
 
     readonly property var _t: Tokens.surfaces.deck
+
+    // A row's rect in this item (scrolling a section into view), or null.
+    function rowRect(id: string): var { throw new Error("not implemented"); }
+    // An item's rect in this item (a tile's menu anchor), or null.
+    function itemRect(id: string): var { throw new Error("not implemented"); }
 }

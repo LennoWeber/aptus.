@@ -17,4 +17,7 @@ Item {
     property bool keyboardFocus: false
 
     signal changed(int value)
+
+    // − (direction −1) or + (+1): the neighbouring step, emitted through `changed`.
+    function step(direction: int): void { throw new Error("not implemented"); }
 }

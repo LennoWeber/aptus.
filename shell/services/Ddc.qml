@@ -21,4 +21,11 @@ Singleton {
     property bool detecting: false
     // A write waiting for the throttle: { bus, value } or null.
     property var _pending: null
+
+    // Find the displays and read their brightness (the Display page opens with an external monitor).
+    function detect(): void { throw new Error("not implemented"); }
+    // Set a display's brightness (0..100), throttled to deck.writeThrottleMs while a slider drags.
+    function setBrightness(bus: int, value: int): void { throw new Error("not implemented"); }
+    // Send the pending write.
+    function _flush(): void { throw new Error("not implemented"); }
 }

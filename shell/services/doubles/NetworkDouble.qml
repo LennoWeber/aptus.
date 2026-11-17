@@ -20,9 +20,20 @@ QtObject {
     readonly property var networks: []
     signal connectFailed(string ssid, string reason)
     signal connected(string ssid)
+    function setWifiEnabled(on: bool): void { throw new Error("not implemented"); }
+    function setScanning(on: bool): void { throw new Error("not implemented"); }
+    function connect(ssid: string): void { throw new Error("not implemented"); }
+    function connectWithPsk(ssid: string, psk: string): void { throw new Error("not implemented"); }
+    function disconnect(ssid: string): void { throw new Error("not implemented"); }
+    function forget(ssid: string): void { throw new Error("not implemented"); }
 
     // ── The double ──
     readonly property HardwareFile file: HardwareFile { name: "aptus-test-network.json" }
     // The attempt the timer finishes: { ssid, psk: string | null } or null.
     property var _connecting: null
+    // Start an attempt (psk null: without a password); the timer ends it as the file says.
+    function _begin(ssid: string, psk: var): void { throw new Error("not implemented"); }
+    function _finish(): void { throw new Error("not implemented"); }
+    // A network of the file changed (ssid → fields to merge), written back.
+    function _setNetwork(ssid: string, fields: var): void { throw new Error("not implemented"); }
 }

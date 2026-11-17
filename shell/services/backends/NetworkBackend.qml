@@ -26,10 +26,19 @@ QtObject {
     // A connection attempt ended: failed with a reason (network.js failure reasons) or connected.
     signal connectFailed(string ssid, string reason)
     signal connected(string ssid)
+    function setWifiEnabled(on: bool): void { throw new Error("not implemented"); }
+    function setScanning(on: bool): void { throw new Error("not implemented"); }
+    // A known or open network; a secured one with its password (the module's connectWithPsk).
+    function connect(ssid: string): void { throw new Error("not implemented"); }
+    function connectWithPsk(ssid: string, psk: string): void { throw new Error("not implemented"); }
+    function disconnect(ssid: string): void { throw new Error("not implemented"); }
+    function forget(ssid: string): void { throw new Error("not implemented"); }
 
     // ── The module side ──
     // The Wi-Fi device (WifiDevice), or null.
     readonly property var _wifi: null
     // The enum map network.js reads (ENUMS shape).
     readonly property var _enums: ({})
+    // The module's network object of an SSID (the strongest), or null.
+    function _network(ssid: string): var { throw new Error("not implemented"); }
 }

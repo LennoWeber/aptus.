@@ -68,9 +68,38 @@ Singleton {
     }
     function setAirplane(on: bool): void { Log.info("service.network", "setAirplane: not available yet"); }
     function connectVpn(name: string): void { Log.info("service.network", "connectVpn: not available yet"); }
-    function disconnectVpn(): void { Log.info("service.network", "disconnectVpn: not available yet"); }
+    // Take a VPN down: `name`, or (omitted, Spotlight) the active one.
+    function disconnectVpn(name: var): void { Log.info("service.network", "disconnectVpn: not available yet"); }
     // Connect to a network; password "" for known or open ones.
     function connect(ssid: string, password: string): void { Log.info("service.network", "connect: not available yet"); }
+
+    // ── S5 ──
+    // A page that shows the list asks for scans (on: one more asker; off: one less): a scan at
+    // once, then every deck.wifiScanIntervalMs while anyone asks.
+    function setScanning(on: bool): void { throw new Error("not implemented"); }
+    // One scan now (the scanner on until the next tick).
+    function scan(): void { throw new Error("not implemented"); }
+    // Connect to a hidden network by name (nmcli: the module cannot); password "" for an open one.
+    function connectHidden(ssid: string, password: string): void { throw new Error("not implemented"); }
+    function disconnect(ssid: string): void { throw new Error("not implemented"); }
+    // Forget a saved network (the Forget button of the current one, a failed new one).
+    function forget(ssid: string): void { throw new Error("not implemented"); }
+    // Read the current network's IP and rate into `details` (its row expands).
+    function refreshDetails(): void { throw new Error("not implemented"); }
+    // The current network's QR payload (qr.js wifiPayload) to `done(payload)`, "" when the
+    // password cannot be read.
+    function sharePayload(done: var): void { throw new Error("not implemented"); }
+    // The VPN list from nmcli.
+    function refreshVpns(): void { throw new Error("not implemented"); }
+    // Enterprise networks and everything else: nm-connection-editor, else nmtui in a terminal.
+    function openSettings(): void { throw new Error("not implemented"); }
+    // Clear a failed attempt (the row collapsed).
+    function clearAttempt(): void { throw new Error("not implemented"); }
+    // The backend's attempt results.
+    function _connectFailed(ssid: string, reason: string): void { throw new Error("not implemented"); }
+    function _connected(ssid: string): void { throw new Error("not implemented"); }
+    // An nmcli run (Apps._tool) with its finish callback (out, err, code).
+    function _nmcli(args: var, done: var): void { throw new Error("not implemented"); }
 
     // The output of `nmcli -t -f NAME,TYPE connection show --active` (status.js vpnFrom; Networking
     // has no VPN device type): vpnActive, vpnName.

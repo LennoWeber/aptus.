@@ -15,6 +15,7 @@
 //   { id, name, description, nickname, properties: { "media.class", "device.id",
 //     "device.bus", "device.form-factor", "device.icon-name", "application.name", … },
 //     audio: { volume, muted } | null }
+// A module-shaped link group: { source: node, target: node, state (PwLinkState) }.
 // A profile (profilesOf): { index, name, description, available: bool, current: bool }.
 //
 // The test double's file ($APTUS_SYSFS/aptus-test-audio.json, tests/e2e/s5env.py):
@@ -23,3 +24,25 @@
 //     sources: [...], streams: [{ id, app, icon, volume, muted, input, playing }],
 //     profiles: { deviceId: [{ index, name, description, available }] }, profile: { deviceId: index } }
 // No file: S3's in-memory defaults (one sink "Test speakers" at 50 %, one source "Test microphone").
+
+// Device kinds → glyphs.
+var GLYPHS = { speaker: "speaker", headphones: "headphones", headset: "headset_mic", hdmi: "tv",
+               bluetooth: "bluetooth_audio", usb: "usb", mic: "mic", other: "volume_up" }
+
+// The kind of a device node from its properties (sink or source).
+function kindOf(properties, isSink) { throw new Error("not implemented") }
+// The device record of a module-shaped node.
+function deviceRecord(node, defaultId) { throw new Error("not implemented") }
+// The stream record of a module-shaped stream node.
+function streamRecord(node, input) { throw new Error("not implemented") }
+// The ids of the stream nodes that play or record now: an Active link group touches them.
+function activeStreamIds(linkGroups, activeState) { throw new Error("not implemented") }
+// The PipeWire device id of a node (device.id), −1 none.
+function deviceIdOf(node) { throw new Error("not implemented") }
+// The profiles of a device in `pw-dump` output (JSON text): EnumProfile with Profile current.
+function profilesOf(dumpText, deviceId) { throw new Error("not implemented") }
+// `wpctl set-profile <device> <index>` arguments.
+function profileArgs(deviceId, index) { throw new Error("not implemented") }
+
+// Invariants (phase 6): they throw "sound invariant: …".
+function invariant(cond, message) { if (!cond) throw new Error("sound invariant: " + message) }

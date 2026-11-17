@@ -19,4 +19,9 @@ DeckPage {
     readonly property var model: ({ outputs: [], inputs: [], apps: [] })
     // Scroll to Inputs when opened from the microphone slider ({ section: "input" }).
     property string startAt: ""
+
+    function pageKey(event: var): bool { throw new Error("not implemented"); }
+    function rowRect(id: string): var { throw new Error("not implemented"); }
+    // A device's profile menu (loads the profiles first).
+    function _deviceMenu(row: var, x: real, y: real): void { throw new Error("not implemented"); }
 }

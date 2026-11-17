@@ -40,4 +40,16 @@ Item {
     signal switchToggled(bool on)
 
     readonly property Column column: Column {}
+
+    // A key from the Deck (this page on top): ↑ ↓ over `rows`, Space the header switch; a page
+    // adds its own in pageKey. True when taken (an Esc taken collapses an expanded row).
+    function handleKey(event: var): bool { throw new Error("not implemented"); }
+    // The page's own keys (Enter on a row, Shift+Enter, ← → on a slider…); false: not taken.
+    function pageKey(event: var): bool { return false; }
+    // Scroll the content so a row shows.
+    function ensureVisible(id: string): void { throw new Error("not implemented"); }
+    // A row's rect in the content (ensureVisible, menu anchors), or null; pages override it.
+    function rowRect(id: string): var { return null; }
+    // A menu anchored at a point of this page (monitor-local through mapToItem).
+    function openMenu(model: var, x: real, y: real, onTriggered: var): void { throw new Error("not implemented"); }
 }

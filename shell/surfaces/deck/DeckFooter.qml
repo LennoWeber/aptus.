@@ -19,4 +19,7 @@ Item {
 
     // The buttons: { id, glyph, tooltip }.
     readonly property var buttons: []
+
+    // A button's rect in this item, or null.
+    function buttonRect(id: string): var { throw new Error("not implemented"); }
 }

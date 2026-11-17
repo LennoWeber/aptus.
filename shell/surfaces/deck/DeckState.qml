@@ -17,4 +17,8 @@ Singleton {
     // page: the page's own summary ({} on the main view: WifiPage expanded row and attempt,
     // BluetoothPage pairing, …) }.
     property var monitors: ({})
+
+    // Set or remove (entry null) a monitor's entry; removing "" (a Deck that never published)
+    // changes nothing.
+    function set(monitor: string, entry: var): void { throw new Error("not implemented"); }
 }

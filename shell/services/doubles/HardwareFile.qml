@@ -17,6 +17,11 @@ QtObject {
     property var defaults: ({})
     // The file was read once (or found missing).
     property bool loaded: false
+    // Write a new document: `data` at once, the file after it (atomically).
+    function write(doc: var): void { throw new Error("not implemented"); }
+    // `fn(copy)` changes a deep copy of `data`, which is then written.
+    function update(fn: var): void { throw new Error("not implemented"); }
+
     // The text last written by the double (its own write coming back is not a change).
     property string _written: ""
     readonly property string _path: Paths.test && Paths.sysfsOverride !== "" && name !== "" ? Paths.sysfsOverride + "/" + name : ""

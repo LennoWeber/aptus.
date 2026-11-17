@@ -1,4 +1,6 @@
 .pragma library
+.import "../../../core/js/format.js" as F
+.import "../../../services/js/levels.js" as L
 // The Deck's main view (surfaces/deck.md §2–§7, §9, §11): the tile records, the sliders, the power
 // row, where a status item opens, the main view's rows and keyboard focus, the tile and footer
 // menus, the drawer's geometry and height. Pure functions of plain data (S1 decision 1), tested by
@@ -35,7 +37,7 @@
 // The power-row input: { hasBattery, percentage, charging, pluggedIn, timeToEmpty, timeToFull (s),
 //   profilesAvailable, profile }
 // The power row: { hasBattery, glyph, ink: "main" | "warn" | "crit", text ("64 % · 3 h 10 min
-//   left", "64 % · 1 h 05 min to full", "Plugged in", "Fully charged"), profile: "" | "Balanced" }
+//   left", "64 % · 1 h 5 min to full", "Plugged in", "Fully charged"), profile: "" | "Balanced" }
 //
 // The main view's rows, top to bottom (the keyboard model; a row exists only while it is shown):
 //   [{ id: "tiles0" | "tiles1" | "volume" | "mic" | "brightness" | "media" | "power" | "footer",
@@ -43,7 +45,7 @@
 //      section: "tiles" | "sliders" | "media" | "power" | "footer" (Tab moves between these),
 //      items: [item id] (tiles: tile ids; footer: FOOTER ids; the others: [the row id]) }]
 // The focus: { row: row id, item: item id }, both "" when nothing is focused (the ring shows only
-//   after keyboard navigation, Deck._keyboard).
+//   after keyboard navigation, Deck.keyboardNav).
 //
 // Where a status item opens (§2, §9): a section target { row: row id, item: item id } of the main
 //   view: the row is scrolled into view and the item pulsed (`hover` wash, deck.sectionPulseMs).
@@ -57,3 +59,59 @@
 //
 // Geometry (monitor-local logical px): { x (the body's left edge), y (the bar's bottom edge),
 //   width, maxHeight (monitor − bar − edge − deck.maxHeightReserve) }.
+
+// The default tile order (deck.tiles' default), their short labels (§3) and accessible names.
+var TILES = ["wifi", "bluetooth", "dark", "dnd", "nightlight", "awake", "focus", "power"]
+var LABELS = { wifi: "Wi-Fi", bluetooth: "BT", dark: "Dark", dnd: "DND", nightlight: "Night",
+               awake: "Awake", focus: "Focus", power: "Power" }
+var NAMES = { wifi: "Wi-Fi", bluetooth: "Bluetooth", dark: "Dark mode", dnd: "Do not disturb",
+              nightlight: "Night light", awake: "Keep awake", focus: "Focus", power: "Power profile" }
+// The profile glyphs and labels (the Power tile, the power row).
+var PROFILE_GLYPHS = { "power-saver": "energy_savings_leaf", "balanced": "balance", "performance": "speed" }
+var PROFILE_LABELS = { "power-saver": "Power saver", "balanced": "Balanced", "performance": "Performance" }
+// The footer's buttons (§7).
+var FOOTER = [{ id: "settings", glyph: "settings", tooltip: "Settings · Super+S" },
+              { id: "capture", glyph: "screenshot_region", tooltip: "Capture" },
+              { id: "lock", glyph: "lock", tooltip: "Lock · Super+L" },
+              { id: "session", glyph: "power_settings_new", tooltip: "Session · Super+X" }]
+// Status section → the item it pulses (§9): a tile id, a slider id, or "power" (the power row).
+var SECTION_ITEMS = { network: "wifi", bluetooth: "bluetooth", dnd: "dnd", sound: "volume",
+                      privacy: "mic", power: "power" }
+// The focus when nothing is focused.
+var NO_FOCUS = { row: "", item: "" }
+
+// The tiles in `order` (deck.tiles; unknown ids dropped, duplicates once), built from `input`;
+// a tile without a record (Bluetooth without an adapter) is left out.
+function tiles(input, order) { throw new Error("not implemented") }
+// One tile record, or null when the tile is gone.
+function tile(id, input) { throw new Error("not implemented") }
+// The slider records (brightness only with a backlight).
+function sliders(input) { throw new Error("not implemented") }
+// The power row (§6); thresholds: { warn, crit } percent (bar tokens).
+function powerRow(input, thresholds) { throw new Error("not implemented") }
+// The main view's rows for the tiles shown (`columns` per row), the sliders, whether a player exists.
+function rows(tileRecords, sliderRecords, hasMedia, columns) { throw new Error("not implemented") }
+// The first focusable item (↓ or Tab from nothing).
+function firstFocus(rowList) { throw new Error("not implemented") }
+// A focus moved by a key: "up" | "down" | "left" | "right" | "next" (Tab) | "previous"
+// (Shift+Tab); ← → only between items of a tile or footer row (sliders change instead).
+function move(rowList, focus, key) { throw new Error("not implemented") }
+// The focus kept valid after the rows changed (a row gone: the nearest row, same column).
+function reconcile(rowList, focus, previousRows) { throw new Error("not implemented") }
+// The row an item is in, or "".
+function rowOf(rowList, item) { throw new Error("not implemented") }
+// Where a status section opens (§2, §9): { row, item }, or null (unknown or not shown).
+function sectionTarget(section, rowList) { throw new Error("not implemented") }
+// The DND tile's menu (§3): 1 h, until tomorrow 08:00, until off; "Turn off" while on.
+function dndMenu(dnd) { throw new Error("not implemented") }
+// The Focus tile's menu: one row per focus.durations entry, "Stop" while running.
+function focusMenu(focus, durations) { throw new Error("not implemented") }
+// The footer's capture choice (§7): region, window, screen, record.
+function captureMenu(available) { throw new Error("not implemented") }
+// The drawer's geometry on a monitor of `width` × `height` (deck tokens `t`).
+function geometry(width, height, barHeight, edge, t) { throw new Error("not implemented") }
+// The body's height for a view of `content` height: content + 2 × padding, at most maxHeight.
+function bodyHeight(content, padding, geom) { throw new Error("not implemented") }
+
+// Invariants (phase 6): they throw "deck invariant: …".
+function invariant(cond, message) { if (!cond) throw new Error("deck invariant: " + message) }

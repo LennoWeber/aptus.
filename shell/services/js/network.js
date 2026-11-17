@@ -13,11 +13,11 @@
 //   "password" (wep, psk, sae: the password row), "enterprise" (802.1X: network settings),
 //   "unknown" (treated as password).
 //
-// A module-shaped network (what wifiRecord reads; a Quickshell WifiNetwork or the double's
-//   plain object): { name, signalStrength 0..1, security (WifiSecurityType), known, connected,
+// A module-shaped network (what wifiRecord reads; a Quickshell WifiNetwork or the double's plain
+//   object): { name, signalStrength 0..1, security (WifiSecurityType), known, connected,
 //   state (ConnectionState) }. The enum values come in a map (ENUMS shape):
 //   { security: { <WifiSecurityType name>: value }, state: { <ConnectionState name>: value },
-//     reason: { <ConnectionFailReason name>: value } }.
+//     reason: { <ConnectionFailReason name>: value }, connectivity: { <NetworkConnectivity name>: value } }.
 //
 // A connection attempt (Network.attempt), or null:
 //   { ssid, phase: "connecting" | "failed", error: "" | "Wrong password" | "Timed out" |
@@ -40,3 +40,62 @@
 //     connectMs: int (how long "Connecting…" lasts),
 //     ip: "", rate: "", vpns: [{ name, type, active }], hidden: { ssid: psk } (networks only an
 //     explicit hidden connect finds) }
+
+// The security classes and the failure texts (§8: the row says why).
+var SECURITY_CLASS = { open: "none", owe: "none", wep: "password", psk: "password", sae: "password",
+                       enterprise: "enterprise", unknown: "password" }
+var FAILURE_TEXT = { secrets: "Wrong password", timeout: "Timed out", lost: "Network lost",
+                     failed: "Could not connect", unknown: "Could not connect" }
+// WifiSecurityType names → security (Quickshell.Networking 0.3.2).
+var SECURITY_OF = { Open: "open", Owe: "owe", StaticWep: "wep", DynamicWep: "wep", WpaPsk: "psk",
+                    Wpa2Psk: "psk", Sae: "sae", WpaEap: "enterprise", Wpa2Eap: "enterprise",
+                    Wpa3SuiteB192: "enterprise", Leap: "enterprise", Unknown: "unknown" }
+// ConnectionFailReason names → failure reasons.
+var REASON_OF = { NoSecrets: "secrets", WifiAuthTimeout: "timeout", WifiNetworkLost: "lost",
+                  WifiClientDisconnected: "secrets", WifiClientFailed: "failed", Unknown: "unknown" }
+// ConnectionState names → state.
+var STATE_OF = { Connected: "connected", Connecting: "connecting", Disconnecting: "disconnecting",
+                 Disconnected: "disconnected", Unknown: "disconnected" }
+
+// The Wi-Fi record of a module-shaped network.
+function wifiRecord(network, enums) { throw new Error("not implemented") }
+// The records of a device's networks: one per SSID (connected, else strongest), hidden SSIDs ("")
+// left out, sorted by strength.
+function records(networks, enums) { throw new Error("not implemented") }
+// The name in an enum map of a value ("" when not found).
+function enumName(map, value) { throw new Error("not implemented") }
+// Security of a WifiSecurityType value; its class.
+function securityOf(value, enums) { throw new Error("not implemented") }
+function securityClass(security) { throw new Error("not implemented") }
+// The failure reason of a ConnectionFailReason value; its text.
+function reasonOf(value, enums) { throw new Error("not implemented") }
+function failureText(reason) { throw new Error("not implemented") }
+// "full" | "limited" | "portal" | "none" | "unknown" of a NetworkConnectivity value.
+function connectivityOf(value, enums) { throw new Error("not implemented") }
+// An attempt starting now; the same attempt failed with a reason.
+function attempt(ssid, hidden, wasKnown, now) { throw new Error("not implemented") }
+function failed(current, reason) { throw new Error("not implemented") }
+// One nmcli terse line split at unescaped ":" (nmcli -t escapes ":" and "\").
+function splitTerse(line) { throw new Error("not implemented") }
+// The Wi-Fi device's IPv4 address: arguments and the parser of their output.
+function detailsArgs() { throw new Error("not implemented") }
+function parseDetails(text) { throw new Error("not implemented") }
+// The connected access point's rate (no new scan).
+function rateArgs() { throw new Error("not implemented") }
+function parseRate(text) { throw new Error("not implemented") }
+// The active Wi-Fi connection's name, then its saved password (-s shows secrets).
+function activeArgs() { throw new Error("not implemented") }
+function parseActiveWifi(text) { throw new Error("not implemented") }
+function pskArgs(connection) { throw new Error("not implemented") }
+// VPN and WireGuard connections: list, up, down.
+function vpnListArgs() { throw new Error("not implemented") }
+function parseVpns(text) { throw new Error("not implemented") }
+function vpnUpArgs(name) { throw new Error("not implemented") }
+function vpnDownArgs(name) { throw new Error("not implemented") }
+// A hidden network's connect (password "" for an open one).
+function hiddenArgs(ssid, password) { throw new Error("not implemented") }
+// The failure reason in an nmcli error text.
+function nmcliReason(stderr) { throw new Error("not implemented") }
+
+// Invariants (phase 6): they throw "network invariant: …".
+function invariant(cond, message) { if (!cond) throw new Error("network invariant: " + message) }

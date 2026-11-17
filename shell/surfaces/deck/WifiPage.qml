@@ -31,4 +31,13 @@ DeckPage {
     property string sharePayload: ""
     // Row ids in the list model, stable across list changes (delegates keep their state).
     readonly property ListModel rowModel: ListModel {}
+
+    function pageKey(event: var): bool { throw new Error("not implemented"); }
+    function rowRect(id: string): var { throw new Error("not implemented"); }
+    // A row clicked (pages.js wifiClick decides).
+    function _rowClicked(id: string): void { throw new Error("not implemented"); }
+    function _connect(ssid: string, password: string): void { throw new Error("not implemented"); }
+    function _share(): void { throw new Error("not implemented"); }
+    function _collapse(): void { throw new Error("not implemented"); }
+    function _vpnToggled(name: string, on: bool): void { throw new Error("not implemented"); }
 }

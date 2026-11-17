@@ -24,4 +24,11 @@ DeckPage {
     property string renaming: ""
     property string newName: ""
     readonly property ListModel rowModel: ListModel {}
+
+    function pageKey(event: var): bool { throw new Error("not implemented"); }
+    function rowRect(id: string): var { throw new Error("not implemented"); }
+    // A click: connect / disconnect, or pair a nearby device.
+    function _rowClicked(address: string): void { throw new Error("not implemented"); }
+    function _menu(address: string, x: real, y: real): void { throw new Error("not implemented"); }
+    function _menuAction(address: string, row: var): void { throw new Error("not implemented"); }
 }

@@ -22,4 +22,7 @@ Item {
     signal pinEntered(string pin)
     signal renamed(string name)
     signal renameCancelled()
+
+    // Put the keyboard into the row's field (PIN or rename).
+    function focusField(): void { throw new Error("not implemented"); }
 }

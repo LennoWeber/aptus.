@@ -24,4 +24,17 @@ QtObject {
     readonly property var sinks: []
     readonly property var sources: []
     readonly property var streams: []
+    // S3's setters of the default devices.
+    function setVolume(v: real): void { throw new Error("not implemented"); }
+    function setMuted(m: bool): void { throw new Error("not implemented"); }
+    function setMicMuted(m: bool): void { throw new Error("not implemented"); }
+    function setMicVolume(v: real): void { throw new Error("not implemented"); }
+    // The default devices (Pipewire.preferredDefaultAudioSink / Source).
+    function setDefaultSink(id: int): void { throw new Error("not implemented"); }
+    function setDefaultSource(id: int): void { throw new Error("not implemented"); }
+    // Any node's volume and mute (devices and streams).
+    function setNodeVolume(id: int, v: real): void { throw new Error("not implemented"); }
+    function setNodeMuted(id: int, m: bool): void { throw new Error("not implemented"); }
+    // The module's node of an id, or null.
+    function _node(id: int): var { throw new Error("not implemented"); }
 }
