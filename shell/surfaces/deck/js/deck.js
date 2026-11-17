@@ -17,7 +17,7 @@
 //     nightlight: { available, active, temperature, schedule: "off" | "sunset" | "custom",
 //                   from: "" | "HH:mm" (the next scheduled start while off) },
 //     awake: { on },
-//     focus: { available, running, minutesLeft },
+//     focus: { available, running, paused, minutesLeft },
 //     power: { available (the profiles daemon runs), profile: "power-saver" | "balanced" | "performance" } }
 //
 // A tile record (Tile's inputs plus what its chevron does):
@@ -32,7 +32,9 @@
 // A slider record:
 //   { id: "volume" | "mic" | "brightness", value (percent), from, to, step (percent),
 //     glyph, levelGlyphs: [] | the volume glyphs, valueText ("45", "—" while the device is away,
-//     §11), enabled: bool, page: "sound" | "display", pageArgs: {} | { section: "input" } }
+//     §11), enabled: bool, page: "sound" | "display", pageArgs: {} | { startAt: "inputs" } }
+//   (`startAt` is a page's own scroll target; `section` in the Deck's args is only ever a status
+//   item's main-view section.)
 //
 // The power-row input: { hasBattery, percentage, charging, pluggedIn, timeToEmpty, timeToFull (s),
 //   profilesAvailable, profile }
@@ -49,6 +51,8 @@
 //
 // Where a status item opens (§2, §9): a section target { row: row id, item: item id } of the main
 //   view: the row is scrolled into view and the item pulsed (`hover` wash, deck.sectionPulseMs).
+//   The pulse is the whole target, never an item id alone: "power" is both the Power tile and
+//   the power row's item, and the status section "power" means the row.
 //   Status sections (bar.js): "power" | "sound" | "bluetooth" | "network" | "dnd" | "privacy".
 //
 // A menu row (Menu.model via SurfaceManager.openMenu): { id, label, glyph?, checked?, enabled? }.
@@ -74,7 +78,8 @@ var FOOTER = [{ id: "settings", glyph: "settings", tooltip: "Settings · Super+S
               { id: "capture", glyph: "screenshot_region", tooltip: "Capture" },
               { id: "lock", glyph: "lock", tooltip: "Lock · Super+L" },
               { id: "session", glyph: "power_settings_new", tooltip: "Session · Super+X" }]
-// Status section → the item it pulses (§9): a tile id, a slider id, or "power" (the power row).
+// Status section → the item it pulses (§9): a tile id or a slider id, found in the rows; "power"
+// is the power row (row "power", item "power"), not the Power tile.
 var SECTION_ITEMS = { network: "wifi", bluetooth: "bluetooth", dnd: "dnd", sound: "volume",
                       privacy: "mic", power: "power" }
 // The focus when nothing is focused.
@@ -98,7 +103,8 @@ function firstFocus(rowList) { throw new Error("not implemented") }
 function move(rowList, focus, key) { throw new Error("not implemented") }
 // The focus kept valid after the rows changed (a row gone: the nearest row, same column).
 function reconcile(rowList, focus, previousRows) { throw new Error("not implemented") }
-// The row an item is in, or "".
+// The row a tile or slider is in, or "" (the first row holding it; not for "power", which a
+// tile row and the power row both hold: sectionTarget names that row itself).
 function rowOf(rowList, item) { throw new Error("not implemented") }
 // Where a status section opens (§2, §9): { row, item }, or null (unknown or not shown).
 function sectionTarget(section, rowList) { throw new Error("not implemented") }

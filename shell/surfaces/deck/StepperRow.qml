@@ -12,7 +12,8 @@ Item {
     // The value now and the text shown for it ("5 min", "Never").
     property int value: 0
     property string valueText: ""
-    // The values − and + walk through, ascending.
+    // The values − and + walk through, in order (pages.js idleStepper: only values Config accepts,
+    // 0 = never last); − / + are disabled at the ends.
     property var steps: []
     property bool keyboardFocus: false
 

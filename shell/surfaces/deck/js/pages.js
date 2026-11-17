@@ -17,9 +17,10 @@
 // The list: [{ id: "current" | "known" | "other" | "more", title: "" | "Known networks" |
 //   "Other networks", rows: [Wi-Fi row] }] (sections without rows are left out; "more" holds the
 //   one "Other…" row for a hidden network).
-// A Wi-Fi row: { id: "wifi:<ssid>" | "wifi:other", ssid, glyph (strength), secure: bool,
-//   subtitle ("Connected", "Connecting…", "Wrong password", "Saved", ""), current: bool,
-//   kind: "network" | "other", enterprise: bool }
+// A Wi-Fi row: { id: "wifi:<ssid>" | "hidden" (the "Other…" row: no "wifi:" prefix, so no SSID
+//   can collide with it), ssid, glyph (strength), secure: bool, subtitle ("Connected",
+//   "Connecting…", "Wrong password", "Saved", ""), current: bool, kind: "network" | "hidden",
+//   enterprise: bool }
 // An expansion (WifiPage.expanded): { id: row id, mode: "details" (the current network: IP,
 //   speed, Forget, Share, Disconnect) | "password" (a secured unknown network) | "share" (the QR
 //   code) | "hidden" (Other…: name and password) | "enterprise" (Open in network settings) }, or null.
@@ -31,9 +32,13 @@
 //   rows: [device row] }]
 // A device row: { id: "bt:<address>", address, name, glyph, subtitle ("Connected · 70 %",
 //   "Connecting…", "Paired", "Pairing…", ""), connected: bool, paired: bool, busy: bool }
-// The pairing view of a row (Bt.pairing of that device): { phase: "pairing" | "confirm" (six
-//   digits, Confirm / Cancel) | "pin" (a field) | "display" (type this passkey on the device) |
-//   "failed", passkey: "" | "123456", error: "" }.
+// The pairing view of a row (Bt.pairing of that device), one per bluetooth.js phase:
+//   { phase: "pairing" (starting and pairing: "Pairing…") | "confirm" (the six digits, Confirm /
+//   Cancel) | "authorize" ("Allow pairing?", Confirm / Cancel) | "pin" (a text field, up to 16
+//   characters) | "passkey" (a field for six digits) | "display" (type these digits on the
+//   device) | "failed" (the error, Try again), passkey: "" | "123456", error: "" }; "done" shows
+//   no view (the row is a paired device again). DeviceRow's `pinEntered` carries the PIN or the
+//   passkey (Bt.enterPin takes both).
 // A device menu row: Menu rows "bt:disconnect" | "bt:connect" | "bt:forget" (risk, confirm) |
 //   "bt:rename" | "bt:trust" | "bt:untrust".
 //
@@ -55,7 +60,14 @@
 //   "State" ("Charging", "Discharging", "Fully charged", "Not charging"), "Time left" / "Time to
 //   full", "Energy rate" ("8.4 W"), "Health" ("93 %"), "Cycles" ("112").
 // An idle stepper: { key: "idle.lockAfter" | "idle.screenOffAfter", label, minutes (0 = never),
-//   text ("5 min", "Never") }; IDLE_STEPS the minute values it walks through.
+//   text ("5 min", "Never"), steps: [minutes] }. The settings are seconds (10-settings: 0 or
+//   60–7200); the page shows minutes and writes minutes × 60. `steps` are the IDLE_STEPS values
+//   Config accepts given the other idle settings (idle.dimAfter < idle.lockAfter ≤
+//   idle.screenOffAfter, each when non-zero), so a step never makes a value Config refuses; a
+//   current value that is not a whole minute or not in IDLE_STEPS is shown as it is and the
+//   first step moves to its neighbour.
+// The profile segments: [{ value: "power-saver" | "balanced" | "performance", label }]
+//   (Performance only when offered; [] while the daemon is missing).
 //
 // ── Keyboard ───────────────────────────────────────────────────────────────────────────────────
 // A page's focusable rows, top to bottom: [{ id, kind: "switch" | "row" | "slider" | "segmented"
@@ -110,10 +122,13 @@ function nightLight(state, settings, sun) { throw new Error("not implemented") }
 function ddcRows(displays) { throw new Error("not implemented") }
 // The battery details (§8 Power).
 function batteryRows(battery, details) { throw new Error("not implemented") }
-// An idle stepper from a setting in seconds.
-function idleStepper(key, label, seconds) { throw new Error("not implemented") }
-// The next IDLE_STEPS value from `minutes` in `direction` (±1), clamped.
-function stepIdle(minutes, direction) { throw new Error("not implemented") }
+// An idle stepper from a setting in seconds and the idle settings ({ dimAfter, lockAfter,
+// screenOffAfter } in seconds), its steps limited to what Config accepts.
+function idleStepper(key, label, seconds, idle) { throw new Error("not implemented") }
+// The next value of `steps` from `minutes` in `direction` (±1), clamped to the ends.
+function stepIdle(steps, minutes, direction) { throw new Error("not implemented") }
+// The profile segments (Power.profiles, Power.profilesAvailable).
+function profileOptions(profiles, available) { throw new Error("not implemented") }
 // "5 min", "1 h", "1 h 30 min", "Never".
 function minutesText(minutes) { throw new Error("not implemented") }
 // A page's focus moved by ↑ ↓ (direction ±1) over its rows; "" from nothing goes to the first.

@@ -15,9 +15,15 @@ DeckPage {
 
     title: "Sound"
 
-    // The page (pages.js sound): outputs, inputs, apps.
+    // The page (pages.js sound): outputs, inputs, apps. The rows' delegates come from the id
+    // models (bar.js syncIds; a record carries live volumes, so a rebuilt list must not recreate a
+    // slider being dragged); each delegate looks its record up by id.
     readonly property var model: ({ outputs: [], inputs: [], apps: [] })
-    // Scroll to Inputs when opened from the microphone slider ({ section: "input" }).
+    readonly property ListModel outputModel: ListModel {}
+    readonly property ListModel inputModel: ListModel {}
+    readonly property ListModel appModel: ListModel {}
+    // Scroll to Inputs when opened from the microphone slider (the Deck's args { page: "sound",
+    // startAt: "inputs" }; a status item's `section` is the main view's, never a page's).
     property string startAt: ""
 
     function pageKey(event: var): bool { throw new Error("not implemented"); }

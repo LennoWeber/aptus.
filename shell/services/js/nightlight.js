@@ -9,11 +9,13 @@
 //   from: "HH:mm", to: "HH:mm" }.
 // The sun (sun.js times): { sunrise: Date, sunset: Date } of a day, or null (no location).
 // A plan (planAt): { scheduled: bool (the schedule says on now), next: Date | null (the next
-//   change of the schedule; null when the schedule is off), from: Date | null (the next start) }.
+//   change of the schedule; null when the schedule is off), nextStart: Date | null (the next
+//   start; not `from`, which is the setting's "HH:mm") }.
 // An override: { on: bool, until: ms (the next scheduled change; 0 = until changed again) }, or
 //   null; the tile's toggle and setActive set one, a scheduled change clears it.
 // The state (the service's): { active: bool, temperature: K applied (0 = identity),
-//   override, plan }.
+//   override, plan }. The applied temperature is what hyprsunset has now; the Display page's
+//   slider shows the setting nightLight.temperature (what the light uses when on).
 
 var MIN_K = 2500
 var MAX_K = 6000

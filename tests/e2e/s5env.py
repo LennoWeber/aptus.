@@ -8,7 +8,8 @@ test bin's fake tools change too. External programs come from $HOME/.aptus-test/
   - fakes that record their argv to $HOME/.aptus-test/calls.jsonl and answer from the same files:
     nmcli (device show, wifi list, the saved password, VPNs up/down, hidden connect, monitor),
     bluetoothctl (the agent dialogue of a pairing, services/js/bluetooth.js), pw-dump and wpctl
-    (device profiles), ddcutil (one external display), busctl (the profiles daemon's name),
+    (device profiles), ddcutil (one external display, aptus-test-ddc.json), busctl (whether the
+    profiles daemon runs: the power file's `daemon`),
     nm-connection-editor, nmtui;
   - a recording wrapper around the real hyprctl that refuses any signature but the nested one.
 Each S5 test module runs its own nested session with this bin in place before the shell starts.
@@ -25,7 +26,7 @@ from nested import Nested
 # The double files under $APTUS_SYSFS (FakeHardware's sysfs dir), by double.
 FILES = {"network": "aptus-test-network.json", "bluetooth": "aptus-test-bluetooth.json",
          "audio": "aptus-test-audio.json", "battery": "aptus-test-battery.json",
-         "power": "aptus-test-power.json"}
+         "power": "aptus-test-power.json", "ddc": "aptus-test-ddc.json"}
 # The fake programs of the test bin (their bodies: FAKES) and the wrapped real one.
 FAKE_NAMES = ("nmcli", "bluetoothctl", "pw-dump", "wpctl", "ddcutil", "busctl", "nm-connection-editor", "nmtui")
 WRAPPED = ("hyprctl",)
@@ -33,7 +34,7 @@ WRAPPED = ("hyprctl",)
 # The files' default documents (services/js/{network,bluetooth,sound,power}.js describe them).
 NETWORK = {
     "backend": True, "hasWifi": True, "wifiEnabled": True, "wifiHardwareEnabled": True,
-    "connectivity": "full", "wired": False, "scanning": False,
+    "connectivity": "full", "wired": False, "scanner": False,
     "networks": [
         {"ssid": "Home", "strength": 82, "security": "psk", "known": True, "connected": True, "state": "connected"},
         {"ssid": "Office", "strength": 61, "security": "sae", "known": True, "connected": False, "state": "disconnected"},
@@ -100,7 +101,8 @@ BATTERY = {"present": True, "percentage": 64, "charging": False, "onBattery": Tr
 POWER = {"daemon": True, "profile": "balanced", "performance": True}
 
 DDC = {"displays": [{"bus": 7, "connector": "DP-1", "model": "DEL:DELL U2723QE", "brightness": 60, "max": 100}]}
-DEFAULTS = {"network": NETWORK, "bluetooth": BLUETOOTH, "audio": AUDIO, "battery": BATTERY, "power": POWER}
+DEFAULTS = {"network": NETWORK, "bluetooth": BLUETOOTH, "audio": AUDIO, "battery": BATTERY, "power": POWER,
+            "ddc": DDC}
 
 
 def build(home: Path, sysfs: Path) -> Path:

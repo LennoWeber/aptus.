@@ -33,7 +33,8 @@
 // "hardware"; the double and the fake nmcli both read and write it.
 //   { backend: bool (NetworkManager answers), hasWifi: bool, wifiEnabled: bool,
 //     wifiHardwareEnabled: bool (false: rfkill hard block), connectivity: "full" | "limited" |
-//     "portal" | "none", wired: bool (a connected wired device), scanning: bool,
+//     "portal" | "none", wired: bool (a connected wired device), scanner: bool (the double
+//     writes whether the page has the scanner on),
 //     networks: [{ ssid, strength, security, known, connected, state }],
 //     passwords: { ssid: psk } (the right password; known networks connect without one),
 //     outcomes: { ssid: "secrets" | "timeout" | "lost" | "failed" } (a forced failure),

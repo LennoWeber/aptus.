@@ -13,6 +13,7 @@ QrCode 1.0 QrCode.qml
 BluetoothPage 1.0 BluetoothPage.qml
 DeviceRow 1.0 DeviceRow.qml
 SoundPage 1.0 SoundPage.qml
+AudioDeviceRow 1.0 AudioDeviceRow.qml
 StreamRow 1.0 StreamRow.qml
 DisplayPage 1.0 DisplayPage.qml
 PowerPage 1.0 PowerPage.qml

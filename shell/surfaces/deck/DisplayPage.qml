@@ -17,7 +17,10 @@ DeckPage {
 
     // The night-light texts (pages.js) and the external monitors' rows.
     readonly property var nightLight: ({ state: "", schedule: "off", sun: "" })
+    // (Ddc display records carry live brightness: the delegates come from externalModel, synced
+    // by id, and look their record up, so a slider being dragged is never recreated.)
     readonly property var externals: []
+    readonly property ListModel externalModel: ListModel {}
     // The custom schedule's fields while edited ("" not edited).
     property string fromText: ""
     property string toText: ""

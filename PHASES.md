@@ -3845,3 +3845,73 @@ configerrors` empty; no shell-log line above info; P-13 in probes.md.
   device show` lists every device; the Wi-Fi block is picked. The QR password is the active Wi-Fi
   connection's (its name from `connection show --active`, then `-s -g
   802-11-wireless-security.psk connection show <name>`): Share exists only on the current network.
+
+### Review of phase 2 (fresh reviewer, diff cd9a7bd..ffb45d0)
+
+A fresh general-purpose agent read the goal, the phase rules and the diff (19 findings). Fixed
+after phase 3 (the review came back while phase 3 ran), in the commit "phase 2: review fixes" and
+the shared commit `455481d`:
+1. `DeckPage`'s `default property alias content: column.data` pointed at a property, not an id
+   (qmllint: unresolved alias). Fixed: a `Flickable` below the header (deck.pageHeaderHeight)
+   holding `Column { id: column }`, scrolling past maxContentHeight.
+2. NightLight's `setActive`/`setTemperature` had been dropped by the rewrite (Spotlight calls
+   them). Already restored with their logging bodies in phase 3 (logged there); the phase-2 log's
+   "five members kept" was wrong.
+3. Plain record arrays as delegate models would recreate Tiles and sliders on every service
+   change (no M-18 roll, a drag destroyed). Fixed: id ListModels synced with bar.js `syncIds`
+   (`DeckMain.tileModel`/`sliderModel`, `SoundPage.outputModel`/`inputModel`/`appModel`,
+   `DisplayPage.externalModel`), each delegate looking its record up by id.
+4. `section` meant both a status item's main-view target and the Sound page's scroll target.
+   Fixed: the mic slider's page args are `{ startAt: "inputs" }`; `section` is only the main view's.
+5. The pairing view lacked the agent's `passkey` and `authorize` phases. Fixed in the pages.js
+   record: one view per bluetooth.js phase; `pinEntered` carries a PIN or a passkey.
+6. The idle steppers ignored the seconds unit and Config's order rule. Fixed: the stepper record
+   has `steps`, the IDLE_STEPS values Config accepts given dimAfter < lockAfter ≤ screenOffAfter
+   (`idleStepper(key, label, seconds, idle)`, `stepIdle(steps, minutes, direction)`); the page
+   writes minutes × 60.
+7. The double could write back a stale `data` over a fake's change. Fixed: `HardwareFile.update`
+   reads the file again synchronously (`WatchedFile` with blockLoading) and changes that fresh
+   document (read-modify-write in one JS turn); the writers never run at the same time otherwise
+   (the fakes are the shell's children, the test writes between steps).
+8. UPower's display device has no nativePath, capacity or cycles. Fixed: `PowerBackend._battery`,
+   the first laptop battery of `UPower.devices`, for the details.
+9. The QR colours (`ink.main` is light in the dark mode). Fixed without a token: the light mode's
+   palette (`Tokens.raw.palettes[raw.modes.light]`: ink.main on its ground) in both modes.
+10. Planned types missing. `AudioDeviceRow` added (radio, volume, mute, profile menu signals);
+    `DeckPage.backRequested` (the chevron); `PowerPage.profileOptions`/`lidAction` and
+    `pages.js profileOptions`; `DeckMain.maxHeight`/`naturalHeight`/`ensureVisible`; the DDC
+    double is the fake ddcutil over `aptus-test-ddc.json` (`s5env.FILES["ddc"]`, ddc.js says so).
+    PageHeader and SectionLabel stay folded into DeckPage (one header) and Label lines.
+11. `pulse` held an item id, ambiguous for "power". Fixed: the pulse is the section target
+    `{ row, item }` (Deck, DeckMain, DeckState); deck.js says "power" means the power row.
+12. Two truths for the profiles daemon. Fixed: the power file's `daemon` only; the service asks
+    the bus through busctl (Apps._tool) in tests too, the fake busctl reads the file;
+    `PowerDouble.daemon` removed.
+13. `"wifi:other"` could collide with an SSID "other". Fixed: the Other… row's id is `"hidden"`,
+    kind `"hidden"`.
+14. PulseWash as an opaque Wash would hide the item. Fixed: a translucent ink.main layer at the
+    `hover` wash amount over the item; `radiusOf` removed.
+16. Tokens: the page header is now 44 like the other drawer headers, and `scanNoteMaxMs` (item 18)
+    is added (`455481d`, whose message also corrects 609f3e0's "the spec implies": those numbers
+    are S5's choices). Row and field heights come from the components' tokens (listRow, field).
+17. No structure for the non-hero exit. Fixed: `Deck._plainExit` (set in `_end` from
+    MonitorState.hero / instant).
+18. "Scanning" would show the whole time (`scannerEnabled` is not a running scan). Fixed:
+    `Network.scanning` is the service's own, from a scan request until the list changes or
+    deck.scanNoteMaxMs; the backend and double have no `scanning`; the file field is `scanner`.
+19. Fixed: Focus tile input `paused`; the Ddc record's brightness is percent with `max` raw; the
+    plan's next start is `nextStart`; the device record's BlueZ flag is `bluezPairing`;
+    `Audio.deviceProfiles`; the keys list has Home/End and Shift+Tab; qr.js says a payload over
+    213 bytes gives null ("Too long for a QR code"). ConnectionState.Unknown and the adapter-state
+    map were already in phase 3.
+
+Rejected:
+- 15 (bindings in a structures phase): the bulge, `busy`, `pages` and the test-double switches are
+  the types' shape, as S7's Overview declared its own; no behaviour runs before phase 7 (every body
+  throws or the services keep their S3 bodies).
+- 16, layering: the services' timeouts stay under `surfaces.deck` (the Deck is their only user;
+  precedent `pipewireRestartMaxMs`).
+- 19, SAE gets `T:WPA`: the Wi-Fi Alliance URI format uses WPA for every personal mode, and phone
+  cameras that know no "SAE" still join.
+
+Checked: `tests/lint.sh` 215 files, 0 warnings.

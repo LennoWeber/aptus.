@@ -1,15 +1,19 @@
 .pragma library
 // A QR code encoder (ISO/IEC 18004:2015) for the Wi-Fi share of surfaces/deck.md §8: generated
 // locally, nothing leaves the machine. Byte mode (UTF-8), error correction level M, versions
-// 1–10 (up to 213 bytes: more than any SSID and password), the eight masks scored by the four
-// penalty rules. Tested by tests/qml/tst_deck_qr.qml, which decodes the matrices back.
+// 1–10 (up to 213 bytes), the eight masks scored by the four penalty rules. Tested by
+// tests/qml/tst_deck_qr.qml, which decodes the matrices back. A payload longer than 213 bytes
+// (possible only with a long SSID and password made mostly of escaped characters) gives null: the
+// Share view says "Too long for a QR code" instead.
 //
 // A QR matrix: { version: 1..10, size: 17 + 4 × version, mask: 0..7,
 //   modules: [size × size] bool, row-major (true = dark) }.
 //
 // The Wi-Fi payload (the ZXing convention phones read):
 //   "WIFI:T:<WPA | WEP | nopass>;S:<ssid>;P:<password>;H:<true | (empty)>;;"
-//   with \ ; , : " escaped by a backslash; P is left out for an open network.
+//   with \ ; , : " escaped by a backslash; P is left out for an open network. WPA3 (SAE) networks
+//   also say T:WPA: the Wi-Fi Alliance's URI format uses WPA for every personal mode, and phone
+//   cameras that know no "SAE" still join.
 
 // Level M per version 1–10: [total codewords, EC codewords per block, blocks in group 1, data
 // codewords per block in group 1, blocks in group 2, data codewords per block in group 2].

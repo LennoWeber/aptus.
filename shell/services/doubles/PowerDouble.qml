@@ -22,8 +22,9 @@ QtObject {
     function setProfile(name: string): void { throw new Error("not implemented"); }
 
     // ── The double ──
-    // Whether the profiles daemon "runs" (the service asks the double instead of the bus).
-    readonly property bool daemon: false
+    // Whether the profiles daemon "runs" is the power file's `daemon` alone: the service asks the
+    // bus through the fake busctl, which reads it there, and the double's setProfile refuses while
+    // it is false (one source of truth, no member here).
     readonly property HardwareFile battery: HardwareFile { name: "aptus-test-battery.json" }
     readonly property HardwareFile power: HardwareFile { name: "aptus-test-power.json" }
 }

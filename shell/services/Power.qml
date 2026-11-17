@@ -28,7 +28,7 @@ Singleton {
     readonly property bool testDouble: Paths.test
     // The battery source, chosen once: UPower (read only), or under APTUS_TEST the file double.
     // TODO(phase): PowerDouble or the PowerBackend LazyLoader; details, profile, profiles and
-    // profilesAvailable from it (the daemon check: busctl, or the double's `daemon`).
+    // profilesAvailable from refreshDaemon (busctl through Apps._tool; the fake busctl in tests).
     readonly property var _src: testDouble ? fileBattery : upower.item
     readonly property bool hasBattery: !!_src && _src.hasBattery
     // 0..100

@@ -38,8 +38,25 @@ Item {
     property var summary: ({})
 
     signal switchToggled(bool on)
+    // The header's back chevron (the Deck pops the page, as Esc does).
+    signal backRequested()
 
-    readonly property Column column: Column {}
+    // The page's content: a column in a Flickable below the header (deck.pageHeaderHeight),
+    // scrolling once it is taller than maxContentHeight.
+    Flickable {
+        id: scroller
+        y: Tokens.surfaces.deck.pageHeaderHeight
+        width: root.width
+        height: Math.min(column.implicitHeight, root.maxContentHeight)
+        contentHeight: column.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        Column {
+            id: column
+            width: scroller.width
+        }
+    }
 
     // A key from the Deck (this page on top): ↑ ↓ over `rows`, Space the header switch; a page
     // adds its own in pageKey. True when taken (an Esc taken collapses an expanded row).

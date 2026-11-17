@@ -12,7 +12,7 @@ Singleton {
     // Monitor name → { open: bool, view: "main" | page id, ready: bool (open, grown and the
     // content shown: what a test waits for), height: the body's height now, targetHeight,
     // focus: { row, item } (main view) | page row id, keyboard: bool (the ring shows),
-    // pulse: item id ("" none), tiles: [{ id, on, stateText, disabled }], sliders: [{ id, value,
+    // pulse: { row, item } (both "" none), tiles: [{ id, on, stateText, disabled }], sliders: [{ id, value,
     // text, enabled }], media: int (players), power: string (the power row's text),
     // page: the page's own summary ({} on the main view: WifiPage expanded row and attempt,
     // BluetoothPage pairing, …) }.

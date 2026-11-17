@@ -42,7 +42,7 @@ Singleton {
     // nightLight.schedule: "off" | "sunset" | "custom"
     readonly property string schedule: "off"
     // The schedule's plan now (nightlight.js plan): on now, the next change, the next start.
-    property var plan: ({ scheduled: false, next: null, from: null })
+    property var plan: ({ scheduled: false, next: null, nextStart: null })
     // The manual override (nightlight.js override), or null.
     property var override: null
     // The signature this shell's Hyprland has (the IPC target), and the real session's under the

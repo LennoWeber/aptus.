@@ -19,8 +19,6 @@ QtObject {
     readonly property string connectivity: "unknown"
     // A wired device is connected.
     readonly property bool wiredConnected: false
-    // The Wi-Fi device's scanner runs.
-    readonly property bool scanning: false
     // Wi-Fi records (network.js), one per SSID.
     readonly property var networks: []
     // A connection attempt ended: failed with a reason (network.js failure reasons) or connected.

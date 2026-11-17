@@ -48,7 +48,8 @@ Singleton {
     readonly property int defaultSinkId: -1
     readonly property int defaultSourceId: -1
     // A device's profiles, read when its menu opens (sound.js profile): device id → [profile].
-    property var profiles: ({})
+    // (Not `profiles`: Power.profiles are the power profiles.)
+    property var deviceProfiles: ({})
 
     // The volume's maximum in percent: osd.volumeBoostMax with audio.allowBoost, else osd.volumeMax.
     readonly property int _maxPercent: Config.get("audio.allowBoost") ? Tokens.surfaces.osd.volumeBoostMax
@@ -86,7 +87,7 @@ Singleton {
     function setDeviceVolume(id: int, v: real): void { throw new Error("not implemented"); }
     function setDeviceMuted(id: int, m: bool): void { throw new Error("not implemented"); }
     function setStreamMuted(id: int, m: bool): void { throw new Error("not implemented"); }
-    // Read a device's profiles (pw-dump) into `profiles`; then `done()`.
+    // Read a device's profiles (pw-dump) into `deviceProfiles`; then `done()`.
     function loadProfiles(deviceId: int, done: var): void { throw new Error("not implemented"); }
     // Switch a device's profile (wpctl set-profile).
     function setProfile(deviceId: int, index: int): void { throw new Error("not implemented"); }

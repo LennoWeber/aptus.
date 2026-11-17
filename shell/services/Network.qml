@@ -22,8 +22,11 @@ Singleton {
     readonly property bool hasWifi: false
     // False while the radio is blocked by the hardware switch (an rfkill hard block, §11).
     readonly property bool wifiHardwareEnabled: true
-    // A scan is running (the page's quiet "Scanning" in its header).
-    readonly property bool scanning: false
+    // A scan is running (the page's quiet "Scanning" in its header). The module only says whether
+    // the scanner is enabled (WifiDevice.scannerEnabled, on as long as the page asks), not whether
+    // a scan runs: the service sets this from a scan request until the list next changes (the
+    // scan's results) or deck.scanNoteMaxMs pass.
+    property bool scanning: false
     // The connection attempt in progress or failed last (network.js attempt), or null.
     property var attempt: null
     // The current network's details, read when its row expands (network.js details).

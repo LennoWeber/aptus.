@@ -4,11 +4,17 @@
 // shows no external rows. Tested by tests/qml/tst_s5_power.qml (with the other small libraries).
 //
 // A display (Ddc.displays): { bus: int (/dev/i2c-N), connector: "DP-1" (the DRM connector
-//   without the card prefix, as Hyprland names it), model: string, brightness: 0..100 | -1
-//   (not read yet), max: int }.
+//   without the card prefix, as Hyprland names it), model: string, brightness: percent 0..100
+//   (round(current × 100 / max)) | -1 (not read yet), max: int (VCP 10's raw maximum; a write of
+//   percent p sends round(p × max / 100)) }.
 // `ddcutil detect --brief` output: blocks "Display N" with "I2C bus: /dev/i2c-N", "DRM connector:
 //   card1-DP-1", "Monitor: MFG:Model:Serial"; "Invalid display" blocks are skipped.
 // `ddcutil --bus N getvcp 10 --brief` output: "VCP 10 C <current> <max>".
+//
+// The test (no DDC double in QML: the service runs ddcutil through Apps._tool in tests too): the
+// fake ddcutil of tests/e2e/s5env.py answers detect / getvcp / setvcp from
+// $APTUS_SYSFS/aptus-test-ddc.json ({ displays: [{ bus, connector, model, brightness (raw), max }] })
+// and writes setvcp back to it; no file: no display.
 
 // The arguments of detect, getvcp 10, setvcp 10.
 function detectArgs() { throw new Error("not implemented") }

@@ -35,8 +35,9 @@ Drawer {
     // The main view's keyboard focus (deck.js focus) and whether its ring shows (after a key).
     property var focusAt: ({ row: "", item: "" })
     property bool keyboardNav: false
-    // The item pulsing after an open from a status item ("" none, §9).
-    property string pulse: ""
+    // The item pulsing after an open from a status item (a deck.js section target { row, item };
+    // both "" none, §9).
+    property var pulse: ({ row: "", item: "" })
     // The media card's player index (several players: the pager, [ ]).
     property int mediaIndex: 0
 
@@ -53,6 +54,9 @@ Drawer {
     property real _pageProgress: 1
     // The section target waiting for the content to settle (deck.js section target), or null.
     property var _pendingSection: null
+    // This close is not the hero's (another surface took over, or MonitorState.instant): the
+    // content goes at once and only the geometry runs its exit (04 §3 rule 8). Set in _end.
+    property bool _plainExit: false
     // The perf log (07 §12): when the Deck opened and was created, whether the first frame is logged.
     property real _openedAt: 0
     readonly property real _createdAt: Date.now()
@@ -70,9 +74,10 @@ Drawer {
     busy: _progress > 0
 
     keys: [{ keys: "↑ ↓", does: "Move between rows" }, { keys: "← →", does: "Tiles, or change a slider" },
+           { keys: "Home / End", does: "Slider to its minimum / maximum" },
            { keys: "Space / Enter", does: "Toggle or activate" }, { keys: "Shift+Enter", does: "Open its page or menu" },
            { keys: "M", does: "Mute the focused slider" }, { keys: "[ ]", does: "Previous / next player" },
-           { keys: "Tab", does: "Next section" }, { keys: "Esc", does: "Back, then close" }]
+           { keys: "Tab / Shift+Tab", does: "Next / previous section" }, { keys: "Esc", does: "Back, then close" }]
 
     // The keys (the Deck holds the keyboard while open): the page on top first (an expanded
     // row's Esc), then the main view's model. True when taken; an Esc not taken reaches the

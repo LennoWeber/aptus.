@@ -8,7 +8,9 @@
 // A device record (Bt.devices):
 //   { address, name, icon (BlueZ's icon name, "audio-headphones"), glyph, paired: bool,
 //     trusted: bool, connected: bool, state: "connected" | "connecting" | "disconnecting" |
-//     "disconnected", pairing: bool, battery: 0..100 | -1 (not reported), blocked: bool }
+//     "disconnected", bluezPairing: bool (BlueZ pairs it now: the module's `pairing`; not to be
+//     confused with Bt.pairing, the agent's pairing record), battery: 0..100 | -1 (not
+//     reported), blocked: bool }
 // A module-shaped device (deviceRecord reads; a Quickshell BluetoothDevice or the double's plain
 //   object): { address, name, deviceName, icon, paired, bonded, trusted, connected, state
 //   (BluetoothDeviceState), pairing, blocked, batteryAvailable, battery 0..1 }, with the enum map

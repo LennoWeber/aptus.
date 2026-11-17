@@ -18,6 +18,10 @@ DeckPage {
     // Battery details (pages.js) and the two idle steppers.
     readonly property var batteryRows: []
     readonly property var steppers: []
+    // The profile's segments (pages.js profileOptions: Performance only when offered; none while
+    // the daemon is missing) and the lid's (pages.js LID_ACTIONS, power.lidAction).
+    readonly property var profileOptions: []
+    readonly property string lidAction: "lock"
 
     function pageKey(event: var): bool { throw new Error("not implemented"); }
     function rowRect(id: string): var { throw new Error("not implemented"); }

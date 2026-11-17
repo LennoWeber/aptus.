@@ -16,7 +16,6 @@ QtObject {
     readonly property bool wifiHardwareEnabled: true
     readonly property string connectivity: "unknown"
     readonly property bool wiredConnected: false
-    readonly property bool scanning: false
     readonly property var networks: []
     signal connectFailed(string ssid, string reason)
     signal connected(string ssid)
