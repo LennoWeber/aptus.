@@ -7,8 +7,9 @@ import os
 import shutil
 import signal
 import subprocess
+import threading
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -72,9 +73,40 @@ def next_delay(policy: RestartPolicy, crashes: CrashLog, now: float) -> tuple[fl
     return policy.delays[min(crashes.streak, len(policy.delays)) - 1], False
 
 
-def on_crash_limit(paths: Paths) -> None:
-    """hyprlock when the locked marker exists, then the Hyprland notification of 07 §10."""
+def hyprlock_command(paths: Paths) -> list[str] | None:
+    """The fallback locker: hyprlock (with aptus's hyprlock.conf once it exists); under
+    APTUS_TEST only $HOME/.aptus-test/bin/hyprlock (a test must never start the real one: it
+    would check the real account's password), None when that fake is missing."""
+    exe = "hyprlock"
+    if paths.test:
+        fake = paths.test_bin / "hyprlock"
+        if not (fake.is_file() and os.access(fake, os.X_OK)):
+            return None
+        exe = str(fake)
+    # The aptus hyprlock.conf exists only after the first theme render (S2).
+    return [exe, *(["-c", str(paths.hyprlock_conf)] if paths.hyprlock_conf.exists() else [])]
+
+
+def clear_marker_after(paths: Paths, proc: subprocess.Popen, shell_running: Callable[[], bool]) -> threading.Thread:
+    """Wait for the fallback hyprlock in a thread: when it exits 0 (it unlocked) while no shell
+    runs, remove the locked marker, so the next shell start does not lock a session the user has
+    just unlocked. A running shell saw the marker and holds its own lock: the marker stays, the
+    shell removes it at its own unlock (session.md §1 Robustness)."""
+    def wait() -> None:
+        code = proc.wait()
+        if code == 0 and not shell_running():
+            paths.locked_marker.unlink(missing_ok=True)
+            logging.getLogger("aptus.supervise").info("hyprlock unlocked: the locked marker is removed")
+    t = threading.Thread(target=wait, name="hyprlock-wait", daemon=True)
+    t.start()
+    return t
+
+
+def on_crash_limit(paths: Paths) -> subprocess.Popen | None:
+    """hyprlock when the locked marker exists, then the Hyprland notification of 07 §10; the
+    hyprlock started (None when none was)."""
     log = logging.getLogger("aptus.supervise")
+    started = None
     if paths.locked_marker.exists():
         running = False
         for comm in glob.glob("/proc/[0-9]*/comm"):
@@ -82,15 +114,15 @@ def on_crash_limit(paths: Paths) -> None:
                 running = running or Path(comm).read_text().strip() == "hyprlock"
             except OSError:      # the process ended meanwhile
                 pass
+        command = hyprlock_command(paths)
         if running:
             log.warning("crash limit while locked: hyprlock is already running")
+        elif command is None:
+            log.error("crash limit while locked: no hyprlock under APTUS_TEST (no fake in the test bin)")
         else:
-            # The aptus hyprlock.conf exists only after the first theme render (S2).
-            conf = ["-c", str(paths.hyprlock_conf)] if paths.hyprlock_conf.exists() else []
-            log.warning("crash limit while locked: starting hyprlock %s", " ".join(conf))
+            log.warning("crash limit while locked: starting %s", " ".join(command))
             try:
-                subprocess.Popen(["hyprlock", *conf], stdin=subprocess.DEVNULL,
-                                 start_new_session=True)
+                started = subprocess.Popen(command, stdin=subprocess.DEVNULL, start_new_session=True)
             except OSError as e:
                 log.error("cannot start hyprlock: %s", e)
     try:
@@ -98,6 +130,7 @@ def on_crash_limit(paths: Paths) -> None:
                     10000)
     except hypr.HyprError as e:
         log.error("cannot show the crash notification: %s", e)
+    return started
 
 
 def run(paths: Paths, policy: RestartPolicy, command: Sequence[str]) -> int:
@@ -155,7 +188,10 @@ def run(paths: Paths, policy: RestartPolicy, command: Sequence[str]) -> int:
             delay, switched = next_delay(policy, crashes, now)
             log.warning("the shell exited with %s; restarting in %g s", rc, delay)
             if switched:
-                on_crash_limit(paths)
+                locker = on_crash_limit(paths)
+                if locker is not None:
+                    clear_marker_after(paths, locker, lambda: state["child"] is not None
+                                       and state["child"].poll() is None)
             end = time.monotonic() + delay
             while not state["stop"] and time.monotonic() < end:
                 time.sleep(min(0.1, max(0.0, end - time.monotonic())))
