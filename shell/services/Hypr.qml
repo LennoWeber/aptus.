@@ -195,8 +195,12 @@ Singleton {
     }
     // The Caps Lock OSD (shortcuts capslock-on / capslock-off; the bind reads the keyboard state).
     function showCapsLock(on: bool): void {
+        capsLock = on;
         SurfaceManager.post("osd", L.capsOsd(on), 0, "", "caps");
     }
+    // S6: Caps Lock's state as the bind last reported it (first from `hyprctl -j devices`, the
+    // main keyboard's capsLock): the lock's "Caps Lock is on" line.
+    property bool capsLock: false
 
     // A `windowtitlev2` event: patch the title in place (no refresh), or refresh when unknown.
     function _onTitle(data: string): void {
@@ -272,6 +276,7 @@ Singleton {
         const d = H.layoutsFromDevices(text);
         _layouts = Object.assign({}, d.layouts, _layouts);
         if (layout === "") layout = d.main;
+        try { capsLock = !!((JSON.parse(text).keyboards || []).find(k => k && k.main) || {}).capsLock; } catch (e) {}
     }
     // Rebuild `windows` from the toplevels (after a toplevel refresh only).
     // E6: the lists are assigned only when they differ, so a refresh that changed nothing
