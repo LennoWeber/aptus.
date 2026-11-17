@@ -16,4 +16,38 @@ Item {
     signal moved(real value)
     signal glyphClicked()
     signal pageRequested()
+
+    implicitHeight: Tokens.surfaces.deck.sliderHeight
+
+    PulseWash {
+        anchors.fill: parent
+        radius: Tokens.rowRadius
+        pulsing: root.pulsing
+    }
+    Slider {
+        anchors.left: parent.left
+        anchors.right: chevron.left
+        anchors.rightMargin: Tokens.s2
+        anchors.verticalCenter: parent.verticalCenter
+        enabled: root.record.enabled === true
+        value: root.record.value
+        from: root.record.from
+        to: root.record.to
+        step: root.record.step
+        glyph: root.record.glyph
+        levelGlyphs: root.record.levelGlyphs || []
+        valueText: root.record.valueText
+        accessibleName: root.record.name || ""
+        keyboardFocus: root.keyboardFocus
+        onMoved: value => root.moved(value)
+        onGlyphClicked: root.glyphClicked()
+    }
+    IconButton {
+        id: chevron
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        glyph: "chevron_right"
+        tooltip: root.record.page === "display" ? "Display" : "Sound"
+        onClicked: root.pageRequested()
+    }
 }

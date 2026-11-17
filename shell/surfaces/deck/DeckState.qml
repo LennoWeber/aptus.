@@ -20,5 +20,15 @@ Singleton {
 
     // Set or remove (entry null) a monitor's entry; removing "" (a Deck that never published)
     // changes nothing.
-    function set(monitor: string, entry: var): void { throw new Error("not implemented"); }
+    function set(monitor: string, entry: var): void {
+        if (monitor === "") return;
+        const m = Object.assign({}, monitors);
+        if (entry === null || entry === undefined) {
+            if (!Object.prototype.hasOwnProperty.call(m, monitor)) return;
+            delete m[monitor];
+        } else {
+            m[monitor] = entry;
+        }
+        monitors = m;
+    }
 }

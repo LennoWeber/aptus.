@@ -10,4 +10,23 @@ Rectangle {
     id: root
 
     property bool pulsing: false
+
+    color: Tokens.inkMain
+    opacity: 0
+    onPulsingChanged: if (pulsing) pulse.restart()
+
+    SequentialAnimation {
+        id: pulse
+        NumberAnimation {
+            target: root; property: "opacity"
+            to: Tokens.raw.washes ? Tokens.raw.washes.hover : 0
+            duration: Tokens.surfaces.deck.sectionPulseMs / 2
+            easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard
+        }
+        NumberAnimation {
+            target: root; property: "opacity"; to: 0
+            duration: Tokens.surfaces.deck.sectionPulseMs / 2
+            easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard
+        }
+    }
 }

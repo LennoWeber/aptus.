@@ -24,5 +24,137 @@ Item {
     signal renameCancelled()
 
     // Put the keyboard into the row's field (PIN or rename).
-    function focusField(): void { throw new Error("not implemented"); }
+    function focusField(): void {
+        if (renaming) renameField.forceFocus();
+        else if (pinField.visible) pinField.forceFocus();
+    }
+
+    readonly property string _phase: pairing ? pairing.phase : ""
+    // A PIN: 1–16 letters or digits; a passkey: six digits (bluetooth.js pinLine checks again).
+    readonly property bool _pinValid: _phase === "passkey" ? /^[0-9]{6}$/.test(pinField.text)
+                                                          : /^[0-9A-Za-z]{1,16}$/.test(pinField.text)
+    function _submitPin(): void { if (_pinValid) pinEntered(pinField.text); }
+
+    implicitHeight: column.implicitHeight
+    onRenamingChanged: if (renaming) { renameField.text = record.name; Qt.callLater(focusField); }
+    on_PhaseChanged: {
+        pinField.text = "";
+        if (_phase === "pin" || _phase === "passkey") Qt.callLater(focusField);
+    }
+
+    Column {
+        id: column
+        width: parent.width
+        spacing: Tokens.s2
+
+        Item {
+            width: parent.width
+            height: row.height
+            visible: !root.renaming
+            ListRow {
+                id: row
+                width: parent.width
+                glyph: root.record.glyph
+                title: root.record.name
+                subtitle: root.record.subtitle
+                current: root.record.connected
+                enabled: root._phase === "" || root._phase === "failed"
+                onActivated: root.activated()
+                onContextRequested: (x, y) => root.menuRequested(x, y)
+                FocusRing {
+                    target: row
+                    targetRadius: Tokens.rowRadius
+                    shown: root.keyboardFocus
+                }
+            }
+            IconButton {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.record.paired || root.record.connected
+                glyph: "more_horiz"
+                tooltip: "More"
+                onClicked: root.menuRequested(x + width / 2, y + height)
+            }
+        }
+        // Rename: the name in a field; Enter keeps it, Esc goes back.
+        Field {
+            id: renameField
+            width: parent.width
+            visible: root.renaming
+            placeholder: "Device name"
+            keyFilter: event => {
+                if (event.key !== Qt.Key_Escape) return false;
+                root.renameCancelled();
+                return true;
+            }
+            onAccepted: if (text.trim() !== "") root.renamed(text.trim())
+        }
+        // The pairing view (pages.js pairingView): the digits to confirm or type, a PIN field, the error.
+        Label {
+            x: Tokens.padRowH
+            width: parent.width - 2 * Tokens.padRowH
+            visible: root._phase === "confirm" || root._phase === "authorize" || root._phase === "display"
+            wrapMode: Text.WordWrap
+            ink: "sec"
+            text: root._phase === "confirm" ? "Does the device show this code?"
+                : root._phase === "authorize" ? "Allow " + root.record.name + " to pair?"
+                : "Type this code on the device, then press Enter there."
+        }
+        Label {
+            x: Tokens.padRowH
+            visible: (root._phase === "confirm" || root._phase === "display") && root.pairing.passkey !== ""
+            type: "heading"
+            tabular: true
+            text: root.pairing ? root.pairing.passkey.replace(/^(\d{3})(\d{3})$/, "$1 $2") : ""
+        }
+        Field {
+            id: pinField
+            width: parent.width
+            visible: root._phase === "pin" || root._phase === "passkey"
+            placeholder: root._phase === "passkey" ? "Six-digit passkey" : "PIN"
+            keyFilter: event => {
+                if (event.key !== Qt.Key_Escape) return false;
+                root.confirmed(false);
+                return true;
+            }
+            onAccepted: root._submitPin()
+        }
+        Label {
+            x: Tokens.padRowH
+            width: parent.width - 2 * Tokens.padRowH
+            visible: root._phase === "failed"
+            wrapMode: Text.WordWrap
+            ink: "sec"
+            text: root.pairing ? root.pairing.error : ""
+        }
+        Row {
+            x: Tokens.padRowH
+            spacing: Tokens.gapDrawerItem
+            visible: root._phase !== "" && root._phase !== "pairing"
+            Button {
+                visible: root._phase === "confirm" || root._phase === "authorize"
+                variant: "primary"
+                text: root._phase === "authorize" ? "Allow" : "Confirm"
+                onClicked: root.confirmed(true)
+            }
+            Button {
+                visible: root._phase === "pin" || root._phase === "passkey"
+                variant: "primary"
+                text: "Pair"
+                disabledReason: root._pinValid ? "" : (root._phase === "passkey" ? "Six digits" : "1 to 16 letters or digits")
+                onClicked: root._submitPin()
+            }
+            Button {
+                visible: root._phase === "failed"
+                variant: "primary"
+                text: "Try again"
+                onClicked: root.activated()
+            }
+            Button {
+                variant: "quiet"
+                text: root._phase === "failed" ? "Close" : "Cancel"
+                onClicked: root.confirmed(false)
+            }
+        }
+    }
 }
