@@ -96,6 +96,13 @@ Scope {
     function _follow(): void {
         const phase = Session.lockPhase;
         if (phase === "locking" && !sessionLock.locked) {
+            // APTUS_TEST's refuseLock: the compositor's refusal, the one failure a nested test
+            // cannot cause (the hyprlock fallback must take over)
+            if (Paths.test && Session.testConfig.refuseLock) {
+                Log.warn("surface.lock", "test: the session lock is refused");
+                Qt.callLater(() => Session.lockEvent({ kind: "refused" }));
+                return;
+            }
             _asked = true;
             sessionLock.locked = true;
         } else if ((phase === "veil" || phase === "unlocked") && sessionLock.locked) {

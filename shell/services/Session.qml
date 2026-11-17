@@ -20,6 +20,8 @@ Singleton {
     // ── The lock (session.js lock state) ──
     // { phase, instant, contentGone, veilReady, veilFade, fallbackTries }
     property var lockState: S.lockIdle()
+    // tokens surfaces.lock ({} until tokens.json has loaded)
+    readonly property var _lockTokens: Tokens.surfaces.lock || ({})
     // lockState's fields Lock draws from.
     readonly property string lockPhase: lockState.phase
     readonly property bool lockInstant: lockState.instant
@@ -110,7 +112,9 @@ Singleton {
     // ── Test overrides (APTUS_TEST only: $HOME/.aptus-test/session.json) ──
     // { internal: "WAYLAND-1" (the monitor that plays eDP-1), idle: { dim, lock, screenOff,
     //   lockedScreenOff } (seconds), captureMaxWaitMs?, brokenContent?: bool (the lock surface's
-    //   content fails to load: the built-in pill must take over), polkitRegisterFails?: bool }
+    //   content fails to load: the built-in pill must take over), refuseLock?: bool (Lock
+    //   reports a refused session lock instead of asking), polkitRegisterFails?: bool, fakes?:
+    //   bool (the S6 fakes are in the test bin) }
     property var testConfig: ({})
     // The outside tools run: always for real; under APTUS_TEST only when session.json says the S6
     // fakes are in place (`fakes: true`), so other stages' tests never start a missing tool.
@@ -123,7 +127,9 @@ Singleton {
 
     // Lock now (Super+L, IPC, idle, lid, the start check).
     function lock(): void {
-        const instant = (_markerAtStart && !_lockedOnce) || Quickshell.screens.length === 0;
+        // the marker as the shell found it (read synchronously: shell.qml's start check may call
+        // this before the FileView's loaded signal ran)
+        const instant = (!_lockedOnce && (_markerAtStart || markerFile.text() !== "")) || Quickshell.screens.length === 0;
         _lockedOnce = true;
         _applyLock({ kind: "request", instant: instant });
     }
@@ -184,7 +190,7 @@ Singleton {
         case "stopRecording": if (Capture.recording) Capture.stop(); break;
         case "marker": _marker(effect.on); break;
         case "armCapture":
-            captureTimer.interval = testConfig.captureMaxWaitMs || Tokens.surfaces.lock.captureMaxWaitMs;
+            captureTimer.interval = testConfig.captureMaxWaitMs || root._lockTokens.captureMaxWaitMs;
             captureTimer.restart();
             break;
         case "armSecure": secureTimer.restart(); break;
@@ -220,7 +226,9 @@ Singleton {
     }
     // Write (on) or remove the locked marker.
     function _marker(on: bool): void {
-        if (on) markerFile.setText("locked\n");
+        // a new text each time: FileView skips a write of the text it already holds (the marker
+        // was removed by rm meanwhile)
+        if (on) markerFile.setText("locked " + Date.now() + "\n");
         else {
             markerRemove.command = ["rm", "-f", Paths.lockedMarker];
             markerRemove.start();
@@ -317,7 +325,7 @@ Singleton {
         if (lockPhase !== "locked" || code === -1) return;
         if (code === 0) { _applyLock({ kind: "authOk" }); return; }
         _fingerTries++;
-        if (_fingerTries < Tokens.surfaces.lock.fingerprintTries) verifyRun.start();
+        if (_fingerTries < root._lockTokens.fingerprintTries) verifyRun.start();
     }
     // Start hyprlock (aptus's hyprlock.conf when it exists, else plain) for a refused lock, after
     // `pgrep -x hyprlock` said none runs (one that runs, e.g. the supervisor's, is waited for).
@@ -677,8 +685,8 @@ Singleton {
     }
     Timer { id: hyprlockPoll; interval: 1000; onTriggered: pgrepRun.start() }
     Timer { id: captureTimer; onTriggered: root._applyLock({ kind: "captureTimeout" }) }
-    Timer { id: secureTimer; interval: Tokens.surfaces.lock.secureTimeoutMs; onTriggered: root._applyLock({ kind: "secureTimeout" }) }
-    Timer { id: handoverTimer; interval: Tokens.surfaces.lock.veilHandoverMaxMs; onTriggered: root._applyLock({ kind: "handoverTimeout" }) }
+    Timer { id: secureTimer; interval: root._lockTokens.secureTimeoutMs || 0; onTriggered: root._applyLock({ kind: "secureTimeout" }) }
+    Timer { id: handoverTimer; interval: root._lockTokens.veilHandoverMaxMs || 0; onTriggered: root._applyLock({ kind: "handoverTimeout" }) }
 
     // The locked marker: read once at the start (blockLoading), written at every lock.
     FileView {

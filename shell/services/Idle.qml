@@ -19,6 +19,8 @@ Singleton {
     // inhibitor (`systemd-inhibit --what=idle`) is held. (Hyprland 0.57.1 ignores a Wayland idle
     // inhibitor on a layer surface, probe in S6 phase 5, so the timers stop themselves.)
     property bool keepAwake: false
+    // tokens surfaces.lock ({} until tokens.json has loaded)
+    readonly property var _lockTokens: Tokens.surfaces.lock || ({})
     // The dim stage is active: eDP-1 at idleDimFraction of `_dimFrom`, the external monitors under
     // the dim overlay.
     property bool dimmed: false
@@ -44,6 +46,12 @@ Singleton {
     // idleTimers is logged and the timers come from the settings alone.
     function _retime(): void {
         if (!Config.loaded) return;
+        // Under APTUS_TEST the timers run only when session.json sets them (an S6 test): another
+        // stage's long e2e module must never dim or lock in the middle of its screenshots.
+        if (Paths.test && !Session.testConfig.idle) {
+            timers = { dim: 0, lock: 0, screenOff: 0, lockedScreenOff: 0 };
+            return;
+        }
         const settings = { dim: Number(Config.get("idle.dimAfter")), lock: Number(Config.get("idle.lockAfter")),
                            screenOff: Number(Config.get("idle.screenOffAfter")),
                            lockedScreenOff: Number(Config.get("idle.lockedScreenOffAfter")) };
@@ -63,7 +71,7 @@ Singleton {
         restoreAnim.stop();
         _dimFrom = Brightness.brightness;
         _level = _dimFrom;
-        dimAnim.to = S.dimTarget(_dimFrom, Tokens.surfaces.lock.idleDimFraction, Tokens.surfaces.osd.brightnessMin / 100);
+        dimAnim.to = S.dimTarget(_dimFrom, root._lockTokens.idleDimFraction, Tokens.surfaces.osd.brightnessMin / 100);
         dimAnim.restart();
     }
     function _undim(): void {
@@ -125,7 +133,7 @@ Singleton {
         id: dimAnim
         target: root
         property: "_level"
-        duration: Tokens.surfaces.lock.idleDimMs
+        duration: root._lockTokens.idleDimMs || 0
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Motion.standard
     }
@@ -133,7 +141,7 @@ Singleton {
         id: restoreAnim
         target: root
         property: "_level"
-        duration: Tokens.surfaces.lock.idleRestoreMs
+        duration: root._lockTokens.idleRestoreMs || 0
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Motion.standard
     }

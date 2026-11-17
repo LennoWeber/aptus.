@@ -14,6 +14,8 @@ PanelWindow {
     required property ShellScreen modelData
     // Idle.dimmed.
     property bool shown: false
+    // tokens surfaces.lock ({} until tokens.json has loaded)
+    readonly property var _lockTokens: Tokens.surfaces.lock || ({})
 
     screen: modelData
     // mapped only while dimmed or fading back (an unmapped layer costs nothing at rest)
@@ -29,11 +31,11 @@ PanelWindow {
     Rectangle {
         id: shade
         anchors.fill: parent
-        color: Qt.alpha(Tokens.shadow, Tokens.surfaces.lock.idleExternalDimAlpha)
+        color: Qt.alpha(Tokens.shadow, root._lockTokens.idleExternalDimAlpha || 0)
         opacity: root.shown ? 1 : 0
         Behavior on opacity {
             NumberAnimation {
-                duration: root.shown ? Tokens.surfaces.lock.idleDimMs : Tokens.surfaces.lock.idleRestoreMs
+                duration: (root.shown ? root._lockTokens.idleDimMs : root._lockTokens.idleRestoreMs) || 0
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Motion.standard
             }

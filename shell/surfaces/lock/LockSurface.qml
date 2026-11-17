@@ -28,8 +28,9 @@ Item {
     property real clockIn: 0
     property real fieldIn: 0
     property real out: 0
-    // The content file did not load (or APTUS_TEST's brokenContent): the built-in pill shows.
-    readonly property bool contentBroken: content.status !== Loader.Ready
+    // The content file did not load (or APTUS_TEST's brokenContent), or tokens.json has not
+    // loaded yet (an instant lock right at the shell's start): the built-in pill shows.
+    readonly property bool contentBroken: !_tokens || content.status !== Loader.Ready
 
     // The intro crossfade (0 → lockFadeMs) ended here: the frozen image is no longer shown.
     signal settled(string monitor)
@@ -45,7 +46,8 @@ Item {
         else focusRequested();
     }
 
-    readonly property var _lock: Tokens.surfaces.lock
+    readonly property bool _tokens: Tokens.surfaces.lock !== undefined
+    readonly property var _lock: Tokens.surfaces.lock || ({})
     readonly property real _blurMax: Motion.catalogueValue("lock.blur")
 
     onPrimaryChanged: focusPill()
@@ -75,6 +77,8 @@ Item {
         id: content
         anchors.fill: parent
         focus: !root.contentBroken
+        // the content waits for the tokens (its components read them when created)
+        active: root._tokens
         source: Paths.test && Session.testConfig.brokenContent ? "" : Qt.resolvedUrl("LockContent.qml")
         onStatusChanged: if (status === Loader.Error) Log.error("surface.lock", "the lock content did not load: the built-in pill takes over")
     }
@@ -88,10 +92,11 @@ Item {
     // The built-in pill (only when the content is broken): no shared component, plain QtQuick.
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root.height * root._lock.pillTopFraction - height / 2
-        width: root._lock.pillWidth
-        height: root._lock.pillHeight
-        radius: root._lock.pillRadius
+        // without tokens (they have not loaded) Tokens' built-in spacing sizes it
+        y: root._tokens ? root.height * root._lock.pillTopFraction - height / 2 : (root.height - height) / 2
+        width: root._lock.pillWidth || Tokens.s10 * 6
+        height: root._lock.pillHeight || Tokens.hitMin + Tokens.s6
+        radius: height / 2
         visible: root.contentBroken && root.primary
         color: Tokens.sunken
         opacity: 1 - root.out
@@ -126,14 +131,14 @@ Item {
         id: intro
         NumberAnimation {
             target: root; property: "background"; from: 0; to: 1
-            duration: Motion.reduced ? Motion.reducedCrossfade : root._lock.lockFadeMs
+            duration: Motion.reduced ? Motion.reducedCrossfade : (root._lock.lockFadeMs || 0)
             easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.enter
         }
         SequentialAnimation {
             PauseAnimation { duration: Motion.reduced ? 0 : Motion.catalogueMs("lock.clockDelay", false) }
             NumberAnimation {
                 target: root; property: "clockIn"; from: 0; to: 1
-                duration: Motion.reduced ? Motion.reducedCrossfade : root._lock.clockFadeEndMs - Motion.catalogueMs("lock.clockDelay", false)
+                duration: Motion.reduced ? Motion.reducedCrossfade : Math.max(0, (root._lock.clockFadeEndMs || 0) - Motion.catalogueMs("lock.clockDelay", false))
                 easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.enter
             }
         }
@@ -141,7 +146,7 @@ Item {
             PauseAnimation { duration: Motion.reduced ? 0 : Motion.catalogueMs("lock.fieldDelay", false) }
             NumberAnimation {
                 target: root; property: "fieldIn"; from: 0; to: 1
-                duration: Motion.reduced ? Motion.reducedCrossfade : root._lock.clockFadeEndMs - Motion.catalogueMs("lock.fieldDelay", false)
+                duration: Motion.reduced ? Motion.reducedCrossfade : Math.max(0, (root._lock.clockFadeEndMs || 0) - Motion.catalogueMs("lock.fieldDelay", false))
                 easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.enter
             }
         }
@@ -153,7 +158,7 @@ Item {
         target: root
         property: "out"
         to: 1
-        duration: Motion.reduced ? Motion.reducedCrossfade : root._lock.unlockContentFadeMs
+        duration: Motion.reduced ? Motion.reducedCrossfade : (root._lock.unlockContentFadeMs || 0)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Motion.exit
         onFinished: root.contentGone(root.monitorName)
