@@ -44,11 +44,16 @@ simply skips the fade.
 ### Authentication
 - `PamContext` with the PAM service **`hyprlock`** (`/etc/pam.d/hyprlock`, installed by Fedora's
   hyprlock package and meant for screen lockers), so aptus needs no system file.
-- PAM messages are shown under the pill (`ink.sec`; errors `crit`), including faillock's
-  "Account locked for 10 s" after repeated failures.
+- PAM messages are shown under the pill (`ink.sec`; errors `crit`), as PAM sends them (in the
+  system's language), including faillock's lockout, read as "Account locked for 1 min"
+  (pam_faillock counts in minutes). PAM's own password prompt is not shown: the pill has its
+  placeholder.
 - Fingerprint (`lock.fingerprint`, default off, probe P-22): when enabled and a finger is enrolled
   (`fprintd-list`), a `fingerprint` glyph appears in the pill and `fprintd-verify` runs in parallel;
-  its success unlocks; password typing keeps working.
+  its success unlocks; password typing keeps working. If the PAM stack has `pam_fprintd` itself
+  (Fedora's `system-auth` does, before `pam_unix`), PAM asks for the finger first whatever the
+  setting: the glyph shows with PAM's prompt under the pill, `fprintd-verify` does not run beside
+  it, and a password typed meanwhile is sent once PAM asks for it.
 
 ### Robustness
 - The shell writes `~/.local/state/aptus/locked` when it locks and removes it when it unlocks.
@@ -58,6 +63,10 @@ simply skips the fade.
 - If the shell fails to start three times within 10 s, the supervisor starts
   `hyprlock -c ~/.local/state/aptus/hyprlock.conf` (styled by aptus, isolation row 36; Lenno's own
   `hyprlock.conf` stays untouched) to take over the lock.
+- The shell's lock object lives as long as the shell: a lock destroyed while locked leaves the
+  session locked for good (fail closed), and Quickshell refuses a second lock in that process. If
+  the lock is refused, or the compositor does not confirm it within `secureTimeoutMs`, the shell
+  starts the same hyprlock (unless one already runs) and counts as locked until it exits 0.
 - Recording stops and saves before the lock surface appears.
 
 ## 2. Idle
@@ -71,7 +80,9 @@ Quickshell `IdleMonitor`s (ext-idle-notify, `respectInhibitors: true`):
 | `idle.screenOffAfter` 600 s | `dpms off` (all monitors) | `dpms on` |
 | locked and idle 60 s (`idle.lockedScreenOffAfter`) | `dpms off` | `dpms on` |
 
-Inhibited while: *Keep awake* is on (Deck); an app holds a Wayland idle inhibitor (video players,
+Inhibited while: *Keep awake* is on (Deck; it switches the timers off itself and holds a logind
+`idle` inhibitor, because Hyprland 0.57.1 ignores a Wayland idle inhibitor on a shell layer
+surface, S6 probe); an app holds a Wayland idle inhibitor (video players,
 browsers playing fullscreen video, Hyprland rule `idle_inhibit fullscreen` for every window); a focus
 session never inhibits. aptus never suspends on idle (`power.allowSuspend` default false, D-01).
 
@@ -83,6 +94,11 @@ session never inhibits. aptus never suspends on idle (`power.allowSuspend` defau
 |---|---|
 | `lock` (default) | aptus holds a logind `handle-lid-switch` *block* inhibitor for the life of the session (a transient unit bound to the guard, so it ends with Hyprland and never affects Umbriel). Lid closed: lock, eDP-1 `dpms off`. With an external monitor connected, eDP-1 is disabled instead (`power.lidDocked: disable-internal`) and re-enabled when the lid opens. |
 | `suspend` | no lid inhibitor; logind's own policy applies. aptus holds a `sleep` *delay* inhibitor and locks on logind's `PrepareForSleep` before releasing it, so the machine always wakes locked. |
+
+The `sleep` delay inhibitor is held in both modes (a suspend can also come from elsewhere, for
+example a critical battery): on `PrepareForSleep` aptus locks at once (no capture, no intro) and lets
+the inhibitor go once the lock is confirmed. With the lid closed, connecting an external monitor
+disables eDP-1, and disconnecting the last one enables it again with `dpms off`.
 
 ## 4. Session sheet (`Super+X`)
 
@@ -126,7 +142,7 @@ aptus is the session's polkit agent (`PolkitAgent`), only in Hyprland.
  ────╮                                                        ╭────
      ╰────────────────────────────────────────────────────────╯
      │ 🛡  Authentication is required to install software      │   glyph (requesting app's icon if known)
-     │    dnf · org.fedoraproject.dnf…           Details ›    │   meta; Details expands action id, program
+     │    org.fedoraproject.dnf.install…         Details ›    │   meta: action id; Details expands it
      │ ╭───────────────────────────────────────────────────╮  │
      │ │ Password for lenno                               ◉ │  │   field
      │ ╰───────────────────────────────────────────────────╯  │
@@ -134,7 +150,12 @@ aptus is the session's polkit agent (`PolkitAgent`), only in Hyprland.
      ╰─────────────────────────────────────────────────────────╯   480 wide, scrim behind (M-27)
 ```
 
-- Appears on the active monitor, over everything except the lock, with exclusive keyboard.
+- Appears on the active monitor, over everything except the lock, with exclusive keyboard. A
+  request that arrives while locked waits and opens on unlock.
+- The meta line and Details show the action id (Quickshell's `AuthFlow` does not name the
+  requesting program); Details also shows the agent's supplementary message.
+- Every close that is not a move to another monitor (Esc, Cancel, click outside, the monitor
+  going) cancels the request.
 - Wrong password: shake + PAM message; the flow stays open for the next attempt.
 - Several identities (other admin users): a segmented control above the field.
 - Cancel / Esc: `cancelAuthenticationRequest`.

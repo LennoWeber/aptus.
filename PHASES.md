@@ -3931,3 +3931,43 @@ shared change points for phase 7: `shell/core/js/rules.js` (OSD while locked), `
 **Checked.** `tests/lint.sh`: 186 files, 0 warnings (KeepAwake gone); no stale name of the old
 signatures in the code (`grep`).
 
+### Phase 5 · probe (2026-11-16/17)
+
+**What.** A standalone Quickshell config outside the repo (scratchpad: an IpcHandler `probe` with
+capture, lock, unlock, veil, destroy, recreate, PAM start/respond, idle and inhibitor switches),
+run in nested Hyprland sessions of the e2e harness (temporary HOME, APTUS_TEST, every hyprctl with
+`-i`, wtype and grim on the nested socket; PAM only against a test stack in the temporary HOME).
+Nothing in the repo was changed, so nothing had to be reset.
+
+**Results.**
+
+| Question | Result |
+|---|---|
+| capture before the lock (ScreencopyView in an input-less overlay, then `grabToImage`) | works: window 0 ms, frame 34 ms, image 58 ms (an `itemgrabber:#1` url); the lock surface shows it (`captureMaxWaitMs` ≈ 250 is ample) |
+| WlSessionLock timings | `locked` after 7 ms, `secure` after ≈ 36 ms |
+| destroying a locked WlSessionLock | the session stays locked (fail closed, Hyprland shows its "lock dead" screen), and the same process can never lock again ("Failed to acquire session lock", `locked` flips back to false): the lock object must be a permanent child, never in a Loader; a refusal shows as `locked` turning false |
+| a second locker while one holds the lock (P-12 mechanics) | Hyprland lets a second process lock; killing the first leaves the second holding it |
+| PAM with `configDirectory` as the user | works; the prompt is "Passwort: " (de_DE, responseRequired, not visible); a pam_exec helper exiting non-zero gives PAM_SYSTEM_ERR, so the test stack is `[success=done default=ignore] pam_exec` + `pam_deny`; faillock-style text arrives as two `pamMessage` lines, then `message` is cleared before `completed`: lines are collected per attempt |
+| typing into the lock surface | wtype on the nested socket reaches the focused lock surface |
+| the veil's readiness | `frameSwapped` of the window through an item's `Window.window` arrives ≈ 40 ms after creation |
+| dpms | `hl.dsp.dpms({ action = "off" \| "on", monitor = "<name>" })`; the string form toggles |
+| IdleMonitor | fires at its timeout; pointer input resets it |
+| IdleInhibitor on a 1 × 1 layer surface (background and overlay layer) | **not honoured** by Hyprland 0.57.1: Keep awake switches the timers off itself and holds a logind `idle` inhibitor (session.md §2; deck.md and 07 §6 in their own shared commits) |
+| the `idle_inhibit fullscreen` rule | honoured |
+| nested facts | the output is `WAYLAND-1` (the test's internal monitor); `WlSessionLockSurface.screen` is null at creation (bind, do not read once); hyprctl has no lock status |
+
+**Gaps found, mapped to their phases** (applied in "Review fixes" above, under the rules of the
+phase they belong to): lock state `contentGone`, `veilReady`, `fallbackTries` and the refusal as
+`locked` turning false (phase 2); `_pamLines` and `pamSummary` (phases 2, 3); `_pamMessage` as the
+handler of `pamMessage` (phase 3); KeepAwake removed, Keep awake through the timers (phases 2, 4);
+the lock object never in a loader (phase 4 marker in Lock).
+
+**Spec updated in this commit** (session.md): PAM lines (faillock in minutes, the hidden prompt),
+the fingerprint path with `pam_fprintd` in the stack, the permanent lock object and the
+refused-lock fallback, Keep awake without an inhibitor surface, the sleep delay inhibitor in both
+lid modes and docking with the lid closed, polkit while locked, the action id instead of the
+program, every close cancels.
+
+**Checked.** The probe's screenshots (frozen desktop under the lock, veil, unlocked, destroyed,
+relocked, second locker) looked at; its log lines as quoted.
+
