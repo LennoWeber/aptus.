@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 // Idle: dim, lock, screen off, keep awake (surfaces/session.md §2).
 // Owner: S6. The timers come from services/js/session.js (idle timers); Quickshell's IdleMonitors
 // (ext-idle-notify, respecting Wayland idle inhibitors: video players, the idle_inhibit
@@ -6,7 +7,10 @@ pragma Singleton
 // shell/surfaces/lock and follows `dimmed`.
 import QtQuick
 import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
 import qs.core
+import "js/session.js" as S
 
 Singleton {
     id: root
@@ -24,25 +28,136 @@ Singleton {
     property var timers: ({ dim: 0, lock: 0, screenOff: 0, lockedScreenOff: 0 })
     // The backlight value (0..1) before the dim, restored on input; -1 when nothing was dimmed.
     property real _dimFrom: -1
+    // The backlight while the dim and the restore run (animated; written through Brightness).
+    property real _level: 0
+    on_LevelChanged: if (dimAnim.running || restoreAnim.running) Brightness.set(_level)
 
     // Keep awake (Deck tile, Spotlight Caffeine).
-    // TODO(phase): set keepAwake, start/stop the logind idle inhibitor child, _retime().
-    function setKeepAwake(on: bool): void { Log.info("service.idle", "setKeepAwake: not available yet"); }
+    function setKeepAwake(on: bool): void {
+        if (keepAwake === on) return;
+        keepAwake = on;
+        Log.info("service.idle", "keep awake " + (on ? "on" : "off"));
+        _retime();
+    }
 
-    // Recompute `timers` (settings, the test override, locked, Keep awake).
-    // TODO(phase): a throwing idleTimers is logged and the timers stay as they were.
-    function _retime(): void { throw new Error("not implemented"); }
+    // Recompute `timers` (settings, the test override, locked, Keep awake). A throwing
+    // idleTimers is logged and the timers come from the settings alone.
+    function _retime(): void {
+        if (!Config.loaded) return;
+        const settings = { dim: Number(Config.get("idle.dimAfter")), lock: Number(Config.get("idle.lockAfter")),
+                           screenOff: Number(Config.get("idle.screenOffAfter")),
+                           lockedScreenOff: Number(Config.get("idle.lockedScreenOffAfter")) };
+        try {
+            timers = S.idleTimers(settings, Paths.test ? (Session.testConfig.idle || null) : null, Session.locked, keepAwake);
+        } catch (e) {
+            Log.error("service.idle", "idle timers: " + e);
+            try { timers = S.idleTimers(settings, null, Session.locked, keepAwake); } catch (e2) { Log.error("service.idle", String(e2)); }
+        }
+    }
     // The dim stage: eDP-1's backlight to dimTarget over idleDimMs (externals: `dimmed` drives the
     // overlay); back over idleRestoreMs on input.
-    function _dim(): void { throw new Error("not implemented"); }
-    function _undim(): void { throw new Error("not implemented"); }
+    function _dim(): void {
+        if (dimmed || Session.locked) return;
+        dimmed = true;
+        if (!Brightness.hasBacklight) return;
+        restoreAnim.stop();
+        _dimFrom = Brightness.brightness;
+        _level = _dimFrom;
+        dimAnim.to = S.dimTarget(_dimFrom, Tokens.surfaces.lock.idleDimFraction, Tokens.surfaces.osd.brightnessMin / 100);
+        dimAnim.restart();
+    }
+    function _undim(): void {
+        if (!dimmed) return;
+        dimmed = false;
+        dimAnim.stop();
+        if (_dimFrom < 0 || !Brightness.hasBacklight) return;
+        restoreAnim.to = _dimFrom;
+        _dimFrom = -1;
+        restoreAnim.restart();
+    }
     // The screen-off stage (also the locked one): dpms off for every monitor; on at input for every
     // monitor except the internal one while the lid is closed (Session owns that one).
-    function _screenOff(): void { throw new Error("not implemented"); }
-    function _screenOn(): void { throw new Error("not implemented"); }
+    function _screenOff(): void {
+        if (screenOff) return;
+        screenOff = true;
+        Log.info("service.idle", "screen off");
+        Session.dpms(false, "");
+    }
+    function _screenOn(): void {
+        if (!screenOff) return;
+        screenOff = false;
+        if (!Session.lidClosed) { Session.dpms(true, ""); return; }
+        const internal = Session.internalMonitor();
+        for (const m of Hypr.monitors) if (m.name !== internal) Session.dpms(true, m.name);
+    }
     // `aptus msg shell state`'s idle part.
-    function summary(): var { throw new Error("not implemented"); }
+    function summary(): var {
+        return { keepAwake: keepAwake, dimmed: dimmed, screenOff: screenOff, timers: timers,
+                 inhibitor: inhibitor.running };
+    }
 
-    // TODO(phase): children: four IdleMonitors (respectInhibitors; enabled while their timer > 0),
-    // the idle inhibitor Run (Session.tool), Connections that call _retime.
+    // The four stages (0 = off: the monitor is disabled).
+    IdleMonitor {
+        enabled: root.timers.dim > 0
+        timeout: root.timers.dim
+        respectInhibitors: true
+        onIsIdleChanged: isIdle ? root._dim() : root._undim()
+    }
+    IdleMonitor {
+        enabled: root.timers.lock > 0
+        timeout: root.timers.lock
+        respectInhibitors: true
+        onIsIdleChanged: if (isIdle) { Log.info("service.idle", "idle: locking"); Session.lock(); }
+    }
+    IdleMonitor {
+        enabled: root.timers.screenOff > 0
+        timeout: root.timers.screenOff
+        respectInhibitors: true
+        onIsIdleChanged: isIdle ? root._screenOff() : root._screenOn()
+    }
+    IdleMonitor {
+        enabled: root.timers.lockedScreenOff > 0
+        timeout: root.timers.lockedScreenOff
+        respectInhibitors: true
+        onIsIdleChanged: isIdle ? root._screenOff() : root._screenOn()
+    }
+    NumberAnimation {
+        id: dimAnim
+        target: root
+        property: "_level"
+        duration: Tokens.surfaces.lock.idleDimMs
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Motion.standard
+    }
+    NumberAnimation {
+        id: restoreAnim
+        target: root
+        property: "_level"
+        duration: Tokens.surfaces.lock.idleRestoreMs
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Motion.standard
+    }
+
+    // The logind idle inhibitor while Keep awake is on.
+    Process {
+        id: inhibitor
+        running: root.keepAwake
+        command: [Session.tool("systemd-inhibit"), "--what=idle", "--mode=block", "--who=aptus", "--why=Keep awake",
+                  "sleep", "infinity"]
+    }
+
+    Connections {
+        target: Session
+        function onLockedChanged(): void {
+            if (Session.locked) root._undim();
+            root._retime();
+        }
+        function onTestConfigChanged(): void { root._retime(); }
+    }
+    Connections {
+        target: Config
+        function onLoadedChanged(): void { root._retime(); }
+        function onSettingChanged(key: string): void { if (key.indexOf("idle.") === 0) root._retime(); }
+    }
+    Component.onCompleted: _retime()
 }

@@ -4,6 +4,8 @@
 // Owner: S6.
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
+import qs.core
 
 PanelWindow {
     id: root
@@ -13,6 +15,28 @@ PanelWindow {
     // Idle.dimmed.
     property bool shown: false
 
-    // TODO(phase): an Overlay layer window (aptus-dim) without input or keyboard; the shadow role
-    // at idleExternalDimAlpha, opacity following `shown`.
+    screen: modelData
+    // mapped only while dimmed or fading back (an unmapped layer costs nothing at rest)
+    visible: shown || shade.opacity > 0
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "aptus-dim"
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    exclusionMode: ExclusionMode.Ignore
+    anchors { top: true; bottom: true; left: true; right: true }
+    mask: Region {}
+    color: "transparent"
+
+    Rectangle {
+        id: shade
+        anchors.fill: parent
+        color: Qt.alpha(Tokens.shadow, Tokens.surfaces.lock.idleExternalDimAlpha)
+        opacity: root.shown ? 1 : 0
+        Behavior on opacity {
+            NumberAnimation {
+                duration: root.shown ? Tokens.surfaces.lock.idleDimMs : Tokens.surfaces.lock.idleRestoreMs
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Motion.standard
+            }
+        }
+    }
 }

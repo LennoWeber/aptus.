@@ -2,6 +2,7 @@ module qs.surfaces.lock
 Lock 1.0 Lock.qml
 LockBackground 1.0 LockBackground.qml
 LockSurface 1.0 LockSurface.qml
+LockContent 1.0 LockContent.qml
 LockPill 1.0 LockPill.qml
 LockStatus 1.0 LockStatus.qml
 FreezeWindow 1.0 FreezeWindow.qml

@@ -5,6 +5,7 @@
 // Owner: S6.
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 
 PanelWindow {
     id: root
@@ -18,8 +19,28 @@ PanelWindow {
     signal grabbed(string monitor, var result)
 
     // The ScreencopyView has its frame: grab it once.
-    function _grab(): void { throw new Error("not implemented"); }
+    function _grab(): void {
+        if (_grabbing) return;
+        _grabbing = true;
+        const name = modelData.name;
+        if (!view.grabToImage(result => root.grabbed(name, result)))
+            root.grabbed(name, null);
+    }
 
-    // TODO(phase): an Overlay layer window (aptus-freeze) without input or keyboard, holding a
-    // ScreencopyView of the screen (live: false); hasContent → _grab.
+    screen: modelData
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "aptus-freeze"
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    exclusionMode: ExclusionMode.Ignore
+    anchors { top: true; bottom: true; left: true; right: true }
+    mask: Region {}
+    color: "transparent"
+
+    ScreencopyView {
+        id: view
+        anchors.fill: parent
+        captureSource: root.modelData
+        live: false
+        onHasContentChanged: if (hasContent) root._grab()
+    }
 }
