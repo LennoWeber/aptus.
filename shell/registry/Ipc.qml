@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Io
 import qs.core
 import qs.services
+import qs.surfaces.deck
 import qs.surfaces.overview
 import qs.surfaces.spotlight
 import "../core/js/config.js" as ConfigLib
@@ -29,7 +30,9 @@ Scope {
             // S3: levels, the notification server and history (counts only: no bodies, 07 §11),
             // media, privacy and the bar's strips (the e2e tests assert on them)
             audio: { available: Audio.available, testDouble: Audio.testDouble, volume: Audio.volume, muted: Audio.muted,
-                     micMuted: Audio.micMuted },
+                     micMuted: Audio.micMuted, micVolume: Audio.micVolume, defaultSinkId: Audio.defaultSinkId,
+                     defaultSourceId: Audio.defaultSourceId, sinks: Audio.sinks.length, sources: Audio.sources.length,
+                     streams: Audio.streams.length },
             brightness: { available: Brightness.available, hasBacklight: Brightness.hasBacklight,
                           brightness: Brightness.brightness, device: Brightness.device, kbdLevel: Brightness.kbdLevel,
                           kbdMax: Brightness.kbdMax },
@@ -50,7 +53,27 @@ Scope {
             calc: { ready: Calc.ready, pending: Calc.pending },
             files: { recent: Files.recent.length, plocateUsable: Files.plocateUsable, searching: Files.searching },
             frecency: { loaded: Frecency.loaded, revision: Frecency.revision },
-            apps: { entries: Apps.entries.length }
+            apps: { entries: Apps.entries.length },
+            // S5: what each monitor's Deck shows, and the Deck's services (no passwords, no share payload)
+            deck: DeckState.monitors,
+            network: { available: Network.available, testDouble: Network.testDouble, hasWifi: Network.hasWifi,
+                       wifiEnabled: Network.wifiEnabled, hardwareEnabled: Network.wifiHardwareEnabled, ssid: Network.ssid,
+                       airplane: Network.airplane, scanning: Network.scanning, networks: Network.networks.map(n => n.ssid),
+                       attempt: Network.attempt ? { ssid: Network.attempt.ssid, phase: Network.attempt.phase,
+                                                    error: Network.attempt.error, hidden: Network.attempt.hidden } : null,
+                       vpns: Network.vpns.map(v => ({ name: v.name, active: v.active })) },
+            bt: { available: Bt.available, testDouble: Bt.testDouble, enabled: Bt.enabled, adapterState: Bt.adapterState,
+                  discovering: Bt.discovering,
+                  devices: Bt.devices.map(d => ({ address: d.address, name: d.name, connected: d.connected, paired: d.paired })),
+                  pairing: Bt.pairing ? { address: Bt.pairing.address, phase: Bt.pairing.phase, passkey: Bt.pairing.passkey,
+                                          error: Bt.pairing.error } : null },
+            nightlight: { available: NightLight.available, active: NightLight.active, temperature: NightLight.temperature,
+                          schedule: NightLight.schedule },
+            ddc: { available: Ddc.available, detecting: Ddc.detecting,
+                   displays: Ddc.displays.map(d => ({ bus: d.bus, connector: d.connector, brightness: d.brightness })) },
+            power: { available: Power.available, testDouble: Power.testDouble, hasBattery: Power.hasBattery,
+                     percentage: Power.percentage, profile: Power.profile, profilesAvailable: Power.profilesAvailable,
+                     profiles: Power.profiles }
         };
     }
     // The answer of a service's IPC functions until its stage fills it (07 §7: never an empty answer).
