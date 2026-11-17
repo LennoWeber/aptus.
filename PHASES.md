@@ -3915,3 +3915,48 @@ Rejected:
   cameras that know no "SAE" still join.
 
 Checked: `tests/lint.sh` 215 files, 0 warnings.
+
+### Phase 4 · TODOs (2026-11-17)
+
+**Done.** `TODO(phase)` markers at every place of existing S5-owned code that changes (the new
+types' throwing bodies are their own markers):
+- `Network.qml`: the status read through `_b` instead of the Networking singleton (the lookups
+  move into NetworkBackend); `setWifiEnabled` through `_b`, refused while hard-blocked;
+  `setAirplane`; `connectVpn`/`disconnectVpn`; `connect` starting an attempt; the VPN `Run` and
+  `nmcli monitor` through `Apps._tool`; the backend loader, the scan timer, the attempt's limit.
+- `Bt.qml`: status from `_b` (the singleton and the device Instantiator move into BtBackend);
+  `setEnabled`, `connectDevice`, `disconnectDevice` through `_b`; `_deviceConnected` taking a
+  record; the loader, the discovery limit, the agent Process and its limit.
+- `Audio.qml`: `_b` becomes AudioDouble or the AudioBackend loader; the three S3 stubs
+  (`setDefaultSink`, `setDefaultSource`, `setStreamVolume`) through `_b`; the inline double and
+  the PipeWire loader move out unchanged in behaviour.
+- `Power.qml`: `_src` becomes PowerDouble or the PowerBackend loader; `profile` from `_src` (a test
+  shell never creates PowerProfiles); `setProfile`; the UPower loader and the file battery move out.
+- `NightLight.qml`: `setActive`, `setTemperature`; the minute tick, the throttle, the settings
+  watch, the start.
+
+Shared places that change in phase 7, each in its own `S5 shared:` commit (not marked: the shared
+files stay untouched until then):
+- `shell/registry/Shortcuts.qml:24`: "deck" leaves `notBuilt`.
+- `shell/registry/Ipc.qml:18-56` (`serviceSummary`): `deck: DeckState.monitors` and the summaries
+  of network, bt, nightlight, ddc and power, audio's new fields; `import qs.surfaces.deck`.
+- `shell/core/js/rules.js:229-232` (`doOpen` "deck"): `{ section }` on an open Deck returns to
+  `["main"]`; `tests/qml/tst_rules.qml` gets the case.
+- `shell/surfaces/bar/js/bar.js:123-126` (`deckArgs`): a page only for the sections that have one
+  (network, bluetooth, sound, power), `{ section }` for dnd and privacy even with deck.openPages;
+  `tests/qml/tst_barlogic.qml:82` gets the dnd case.
+- `shell/shell.qml:115`: NightLight starts eagerly (its schedule runs without the Deck ever
+  opening; singletons are lazy).
+- `lib/aptus/session.py` (after `start_guard`, 02 §7 step 6): `start_sunset`, `systemd-run --user
+  --unit=aptus-sunset --property=BindsTo=aptus-guard.service hyprsunset`, with its unit test.
+
+Tests that change or must stay green: `tst_barlogic`, `tst_rules` (above); `test_s3_keys.py:181`
+opens the Deck in a session without double files (it must load with empty doubles and log nothing
+above info); S3's volume and battery e2e tests rely on the Audio double's defaults and the battery
+file of fakehw.py, which AudioDouble and PowerDouble keep.
+
+Docs that change in phase 7: deck.md (the pairing agent through bluetoothctl, the Wi-Fi details
+through nmcli, "Scanning" from a request until results), 07 §6 (the S5 service rows: Network's
+nmcli paths, Bt's agent, Ddc), probes.md P-13.
+
+Checked: `grep -rn 'TODO(phase)' shell` lists the markers above; `tests/lint.sh` 0 warnings.
