@@ -1,4 +1,4 @@
-"""The `aptus` command: msg, doctor, logs, theme, lease, dev, version (07-architecture §2)."""
+"""The `aptus` command: msg, doctor, logs, theme, lease, lid, dev, version (07-architecture §2)."""
 from __future__ import annotations
 
 import argparse
@@ -29,6 +29,8 @@ def parser() -> argparse.ArgumentParser:
                        ("lease", "take, update, release, recover, status (aptus-lease)")):
         x = sub.add_parser(name, help=text)
         x.add_argument("args", nargs=argparse.REMAINDER)
+    ld = sub.add_parser("lid", help="the lid inhibitor unit: aptus lid status|start|stop")
+    ld.add_argument("action", choices=("status", "start", "stop"))
     dv = sub.add_parser("dev", help="live reload of the shell: aptus dev [on|off]")
     dv.add_argument("state", nargs="?", choices=("on", "off"))
     sub.add_parser("version", help="print the version")
@@ -144,6 +146,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "lease":
         from .lease import cli as lease_cli
         return lease_cli.main(args.args)
+    if args.command == "lid":
+        from . import lid
+        return lid.main([args.action])
     if args.command == "dev":
         if args.state is None:
             print("dev mode " + ("on" if paths.get().dev_flag.exists() else "off"))
