@@ -59,71 +59,179 @@ var STATE_OF = { Connected: "connected", Connecting: "connecting", Disconnecting
                  Disconnected: "disconnected", Unknown: "disconnected" }
 
 // The Wi-Fi record of a module-shaped network.
-function wifiRecord(network, enums) { throw new Error("not implemented") }
+function wifiRecord(network, enums) {
+    return {
+        ssid: String(network.name || ""),
+        strength: Math.max(0, Math.min(100, Math.round((Number(network.signalStrength) || 0) * 100))),
+        security: securityOf(network.security, enums),
+        known: network.known === true,
+        connected: network.connected === true,
+        state: STATE_OF[enumName(enums.state, network.state)] || "disconnected"
+    }
+}
 // The records of a device's networks: one per SSID (connected, else strongest), hidden SSIDs ("")
 // left out, sorted by strength.
-function records(networks, enums) { throw new Error("not implemented") }
+function records(networks, enums) {
+    var bySsid = {}, out = []
+    for (var i = 0; i < networks.length; i++) {
+        var r = wifiRecord(networks[i], enums)
+        if (r.ssid === "") continue
+        var had = bySsid[r.ssid]
+        if (had === undefined) { bySsid[r.ssid] = out.length; out.push(r); continue }
+        var o = out[had]
+        if ((r.connected && !o.connected) || (r.connected === o.connected && r.strength > o.strength)) {
+            r.known = r.known || o.known
+            out[had] = r
+        } else {
+            o.known = o.known || r.known
+        }
+    }
+    out.sort(function (a, b) { return b.strength - a.strength || (a.ssid < b.ssid ? -1 : a.ssid > b.ssid ? 1 : 0) })
+    return out
+}
 // The name in an enum map of a value ("" when not found).
-function enumName(map, value) { throw new Error("not implemented") }
+function enumName(map, value) {
+    if (!map) return ""
+    for (var k in map) if (map[k] === value) return k
+    return ""
+}
 // Security of a WifiSecurityType value; its class.
-function securityOf(value, enums) { throw new Error("not implemented") }
+function securityOf(value, enums) { return SECURITY_OF[enumName(enums.security, value)] || "unknown" }
 function securityClass(security) {
     invariant(security in SECURITY_CLASS, "unknown security " + security)
-    throw new Error("not implemented")
+    return SECURITY_CLASS[security]
 }
 // The failure reason of a ConnectionFailReason value; its text.
-function reasonOf(value, enums) { throw new Error("not implemented") }
+function reasonOf(value, enums) { return REASON_OF[enumName(enums.reason, value)] || "unknown" }
 function failureText(reason) {
     invariant(reason in FAILURE_TEXT, "unknown failure reason " + reason)
-    throw new Error("not implemented")
+    return FAILURE_TEXT[reason]
 }
 // "full" | "limited" | "portal" | "none" | "unknown" of a NetworkConnectivity value.
-function connectivityOf(value, enums) { throw new Error("not implemented") }
+function connectivityOf(value, enums) {
+    var name = enumName(enums.connectivity, value)
+    return name === "" ? "unknown" : name.toLowerCase()
+}
+// The UTF-8 length of a text (an SSID is at most 32 bytes).
+function utf8Length(text) {
+    var n = 0
+    for (var i = 0; i < text.length; i++) {
+        var c = text.charCodeAt(i)
+        if (c < 0x80) n += 1
+        else if (c < 0x800) n += 2
+        else if (c >= 0xd800 && c <= 0xdbff) { n += 4; i++ }
+        else n += 3
+    }
+    return n
+}
 // An attempt starting now; the same attempt failed with a reason.
 function attempt(ssid, hidden, wasKnown, now) {
-    invariant(typeof ssid === "string" && ssid !== "" && ssid.length <= 32, "not an SSID: " + ssid)
+    invariant(typeof ssid === "string" && ssid !== "" && utf8Length(ssid) <= 32, "not an SSID: " + ssid)
     invariant(now > 0, "no time")
-    throw new Error("not implemented")
+    return { ssid: ssid, phase: "connecting", error: "", reason: "", hidden: hidden === true, startedAt: now,
+             wasKnown: wasKnown === true }
 }
 function failed(current, reason) {
     invariant(current !== null && typeof current === "object", "no attempt to fail")
     invariant(reason in FAILURE_TEXT, "unknown failure reason " + reason)
-    throw new Error("not implemented")
+    return { ssid: current.ssid, phase: "failed", error: FAILURE_TEXT[reason], reason: reason, hidden: current.hidden,
+             startedAt: current.startedAt, wasKnown: current.wasKnown }
 }
 // One nmcli terse line split at unescaped ":" (nmcli -t escapes ":" and "\").
-function splitTerse(line) { throw new Error("not implemented") }
+function splitTerse(line) {
+    var out = [], cur = ""
+    for (var i = 0; i < line.length; i++) {
+        var ch = line[i]
+        if (ch === "\\" && i + 1 < line.length) { cur += line[++i]; continue }
+        if (ch === ":") { out.push(cur); cur = ""; continue }
+        cur += ch
+    }
+    out.push(cur)
+    return out
+}
 // The Wi-Fi device's IPv4 address: arguments and the parser of their output.
-function detailsArgs() { throw new Error("not implemented") }
-function parseDetails(text) { throw new Error("not implemented") }
+function detailsArgs() { return ["-t", "-f", "GENERAL.TYPE,GENERAL.CONNECTION,IP4.ADDRESS", "device", "show"] }
+// { connection, ip } of the first Wi-Fi device with a connection ({ "", "" } when none).
+function parseDetails(text) {
+    var blocks = String(text).split(/\n\s*\n/)
+    for (var i = 0; i < blocks.length; i++) {
+        var f = {}, lines = blocks[i].split("\n")
+        for (var j = 0; j < lines.length; j++) {
+            var at = lines[j].indexOf(":")
+            if (at < 0) continue
+            var key = lines[j].slice(0, at)
+            if (!(key in f)) f[key] = lines[j].slice(at + 1)
+        }
+        if (f["GENERAL.TYPE"] === "wifi" && (f["GENERAL.CONNECTION"] || "") !== "")
+            return { connection: f["GENERAL.CONNECTION"], ip: f["IP4.ADDRESS[1]"] || "" }
+    }
+    return { connection: "", ip: "" }
+}
 // The connected access point's rate (no new scan).
-function rateArgs() { throw new Error("not implemented") }
-function parseRate(text) { throw new Error("not implemented") }
+function rateArgs() { return ["-t", "-f", "IN-USE,SSID,RATE", "device", "wifi", "list", "--rescan", "no"] }
+function parseRate(text) {
+    var lines = String(text).split("\n")
+    for (var i = 0; i < lines.length; i++) {
+        var f = splitTerse(lines[i])
+        if (f.length >= 3 && f[0] === "*") return f[f.length - 1]
+    }
+    return ""
+}
 // The active Wi-Fi connection's name, then its saved password (-s shows secrets).
-function activeArgs() { throw new Error("not implemented") }
-function parseActiveWifi(text) { throw new Error("not implemented") }
+function activeArgs() { return ["-t", "-f", "NAME,TYPE", "connection", "show", "--active"] }
+function parseActiveWifi(text) {
+    var lines = String(text).split("\n")
+    for (var i = 0; i < lines.length; i++) {
+        var f = splitTerse(lines[i])
+        if (f.length >= 2 && f[f.length - 1] === "802-11-wireless") return f.slice(0, -1).join(":")
+    }
+    return ""
+}
 function pskArgs(connection) {
     invariant(typeof connection === "string" && connection !== "", "no connection name")
-    throw new Error("not implemented")
+    return ["-s", "-g", "802-11-wireless-security.psk", "connection", "show", "id", connection]
 }
 // VPN and WireGuard connections: list, up, down.
-function vpnListArgs() { throw new Error("not implemented") }
-function parseVpns(text) { throw new Error("not implemented") }
+function vpnListArgs() { return ["-t", "-f", "NAME,TYPE,ACTIVE", "connection", "show"] }
+function parseVpns(text) {
+    var out = [], lines = String(text).split("\n")
+    for (var i = 0; i < lines.length; i++) {
+        var f = splitTerse(lines[i])
+        if (f.length < 3) continue
+        var type = f[f.length - 2]
+        if (type !== "vpn" && type !== "wireguard") continue
+        out.push({ name: f.slice(0, -2).join(":"), type: type, active: f[f.length - 1] === "yes" })
+    }
+    out.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0 })
+    return out
+}
 function vpnUpArgs(name) {
     invariant(typeof name === "string" && name !== "", "no VPN name")
-    throw new Error("not implemented")
+    return ["connection", "up", "id", name]
 }
 function vpnDownArgs(name) {
     invariant(typeof name === "string" && name !== "", "no VPN name")
-    throw new Error("not implemented")
+    return ["connection", "down", "id", name]
 }
-// A hidden network's connect (password "" for an open one).
+// A hidden network's connect (password "" for an open one). The password is an argument of nmcli
+// (visible to this user's processes for the moment nmcli runs; hidden networks only: the module
+// connects every other network over D-Bus).
 function hiddenArgs(ssid, password) {
-    invariant(typeof ssid === "string" && ssid !== "" && ssid.length <= 32, "not an SSID: " + ssid)
+    invariant(typeof ssid === "string" && ssid !== "" && utf8Length(ssid) <= 32, "not an SSID: " + ssid)
     invariant(typeof password === "string" && password.indexOf("\n") < 0, "a password with a newline")
-    throw new Error("not implemented")
+    var args = ["--wait", "40", "device", "wifi", "connect", ssid]
+    if (password !== "") args.push("password", password)
+    args.push("hidden", "yes")
+    return args
 }
 // The failure reason in an nmcli error text.
-function nmcliReason(stderr) { throw new Error("not implemented") }
+function nmcliReason(stderr) {
+    var t = String(stderr)
+    if (/[Ss]ecrets were required|802-1x|psk: property is invalid|[Pp]assword/.test(t)) return "secrets"
+    if (/[Tt]imeout|timed out/.test(t)) return "timeout"
+    if (/No network with SSID|not found/.test(t)) return "lost"
+    return "failed"
+}
 
 // Invariants (phase 6): they throw "network invariant: …".
 function invariant(cond, message) { if (!cond) throw new Error("network invariant: " + message) }

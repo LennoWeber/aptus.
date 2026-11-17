@@ -65,45 +65,126 @@ var EVENT_KINDS = ["attempting", "confirm", "pin", "passkey", "display", "author
 var ADDRESS = /^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$/
 
 // The device record of a module-shaped device.
-function deviceRecord(device, enums) { throw new Error("not implemented") }
+function deviceRecord(device, enums) {
+    var connected = device.connected === true
+    var state = STATE_OF[enumName(enums.state, device.state)] || (connected ? "connected" : "disconnected")
+    var icon = String(device.icon || "")
+    return {
+        address: String(device.address || ""),
+        name: String(device.name || device.deviceName || device.address || ""),
+        icon: icon,
+        glyph: glyphOf(icon),
+        paired: device.paired === true || device.bonded === true,
+        trusted: device.trusted === true,
+        connected: connected,
+        state: state,
+        bluezPairing: device.pairing === true,
+        battery: device.batteryAvailable ? Math.round(Number(device.battery) * 100) : -1,
+        blocked: device.blocked === true
+    }
+}
 // Records of the adapter's devices, sorted by name (blocked ones left out).
-function records(devices, enums) { throw new Error("not implemented") }
+function records(devices, enums) {
+    var out = []
+    for (var i = 0; i < devices.length; i++) {
+        var r = deviceRecord(devices[i], enums)
+        if (!r.blocked && validAddress(r.address)) out.push(r)
+    }
+    out.sort(function (a, b) {
+        var x = a.name.toLowerCase(), y = b.name.toLowerCase()
+        return x < y ? -1 : x > y ? 1 : (a.address < b.address ? -1 : 1)
+    })
+    return out
+}
+// The name of a value in an enum map ("" when not found).
+function enumName(map, value) {
+    if (!map) return ""
+    for (var k in map) if (map[k] === value) return k
+    return ""
+}
 // The glyph of a BlueZ icon name.
-function glyphOf(icon) { throw new Error("not implemented") }
+function glyphOf(icon) { return GLYPHS[icon] || "bluetooth" }
 // The adapter state of a BluetoothAdapterState value.
-function adapterStateOf(value, enums) { throw new Error("not implemented") }
-// bluetoothctl's output without its colour codes and carriage returns.
-function clean(text) { throw new Error("not implemented") }
-// Agent events in `buffer` (cleaned): { events, rest }.
-function parseAgent(buffer) { throw new Error("not implemented") }
+function adapterStateOf(value, enums) { return ADAPTER_OF[enumName(enums.adapter, value)] || "off" }
+// bluetoothctl's output without its colour codes, readline markers and carriage returns.
+function clean(text) {
+    return String(text).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/[\x01\x02\r]/g, "")
+}
+// The prompts that end without a newline (a question waiting for its answer).
+var OPEN_PROMPTS = ["confirm", "authorize", "pin", "passkey"]
+// The first event of one line, or null.
+function lineEvent(line) {
+    for (var i = 0; i < PROMPTS.length; i++) {
+        var m = PROMPTS[i].re.exec(line)
+        if (!m) continue
+        var kind = PROMPTS[i].kind
+        return { kind: kind, passkey: (kind === "confirm" || kind === "display") ? pad6(m[1]) : "",
+                 error: kind === "failed" ? String(m[1] || "").trim() : "" }
+    }
+    return null
+}
+function pad6(digits) { var s = String(digits); while (s.length < 6) s = "0" + s; return s }
+// Agent events in `buffer` (cleaned): { events, rest }. Complete lines are read; the unfinished
+// last line is kept as `rest` unless it is a question (a prompt without a newline).
+function parseAgent(buffer) {
+    var text = clean(buffer), events = [], lines = text.split("\n"), rest = lines.pop()
+    for (var i = 0; i < lines.length; i++) {
+        var e = lineEvent(lines[i])
+        if (e) events.push(e)
+    }
+    var open = lineEvent(rest)
+    if (open && OPEN_PROMPTS.indexOf(open.kind) >= 0 && /[:)]\s*$/.test(rest)) {
+        events.push(open)
+        rest = ""
+    }
+    return { events: events, rest: rest }
+}
+// BlueZ errors → the row's text.
+function errorText(error) {
+    if (/AuthenticationCanceled|AuthenticationRejected/.test(error)) return "Pairing cancelled"
+    if (/ConnectionAttemptFailed|Page Timeout|NotReady|InProgress/.test(error)) return "Device not reachable"
+    return "Pairing failed"
+}
 // A pairing after an agent event (null event: just started).
 function step(pairing, event) {
     invariant(pairing === null || PHASES.indexOf(pairing.phase) >= 0, "unknown pairing phase")
     invariant(event === null || EVENT_KINDS.indexOf(event.kind) >= 0, "unknown agent event")
-    throw new Error("not implemented")
+    if (pairing === null || event === null) return pairing
+    var p = { address: pairing.address, phase: pairing.phase, passkey: pairing.passkey, error: pairing.error }
+    switch (event.kind) {
+    case "attempting": if (p.phase === "starting") p.phase = "pairing"; break
+    case "confirm": p.phase = "confirm"; p.passkey = event.passkey; break
+    case "display": p.phase = "display"; p.passkey = event.passkey; break
+    case "authorize": case "pin": case "passkey": p.phase = event.kind; break
+    case "success": p.phase = "done"; p.error = ""; break
+    case "failed": p.phase = "failed"; p.error = errorText(event.error); break
+    case "unavailable": p.phase = "failed"; p.error = "Device not available"; break
+    }
+    return p
 }
-// The lines that start a pairing, the answers, and the lines after a success.
+// The lines that start a pairing, the answers, and the lines after a success (the connect goes
+// through the module afterwards: bluetoothctl quits at once).
 function startLines(address) {
     invariant(ADDRESS.test(address), "not a BlueZ address: " + address)
-    throw new Error("not implemented")
+    return ["default-agent", "pair " + address]
 }
 function answerLine(yes) {
     invariant(typeof yes === "boolean", "the answer is not a bool")
-    throw new Error("not implemented")
+    return yes ? "yes" : "no"
 }
 // The line answering a PIN ("pin": up to 16 letters and digits) or passkey ("passkey": 0..999999)
 // prompt: nothing else ever reaches bluetoothctl's stdin from the row's field.
 function pinLine(pin, kind) {
     invariant(kind === "pin" || kind === "passkey", "not a PIN prompt: " + kind)
     invariant(kind === "pin" ? /^[0-9A-Za-z]{1,16}$/.test(pin) : /^[0-9]{1,6}$/.test(pin) && Number(pin) <= 999999, "not a valid " + kind)
-    throw new Error("not implemented")
+    return pin
 }
 function afterPairLines(address) {
     invariant(ADDRESS.test(address), "not a BlueZ address: " + address)
-    throw new Error("not implemented")
+    return ["trust " + address, "quit"]
 }
 // A BlueZ address (six hex pairs).
-function validAddress(address) { throw new Error("not implemented") }
+function validAddress(address) { return typeof address === "string" && ADDRESS.test(address) }
 
 // Invariants (phase 6): they throw "bluetooth invariant: …".
 function invariant(cond, message) { if (!cond) throw new Error("bluetooth invariant: " + message) }
