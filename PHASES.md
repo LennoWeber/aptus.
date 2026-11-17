@@ -3960,3 +3960,38 @@ through nmcli, "Scanning" from a request until results), 07 §6 (the S5 service 
 nmcli paths, Bt's agent, Ddc), probes.md P-13.
 
 Checked: `grep -rn 'TODO(phase)' shell` lists the markers above; `tests/lint.sh` 0 warnings.
+
+### Phase 5 · probe (2026-11-17)
+
+**Done** (a throw-away Quickshell config and driver in the session scratchpad, run in a nested
+Hyprland of `tests/e2e/nested.py`; read-only against the laptop; deleted with the scratchpad):
+- P-13 read-only: the Networking and Bluetooth singletons fill ~30 ms after the first access
+  (empty and "off" before); one WifiNetwork per SSID; with the scanner off only the current
+  network is listed; `toString` of the enums gives display texts, so the maps go by value. The
+  enum names of network.js and bluetooth.js match the 0.3.2 qmltypes. Results and Lenno's manual
+  steps (a wrong, then the right password; details, Share, Forget) in design/probes.md.
+- hyprsunset in the nested session: `hyprctl -i <nested> hyprsunset temperature N` / `identity`
+  answer `ok`; the socket lives in the nested instance's runtime dir; without arguments
+  hyprsunset starts at 6000 K (aptus-sunset uses `-i`); the temperature query keeps answering the
+  last value after `identity`, so the service tracks what it sent and uses the query only for
+  availability (a number: available; "Couldn't connect …": not).
+- `SplitParser { splitMarker: "" }` delivers a prompt without a newline at once, and
+  `Process.write` answers it on stdin: the bluetoothctl agent works as planned.
+- Read-only formats for the parsers: `nmcli` device show / wifi list (the in-use AP marked `*`,
+  an SSID once per AP) / the saved PSK readable without a prompt (only its length looked at);
+  `ddcutil detect --brief` (here only the laptop panel, as an "Invalid display" block, which is
+  skipped; detect takes seconds: only when the Display page opens); `busctl --system call
+  org.freedesktop.DBus … NameHasOwner s <name>` → `b true` for both profile daemon names;
+  `pw-dump` devices carry `EnumProfile` ({ index, name, description (localised), available
+  "yes"/"no"/"unknown", priority }) and `Profile` (the current index), nodes link to them by
+  `device.id`, with `device.form-factor`, `device.bus`, `device.icon-name`; `wpctl set-profile
+  ID INDEX`; UPower's battery has `energyCapacity`, `changeRate`, `healthPercentage`,
+  `nativePath` (BAT0), and the cycle count is only in sysfs (`cycle_count`, 112 here).
+
+**Gaps filled.** `NetworkBackend.ready`/`BtBackend.ready` say what "ready" waits for (the fill
+after first access). The Keep awake tile follows S6's coordination note: it calls
+`Idle.setKeepAwake(!Idle.keepAwake)` and shows `Idle.keepAwake` (S6 builds the inhibitor in the
+Idle service; the Deck has none of its own; deck.js's tile input says so).
+
+**Path:** no fallback needed. The Wi-Fi failure reasons stay to be confirmed by Lenno's P-13
+steps (a reason other than "Wrong password" for a wrong key would move that mapping).

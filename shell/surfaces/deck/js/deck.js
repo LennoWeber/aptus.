@@ -16,7 +16,8 @@
 //     dnd: { available, on, until: "" | "HH:mm" },
 //     nightlight: { available, active, temperature, schedule: "off" | "sunset" | "custom",
 //                   from: "" | "HH:mm" (the next scheduled start while off) },
-//     awake: { on },
+//     awake: { on } (Idle.keepAwake; the tile calls Idle.setKeepAwake(!on), S6's service: the idle
+//            timers stop and logind gets an idle inhibitor there; the Deck has no inhibitor of its own),
 //     focus: { available, running, paused, minutesLeft },
 //     power: { available (the profiles daemon runs), profile: "power-saver" | "balanced" | "performance" } }
 //

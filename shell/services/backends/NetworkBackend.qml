@@ -9,7 +9,11 @@ QtObject {
     id: root
 
     // ── The interface (NetworkDouble has the same) ──
-    // NetworkManager answers.
+    // NetworkManager answers and the module has filled in: on first access the singleton says
+    // Wi-Fi off, hardware off, no devices, and the real state follows ~30 ms later (probe P-13).
+    // Ready once a device is there (a machine without any stays not ready: no Wi-Fi tile state).
+    // The bar starts the service at shell start, so the Deck never shows the empty first state;
+    // S3's `_started` grace keeps the events quiet.
     readonly property bool ready: false
     readonly property bool hasWifi: false
     readonly property bool wifiEnabled: false

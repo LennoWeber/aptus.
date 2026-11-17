@@ -9,7 +9,8 @@ QtObject {
     id: root
 
     // ── The interface (BtDouble has the same) ──
-    // An adapter exists.
+    // An adapter exists (as Networking, the adapters arrive ~30 ms after the first access, probe
+    // P-13; without one the tile goes, deck.md §11).
     readonly property bool ready: false
     readonly property bool enabled: false
     // bluetooth.js adapter state

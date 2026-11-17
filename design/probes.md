@@ -403,3 +403,73 @@ S7 phase 7 (2026-11-16, `tests/e2e/test_s7_zbudgets.py`, 4 windows, warm opens):
 
 **Path:** no fallback needed for terminals. If Zen or Electron drops pastes: raise
 `pasteFocusWaitMs`, else the fallback of 11-roadmap (copy only, event "Copied — Ctrl+V to paste").
+
+## P-13 · `Quickshell.Networking` for the Deck's Wi-Fi — **read-only half passes; connect and failure reasons are Lenno's** (2026-11-17, nested, S5)
+
+- A throw-away Quickshell config in the nested session read the module (nothing written, no scan
+  started). The singleton fills **asynchronously**: on first access `backend` is NetworkManager
+  but `wifiEnabled` and `wifiHardwareEnabled` are false and `devices` is empty; 3 ms later
+  `wifiEnabled` turns true, by 29 ms the devices are there (Bluetooth's adapter too): the Wi-Fi
+  device `wlp82s0` (type Wifi, `connected`, state Connected, `scannerEnabled` false) and the
+  unplugged wired device (state Unknown), connectivity Full, `canCheckConnectivity` true.
+  **Consequence:** the backend's `ready` waits for a device; the bar starts the service at shell
+  start, so the Deck never shows the empty first state; the "Wi-Fi off" event already waits for
+  S3's `_started`.
+- With the scanner off the device lists only the network it is connected to (one record, its
+  `nmSettings` holding the saved profile): the Wi-Fi page turns the scanner on while it is open
+  (deck.md §8), the main view never does.
+- One record per SSID (the two APs of the same SSID that `nmcli device wifi list` shows are one
+  WifiNetwork). `security` of a WPA2 network is `WifiSecurityType.Wpa2Psk`; the types'
+  `toString` gives display texts ("WPA2", "Full internet connectivity"), so network.js maps the
+  enum **values** through a name → value map built from the types, never `toString`.
+- The enums of 0.3.2 (qmltypes): WifiSecurityType Wpa3SuiteB192, Sae, Wpa2Eap, Wpa2Psk, WpaEap,
+  WpaPsk, StaticWep, DynamicWep, Leap, Owe, Open, Unknown; ConnectionState Unknown, Connecting,
+  Connected, Disconnecting, Disconnected; ConnectionFailReason Unknown, NoSecrets,
+  WifiClientDisconnected, WifiClientFailed, WifiAuthTimeout, WifiNetworkLost; methods
+  `connect()`, `connectWithPsk(psk)`, `disconnect()`, `forget()`, signal
+  `connectionFailed(reason)`; `WifiDevice.scannerEnabled` (no "scan running" property).
+- nmcli covers what the module lacks, read-only checked: `nmcli -t -f
+  GENERAL.TYPE,GENERAL.CONNECTION,IP4.ADDRESS device show` (blocks per device, `IP4.ADDRESS[1]`);
+  `nmcli -t -f IN-USE,SSID,RATE device wifi list --rescan no` (the in-use AP marked `*`, rate
+  "1170 Mbit/s"; the same SSID can appear once per AP); `nmcli -s -g
+  802-11-wireless-security.psk connection show id <name>` returns the saved PSK of a
+  user-visible profile without a prompt (only its length was looked at); `connection show`
+  types are `802-11-wireless`, `vpn`, `wireguard`.
+- Tests: everything else runs against the network double (`NetworkDouble` over
+  `aptus-test-network.json`, the fake nmcli): connect known, open, secured with the right and a
+  wrong password, timeout, hidden, forget, share, VPN up/down, hard block, no Wi-Fi device.
+- **Lenno's manual steps** (in an aptus session; they change real Wi-Fi state, so no test does
+  them): 1. Deck → Wi-Fi page; a secured network that is not saved (a phone hotspot with a known
+  password works): click it, type a **wrong** password, Enter. Expected: "Connecting…", then
+  "Wrong password" within ~30 s, the field kept, and `nmcli connection show` lists **no** new
+  profile for it (the service forgets it). Send `aptus logs | grep service.network` if the text
+  says anything else: the log names the module's reason. 2. Type the **right** password, Enter.
+  Expected: "Connected", the row moves to the top, the bar's network item follows. 3. Expand the
+  current network: IP and speed shown; Share shows a QR code a phone camera joins with.
+  4. Forget it (confirm): it leaves the saved list.
+
+**Path:** the module for state, the list, connect and forget; nmcli for details, rate, the
+password of the QR, VPN and hidden networks (deck.md §10 already says so). Fallback (nmcli for
+everything) not needed unless step 1 shows a reason other than "Wrong password".
+
+## hyprsunset inside the nested session — **pass** (2026-11-17, nested, S5)
+
+- `hyprsunset` v0.4.0 started inside the nested session binds `hyprland-ctm-control-v1` v2 of
+  the nested Hyprland and puts its socket into the nested instance's runtime dir; `hyprctl -i
+  <nested> hyprsunset temperature 4000` answers `ok` (4 ms), `identity` answers `ok`; the real
+  session is never reached (every call names the nested signature).
+- Started without arguments it applies **6000 K at once** ("Setting the temperature to 6000K
+  (default)"): aptus-sunset must start it with `-i` (02 §7 step 6 already does).
+- `hyprsunset temperature` (no value) answers the last temperature set, also after `identity`
+  (it still said 4000): the service tracks what it sent itself (`_sent`) and uses the query only
+  as the availability check. Without hyprsunset hyprctl answers "Couldn't connect to
+  …/.hyprsunset.sock. (3)": available is "the answer is a number".
+
+## SplitParser without a marker, and a child's stdin — **pass** (2026-11-17, nested, S5)
+
+- `SplitParser { splitMarker: "" }` emits each chunk as it arrives: a prompt without a newline
+  ("Enter PIN code: ") arrived 0 ms after it was printed, the rest 1.5 s later as its own chunk.
+  The Bluetooth agent's prompts (bluetoothctl prints them without a newline) are read this way and
+  assembled by bluetooth.js `parseAgent`.
+- `Process { stdinEnabled: true }` with `write("yes\n")` from the chunk handler answered a
+  `(yes/no)` prompt; the child read "yes".
