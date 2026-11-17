@@ -242,7 +242,7 @@ code −1 and no output, and the program's late exit is ignored.
 | `Capture` | freeze, crop, save, record, colour | `ScreencopyView`, `grabToImage`, `wf-recorder` unit | on demand |
 | `Wallpaper` | resolution, thumbnails, analysis, rotation | `wallpaper.json`, `FolderListModel` | events |
 | `Theme` | mode, accent, glass, auto schedule, render requests | `Config`, `NightLight` sun times; runs `aptus-theme apply` | on change |
-| `Idle` | dim, lock, screen off, keep awake | `IdleMonitor`, `IdleInhibitor`, `systemd-inhibit` | events |
+| `Idle` | dim, lock, screen off, keep awake | `IdleMonitor`, `systemd-inhibit` | events |
 | `Session` | lock state, PAM, fingerprint, logout path, polkit agent, lid (logind inhibitor) | `WlSessionLock`, `PamContext`, `PolkitAgent`, logind D-Bus | events |
 | `Privacy` | mic, camera, screencast in use | Pipewire nodes, Hyprland `screencast` | events |
 | `Binds` | bind table, descriptions, overrides (`binds.local.lua`), conflicts | `hyprctl binds -j`, `shell/config/known-binds.json` | `config.reloaded` |
