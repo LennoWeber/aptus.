@@ -14,6 +14,13 @@ Singleton {
     // profiles this machine offers ("power-saver", "balanced", "performance")
     property var profiles: []
 
+    // ── S5: the Deck's Power tile, power row and Power page (surfaces/deck.md §3, §6, §8, §11) ──
+    // The profiles daemon (tuned-ppd here) answers on the system bus (power.js PROFILE_BUS_NAMES);
+    // false: the Power tile shows "Unavailable" and is disabled.
+    property bool profilesAvailable: false
+    // Battery details (power.js details).
+    readonly property var details: ({ energyRate: 0, health: -1, cycleCount: -1, state: "unknown" })
+
     // Wave-2 review (the battery toasts' e2e test): under APTUS_TEST the battery is a double, read
     // from the test's file ($APTUS_SYSFS/aptus-test-battery.json, tests/e2e/fakehw.py: { present,
     // percentage, charging, onBattery }), never the laptop's UPower (a real low battery would toast

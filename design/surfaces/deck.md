@@ -13,7 +13,7 @@ area has a page for the details.
                                                                        ╰──┤
                                                    ╭───────────────────────┤ ← cove where it meets the bar
                                                    │ ┌──────┐┌──────┐┌──────┐┌──────┐│
-                                                   │ │ ᯤ    ││ ✱    ││ ◐    ││ ⏾    ││  toggle tiles 88 × 64
+                                                   │ │ ᯤ    ││ ✱    ││ ◐    ││ ⏾    ││  toggle tiles 86 × 64
                                                    │ │Wi-Fi ›│BT   › │Dark  ││DND  ›││  (row 1)
                                                    │ │Home  ││WH-1000│On    ││Off   ││
                                                    │ └──────┘└──────┘└──────┘└──────┘│
@@ -54,8 +54,9 @@ area has a page for the details.
 | Power | profile glyph | "Balanced" | cycle saver → balanced → performance | Power page |
 
 Tile labels are the short forms of the diagram above (Wi-Fi, BT, Dark, DND, Night, Awake, Focus,
-Power): beside the chevron a label has 52 px. Order is fixed by default; `deck.tiles` reorders or
-hides them (8 slots, two rows).
+Power): beside the chevron a label has 50 px. The tiles are 86 wide here, not the 88 of 03 §9: four
+88 px tiles and three 8 px gaps do not fit the 368 px inner width (found in S5; `deck.tileWidth`).
+Order is fixed by default; `deck.tiles` reorders or hides them (8 slots, two rows).
 
 ## 4. Sliders
 

@@ -3706,3 +3706,71 @@ the Deck unloads after its exit and its bulge animates with the frame; screensho
 dark and light (main view, each page, the Wi-Fi password row, a Bluetooth passkey confirm),
 compared with deck.md §2 and §8; budgets (open → first frame, RSS while open); `hyprctl
 configerrors` empty; no shell-log line above info; P-13 in probes.md.
+
+### Phase 2 · structures (2026-11-16 … 2026-11-17)
+
+**Done** (types, properties, signals and record shapes only; nothing wired, nothing built):
+- Record shapes as header comments of the pure-JS libraries: `surfaces/deck/js/deck.js` (tile
+  ids and input, tile record, slider input and record, power row, the main view's rows and
+  focus, section targets, menu rows and action ids, footer ids, geometry), `deck/js/pages.js`
+  (page ids and record, Wi-Fi sections, rows and expansions, VPN rows, Bluetooth sections, rows,
+  pairing view and menu, Sound page with device, stream and profile rows, night-light texts and
+  DDC rows, battery details, idle steppers, a page's keyboard rows), `deck/js/qr.js` (the matrix,
+  the Wi-Fi payload); `services/js/network.js` (Wi-Fi record, security classes, the module-shaped
+  network and its enum map, attempt, failure reasons, details, VPN record, the double's file),
+  `bluetooth.js` (device record, module-shaped device, adapter state, pairing, agent events, the
+  double's file), `sound.js` (device and stream records, module-shaped node, profile, the
+  double's file), `nightlight.js` (settings, sun, plan, override, state), `power.js` (profile
+  ids and entries, battery details, the daemon's bus names, the double's files), `ddc.js`
+  (display record, ddcutil's output).
+- Surface types (`shell/surfaces/deck/`): `Deck` (pages from MonitorState, view, geometry,
+  target height, the main view's records, focus, pulse, media index, M-16/M-17 progress, the
+  pending section, perf-log and DeckState fields, its bulge `topRight`, `busy`, `keys`),
+  `DeckState` (singleton), `DeckMain` (records in, clicks out as signals), `DeckSlider`,
+  `DeckMedia`, `DeckPowerRow`, `DeckFooter`, `PulseWash` (the §9 pulse), `DeckPage` (the base:
+  header, switch, note, keyboard rows, summary), `WifiPage`, `NetworkRow`, `QrCode`,
+  `BluetoothPage`, `DeviceRow`, `SoundPage`, `StreamRow`, `DisplayPage`, `PowerPage`,
+  `StepperRow`; `deck/qmldir` lists them.
+- Services: `Network` (`hasWifi`, `wifiHardwareEnabled`, `scanning`, `attempt`, `details`,
+  `testDouble`, `_b`, `_scanUsers`; the `networks`/`vpns` comments now point at network.js),
+  `Bt` (`adapterState`, `blocked`, `discovering`, `pairing`, `testDouble`, `_b`,
+  `_discoveryUsers`, `_agentBuffer`), `Audio` (`micVolume`, `defaultSinkId`,
+  `defaultSourceId`, `profiles`), `Power` (`profilesAvailable`, `details`), `NightLight`
+  (`available`, `schedule`, `plan`, `override`, the signatures, `_sent`, `_pending`; S0's five
+  members kept for Spotlight), `Ddc` (new: `available`, `displays`, `detecting`, `_pending`).
+- Backends and doubles with one interface each: `services/backends/{Network,Bt,Audio,Power}Backend.qml`
+  (the Quickshell modules; never loaded under APTUS_TEST) and `services/doubles/{Network,Bt,
+  Audio,Power}Double.qml` over `HardwareFile.qml` (a JSON file under `$APTUS_SYSFS` that the test,
+  the double and the test bin's fakes all read and write).
+- `tests/e2e/s5env.py`: the default documents of the double files (six Wi-Fi networks with each
+  security class, two VPNs, a hidden network; five Bluetooth devices: connected, paired, and
+  nearby ones that pair by passkey confirm, PIN and failure; three sinks, a source, streams
+  playing and paused, profiles of the Bluetooth headphones; a battery with details; the profiles
+  daemon; one DDC display).
+- Shared: `609f3e0` `theme/tokens.json` (surfaces.deck: `tileWidth` 86, `pageHeaderHeight`,
+  `qrModule`, `qrQuiet`, `writeThrottleMs`, `wifiConnectMaxMs`, `bluetoothPairMaxMs`,
+  `temperatureStep`); `950849c` `shell/services/qmldir` (Ddc).
+- Spec: deck.md §2 and §3 say 86 × 64 tiles and why (label room 50 px).
+
+**Changes to the plan found while writing.**
+- No QML doubles of the Quickshell modules (mkmock stays as it is): the backends stay thin and
+  build their records through network.js / bluetooth.js / sound.js functions that take
+  module-shaped objects and an enum map, so the mapping is tested in qmltestrunner with plain
+  objects; the service logic runs unchanged against the file doubles in the e2e tests. The
+  planned `tst_s5_backends.qml` is dropped.
+- The doubles' file is the hardware: the double writes its changes back, so a fake tool that
+  edits the same file (bluetoothctl after a pairing, nmcli after a VPN up or a hidden connect)
+  and the double never undo each other. Lists in the pages use ListModels synced by id (bar.js
+  `syncIds`, as the overview) so a rebuilt record list keeps the delegates and their state.
+- Where a status section opens: "power" pulses the power row (the battery lives there),
+  "privacy" the microphone slider; "network", "bluetooth", "dnd" their tiles; "sound" the volume
+  slider.
+- `NightLight.setTemperature` stores `nightLight.temperature` and turns the light on (Spotlight's
+  "Night light 3500" expects to see it); slider writes are throttled (`deck.writeThrottleMs`).
+- An expanded row's Esc is accepted by the Deck's own key handler, so SurfaceManager's ladder
+  (which pops a page before it asks the back handler) needs no change. A shared `rules.js` change
+  is still expected: opening the Deck with `{ section }` while a page shows should return to the
+  main view (today it keeps the page).
+- A Wi-Fi password that fails for a network that was not known leaves a saved profile with the
+  wrong key in NetworkManager; the service forgets that profile after the failure (phase 7, to be
+  confirmed by Lenno's manual P-13 steps).

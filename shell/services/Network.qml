@@ -11,11 +11,31 @@ import "js/status.js" as S
 Singleton {
     id: root
 
-    // the Wi-Fi list (S5): [{ ssid, strength, secure: bool, known: bool, active: bool }]
+    // the Wi-Fi list (S5): Wi-Fi records (services/js/network.js), one per SSID
     property var networks: []
-    // [{ name, active: bool }]
+    // NetworkManager's VPN and WireGuard connections: [{ name, type: "vpn" | "wireguard", active }]
     property var vpns: []
     property bool airplane: false
+
+    // ── S5: the Deck's Wi-Fi page and tile (surfaces/deck.md §3, §8, §11) ──
+    // A Wi-Fi device exists.
+    readonly property bool hasWifi: false
+    // False while the radio is blocked by the hardware switch (an rfkill hard block, §11).
+    readonly property bool wifiHardwareEnabled: true
+    // A scan is running (the page's quiet "Scanning" in its header).
+    readonly property bool scanning: false
+    // The connection attempt in progress or failed last (network.js attempt), or null.
+    property var attempt: null
+    // The current network's details, read when its row expands (network.js details).
+    property var details: ({ ssid: "", ip: "", rate: "", loading: false })
+    // Under APTUS_TEST: the file double (services/doubles/NetworkDouble.qml) instead of
+    // NetworkManager, which a test never touches (S3 read the real one; S5 drives it).
+    readonly property bool testDouble: Paths.test
+    // The backend, chosen once: NetworkBackend (Quickshell.Networking) or the double; both have
+    // the interface of NetworkBackend.qml.
+    readonly property var _b: null
+    // How many pages ask for scans now (setScanning): the scanner runs while it is above 0.
+    property int _scanUsers: 0
 
     // Found by the probe (phase 5):
     // NetworkManager's devices, the Wi-Fi device, a connected wired device and the connected

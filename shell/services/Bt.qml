@@ -11,8 +11,27 @@ import "js/status.js" as S
 Singleton {
     id: root
 
-    // [{ address, name, icon, paired: bool, connected: bool, battery: int (-1 unknown) }]
+    // Device records (services/js/bluetooth.js), the adapter's devices plus nearby ones while
+    // discovering.
     property var devices: []
+
+    // ── S5: the Deck's Bluetooth page and tile (surfaces/deck.md §3, §8, §11) ──
+    // "off" | "on" | "turning-on" | "turning-off" | "blocked" (rfkill)
+    readonly property string adapterState: "off"
+    readonly property bool blocked: false
+    // Discovery runs (only while the page shows, at most deck.bluetoothDiscoveryMaxMs).
+    readonly property bool discovering: false
+    // The pairing in progress (bluetooth.js pairing), or null.
+    property var pairing: null
+    // Under APTUS_TEST: the file double (services/doubles/BtDouble.qml) instead of BlueZ.
+    readonly property bool testDouble: Paths.test
+    // The backend, chosen once: BtBackend (Quickshell.Bluetooth) or the double (BtBackend.qml's
+    // interface).
+    readonly property var _b: null
+    // How many pages ask for discovery now (setDiscovering).
+    property int _discoveryUsers: 0
+    // bluetoothctl's output not yet parsed (a prompt ends without a newline).
+    property string _agentBuffer: ""
 
     // an adapter exists
     readonly property bool available: !!_adapter

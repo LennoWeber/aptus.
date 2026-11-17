@@ -33,11 +33,20 @@ Singleton {
     property string _osdSink: ""
     property string _osdSource: ""
 
-    // [{ id, name, description, isDefault, volume, muted }] (S5 fills the lists)
+    // Device records (services/js/sound.js): outputs and inputs (Spotlight reads id, description)
     property var sinks: []
     property var sources: []
-    // application streams: [{ id, app, icon, volume, muted }]
+    // Stream records (sound.js): application streams playing or recording now
     property var streams: []
+
+    // ── S5: the Deck's sliders and Sound page (surfaces/deck.md §4, §8, §11) ──
+    // default source volume 0..1 (the Deck's microphone slider)
+    readonly property real micVolume: 0
+    // the default devices' node ids (-1 none)
+    readonly property int defaultSinkId: -1
+    readonly property int defaultSourceId: -1
+    // A device's profiles, read when its menu opens (sound.js profile): device id → [profile].
+    property var profiles: ({})
 
     // The volume's maximum in percent: osd.volumeBoostMax with audio.allowBoost, else osd.volumeMax.
     readonly property int _maxPercent: Config.get("audio.allowBoost") ? Tokens.surfaces.osd.volumeBoostMax

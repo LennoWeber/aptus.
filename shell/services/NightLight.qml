@@ -1,6 +1,9 @@
 pragma Singleton
-// NightLight: temperature, schedule, sun times (hyprsunset).
-// Owner: S5. Stub until its stage fills it.
+// NightLight: temperature, schedule, sun times (07 §6, surfaces/deck.md §3, §8 Display).
+// hyprsunset through its IPC (`hyprctl -i <this session's signature> hyprsunset …`; aptus-sunset
+// runs `hyprsunset -i`, 02 §7 step 6); sunrise and sunset from weather.location (core/js/sun.js);
+// a minute tick only while a schedule is on. Schedule logic: services/js/nightlight.js.
+// Owner: S5.
 import QtQuick
 import Quickshell
 import qs.core
@@ -15,6 +18,21 @@ Singleton {
     property var sunrise: null
     // Date of today's sunset
     property var sunset: null
-    function setActive(on: bool): void { Log.info("service.nightlight", "setActive: not available yet"); }
-    function setTemperature(kelvin: int): void { Log.info("service.nightlight", "setTemperature: not available yet"); }
+
+    // hyprsunset answers its IPC (false: the tile is disabled, "Night light needs hyprsunset").
+    property bool available: false
+    // nightLight.schedule: "off" | "sunset" | "custom"
+    readonly property string schedule: "off"
+    // The schedule's plan now (nightlight.js plan): on now, the next change, the next start.
+    property var plan: ({ scheduled: false, next: null, from: null })
+    // The manual override (nightlight.js override), or null.
+    property var override: null
+    // The signature this shell's Hyprland has (the IPC target), and the real session's under the
+    // e2e harness (a test never talks to it).
+    readonly property string _signature: String(Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "")
+    readonly property string _realSignature: String(Quickshell.env("APTUS_REAL_HYPRLAND_SIGNATURE") || "")
+    // The temperature last sent (0 identity, -1 nothing sent yet): a write only on a change.
+    property int _sent: -1
+    // A slider drag's latest temperature, sent at most every deck.writeThrottleMs.
+    property int _pending: -1
 }
