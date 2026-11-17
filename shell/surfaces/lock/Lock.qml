@@ -1,42 +1,37 @@
-// The session lock and the unlock veil (surfaces/session.md §1, M-25), and the idle windows of §2
-// (the external monitors' dim overlay, the Keep awake surface).
-// Owner: S6. Draws from Session.lockPhase and reports back through Session.lockEvent(): the
-// freeze windows exist while capturing, the WlSessionLock is locked from locking through
-// unlocking, the veils exist in unlocking and veil. Nothing here unlocks: only Session's phase does.
+// The session lock and the unlock veil (surfaces/session.md §1, M-25), and the idle dim overlay of
+// §2 on the external monitors.
+// Owner: S6. Draws from Session.lockState and reports back through Session.lockEvent(), one event
+// for all monitors each: the freeze windows exist while capturing, the WlSessionLock (never
+// destroyed: a destroyed lock stays locked for good and Quickshell refuses a second one) is
+// locked from locking through unlocking, the veils exist in unlocking and veil. Nothing here
+// unlocks: only Session's phase does.
 import QtQuick
 import Quickshell
 
 Scope {
     id: root
 
-    // monitor name → the url of its frozen desktop (an ItemGrabResult's url; in memory only), until
-    // Session's freeImages.
+    // monitor name → the url of its frozen desktop (an ItemGrabResult's url; in memory only),
+    // dropped once every lock surface finished its crossfade or the phase is unlocked again.
     property var images: ({})
     // monitor name → the ItemGrabResult behind `images` (kept alive while its url is in use).
     property var _grabs: ({})
-    // The monitors whose veil window swapped its first frame (unlocking).
-    property var _veilsReady: []
-    // The monitors whose lock surface finished the unlock fade (unlocking).
-    property var _contentGone: []
-    // The monitors whose veil finished its fade (veil).
-    property var _veilsDone: []
+    // The monitors that reported, per report kind, until all current screens have:
+    // { captured: [name], contentGone: [name], veilReady: [name], veilDone: [name], settled: [name] }
+    property var _reported: ({})
 
-    // A freeze window grabbed its output: keep the result, report "captured".
+    // A freeze window grabbed its output: keep the result; "captured" once all have.
     function _grabbed(monitor: string, result: var): void { throw new Error("not implemented"); }
-    // A lock surface finished the unlock fade; a veil swapped its first frame; a veil faded out.
-    // Each reports to Session once every current screen has.
-    function _surfaceGone(monitor: string): void { throw new Error("not implemented"); }
-    function _veilReady(monitor: string): void { throw new Error("not implemented"); }
-    function _veilFaded(monitor: string): void { throw new Error("not implemented"); }
-    // Drop the frozen images (Session's freeImages, and every return to unlocked).
+    // A per-monitor report (contentGone, veilReady, veilDone, and "settled": the lock surface
+    // finished its intro crossfade); reports the event to Session once every current screen has.
+    function _report(kind: string, monitor: string): void { throw new Error("not implemented"); }
+    // Drop the frozen images.
     function _freeImages(): void { throw new Error("not implemented"); }
     // The names of the current screens.
     function _screenNames(): var { throw new Error("not implemented"); }
 
-    // TODO(phase): children: Variants of FreezeWindow while Session.lockPhase is "capturing";
-    // WlSessionLock (locked: S.holdsLock(phase); surface: WlSessionLockSurface with LockSurface,
-    // primary = SurfaceManager.activeMonitor; secure/locked changes → Session.lockEvent);
-    // Variants of Veil in unlocking/veil; Variants of DimOverlay while Idle.dimmed on monitors
-    // other than Session.internalMonitor(); a LazyLoader of KeepAwake while Idle.keepAwake;
-    // Connections to Session for freeImages.
+    // TODO(phase): freeze windows (Variants) while capturing; the WlSessionLock (locked =
+    // S.holdsLock), its LockSurface per screen; secure / locked changes → Session.lockEvent.
+    // TODO(phase): veils (Variants) in unlocking and veil; dim overlays while Idle.dimmed on the
+    // monitors other than Session.internalMonitor(); free the images on unlocked.
 }

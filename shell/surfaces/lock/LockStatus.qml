@@ -10,7 +10,6 @@ Item {
     // The monitor this row is on (only the primary monitor shows it).
     property string monitorName: ""
 
-    // TODO(phase): content: "3 notifications" (Notifications.unread, lock.showNotificationCount),
-    // the active player's track with previous / play-pause / next (Media, lock.showMedia),
-    // battery (Power) and network (Network) glyphs with the percentage.
+    // TODO(phase): the count (Notifications.unread), the track with its controls (Media), and the
+    // battery (Power) and network (Network) glyphs.
 }

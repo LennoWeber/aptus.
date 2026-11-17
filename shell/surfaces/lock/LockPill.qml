@@ -14,7 +14,7 @@ Item {
     property bool busy: false
     // PAM said yes: the glyph turns into a check.
     property bool accepted: false
-    // The fingerprint glyph shows (the reader listens).
+    // The fingerprint glyph shows (Session.fingerprint is "verify" or "pam").
     property bool fingerprint: false
     // Session.wrongCount: a change shakes the pill and clears the field.
     property int wrongCount: 0
@@ -29,7 +29,6 @@ Item {
     // Empty the field (after an answer; it keeps the keyboard).
     function clear(): void { throw new Error("not implemented"); }
 
-    // TODO(phase): content: Field (password, placeholder "Password for <user>", sunken, radius
-    // pillRadius) with the end glyph (lock / fingerprint / check); the shake on wrongCount
-    // (catalogue lock.shake × shakeCount over shakeMs) and clear; Enter → submitted.
+    // TODO(phase): a password Field with the end glyph; the shake on wrongCount (catalogue lock
+    // shake × shakeCount over shakeMs) and clear(); Enter → submitted.
 }

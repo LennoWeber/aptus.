@@ -3851,3 +3851,83 @@ phase 7):
 
 **Checked.** `tests/lint.sh` 187 files, 0 warnings.
 
+### Review of phase 2 (2026-11-17)
+
+A fresh general-purpose subagent saw the goal, the phase-2 rules and the diff of 1a0b56f (the first
+run died at the usage limit; rerun after the reset). Its verdict: phase 2 adds no logic; 8 findings
+and nits.
+
+| # | Finding | Decision |
+|---|---|---|
+| 1 | must: "locking" waits for `secure` forever; `fallbackExit` ≠ 0 unspecified | taken: event `secureTimeout` + effect `armSecure` (token `secureTimeoutMs`); a non-zero exit restarts hyprlock up to `FALLBACK_TRIES` (3), then the phase stays "fallback" and logs an error: nothing ever unlocks on a failure |
+| 2 | `StillOpenCard.replying: true` never reaches the Notch (it forwards only a change) | taken: default false, turned on after creation |
+| 3 | sleep: nothing ties `PrepareForSleep` to "release the delay inhibitor once secure"; capture could exceed logind's delay | taken: a sleep request is `instant` (header), `_sleepPending` keeps the inhibitor until secure or fallback |
+| 4 | lid and dpms have no single owner; hotplug with the lid closed not modelled | taken: Session owns the internal monitor while the lid is closed (Idle's screen-on skips it), `_monitorsChanged` for docking/undocking with the lid closed |
+| 5 | faillock singular "(1 minute left …)"; spec still says "10 s" | taken: header handles minute(s), reads "Account locked for N min"; session.md updated in phase 5 |
+| 6 | `pam_fprintd` in system-auth makes PAM wait for the finger; "off" cannot say so | taken: `fingerprint` "pam" (a finger enrolled and pam_fprintd in the stack); the typed password waits in `_pending`; session.md updated in phase 5 |
+| 7 | AuthFlow has no "program"; `polkitRegistered` untestable | taken: Details shows the action id (designed fallback, session.md §6 in phase 5); `testConfig.polkitRegisterFails` |
+| 8 | s6env writes a second format into calls.jsonl | taken: s4env's FAKE template and `calls()` (one `[name, *args]` list) |
+| nits | `frozen` should be `url`; `secure`, `_pamWaiting`, `PolkitPrompt.identity` duplicate state; `captured` aggregated in Session, the rest in Lock; `_pending` lifetime; stray comma; unclear `instant` rule; KeepAwake "hidden" | taken: `url`; the three removed (`flow.selectedIdentity`, `PamContext.responseRequired`, phase "locked"); Lock aggregates every per-monitor report (`lockScreens`, `lockCaptured` gone); `_pending` cleared when sent, by stopAuth and at unlock, never in `summary()`; comma and `instant` rewritten; KeepAwake removed (phase 5) |
+| nit | `Session.fingerprint` string vs `LockPill.fingerprint` bool | rejected: the pill only shows a glyph; Session's three-way mode decides what runs |
+| nit | `loggingOut` = `end.phase !== "idle"` | kept as a binding (marker): Ipc and Shortcuts read a plain name |
+
+### Review of phase 3 (2026-11-17)
+
+The same reviewer, the phase-3 rules and the diff of a96ed77. One rule breach (a data shape changed
+in phase 3), the rest gaps.
+
+| # | Finding | Decision |
+|---|---|---|
+| 1 | must: no `secureTimeout`; `PamContext.error(PamError)` unhandled (StartFailed would leave the pill waiting) | taken: `secureTimeout`, `_pamError(error)`; PamError counts as result "error" |
+| 2 | `stillOpenText` adds `name` to the remaining record (shape change in phase 3) | taken: the end window `{ address, class, title, name }` is in the header; `_endWindows()` builds it |
+| 3 | `act` has no result; the phase after "show" unspecified | taken: event `acted { ok }`, effect `failed` (a toast); after show and cancel the end is idle |
+| 4 | Esc owned twice (`back()` and sheetStep's "Escape") | taken: Esc reaches the sheet only through `back()`, which feeds the "Escape" input; "close" is back()'s false |
+| 5 | missing fakes and switches (aptus, aptus-session, fprintd-verify's result, hyprlock's exit, polkit registration, a window that refuses to close) | taken: all in `FAKE_TOOLS` / `S6World` / `refusing_window` (kitty with `confirm_os_window_close=1`) |
+| 6 | `prepare()` cannot work with the started session fixture | taken: `build(home)` before `Nested.start` as s4env; `world()` is a module fixture's context manager |
+| 7 | no signature for the registration toast and monitor hotplug | taken: `_polkitRegistration`, `_monitorsChanged` |
+| nits | `_act` incl. suspend vs END_ACTIONS; tile fields and functions share names; result strings undocumented; dimTarget's floor; §3 → §5 | taken: SessionSheet's `_act` → `_run`; fields `counting`/`verb`, functions `countdownText`/`countdownLine`; `PAM_RESULTS` + header; the floor is 05 §6's 1 %; fixed |
+| nit | tokens `fingerprintTries`, `captureMaxWaitMs` do not exist yet | rejected: planned shared token additions (phase 4 table), written in phase 7 |
+| nit | helper duplicates (`_tool`, `shot`, `type_password`, `shell_pid`) | taken: `shot` gone (s7win.shot), `type_password` uses s7win.type_text; `shell_pid` stays as a filter over `test_processes` (the qs among them); `Session.tool` public (Idle needs it); moving it into Paths rejected (a shared file for a two-line helper) |
+| nit | `lockEvent` vs `_applyLock`; signals declared in phase 3 | rejected: `lockEvent` is Lock's entry point, `_applyLock` the internal one; signals are interface (borderline, kept) |
+
+### Review of phase 4 (2026-11-17)
+
+A fresh subagent, the phase-4 rules and the diff of 6bb7c3a. 14 findings.
+
+| # | Finding | Decision |
+|---|---|---|
+| 1 | must: 14 markers longer than two lines | taken: split; now 30 markers, none longer than two lines; the details live in the file headers and the phase-4 log |
+| 2 | must: Lock needs a signal to drop the frozen images | taken differently: Lock drops them itself when every surface reports `settled` (intro crossfade done) or the phase is unlocked; no effect, no signal |
+| 3 | must: `secureTimeoutMs` without event or timer | taken (review 2 #1) |
+| 4 | must: a polkit request must be cancelled on every close, not only Esc | taken: `Session._polkitClosed` on SurfaceManager's `surfaceClosed` for polkit, unless the prompt moved to another monitor |
+| 5 | the OSD is refused while an interactive mode or the overview stays open under the lock (rules.js `blocksPassive`) | taken: shared change in `rules.js` `post` (an OSD is not refused for a blocking surface while locked); the lock surface draws the newest OSD of its monitor's passive list and dismisses it |
+| 6 | a running hyprlock (the supervisor's) is not detected; its unlock leaves the marker | taken: `_startFallback` asks `pgrep -x hyprlock` first and waits for that one; shared change point `bin/aptus-supervise` removes the marker after its hyprlock exits 0 |
+| 7 | `canLock` false in fallback makes the bind start a second hyprlock | taken: `canLock` true in every phase |
+| 8 | the end's "surfaces" phase can hit P-09 (overview captures while windows close; settings window) | taken: closeSurfaces closes every notch mode, Deck, overview and the settings window; `surfacesClosed` comes after SurfaceManager reports them closed plus one frame |
+| 9 | the recording stop is not awaited | rejected for S6: Capture is S9's stub (synchronous `stop()`); open item for S9 (a `saved` signal the lock waits for, bounded) |
+| 10 | no doctor check names another polkit agent (spec §6) | taken: shared change point `lib/aptus/doctor` (running polkit agents other than the shell) |
+| 11 | the marker is read twice, the first lock has no flag | taken: `_lockedOnce`; Session's own FileView decides `instant`, shell.qml's start check only calls `lock()` |
+| 12 | `replying` default contradicts its marker | taken (review 2 #2) |
+| 13 | Idle cannot use the private `_tool` | taken: `Session.tool` |
+| 14 | Ipc's `canPower` checks become dead code | taken: part of the Ipc shared commit in phase 7 |
+
+### Review fixes (2026-11-17)
+
+**What.** Applied under the rules of their phases (shapes, signatures, markers; no behaviour):
+`session.js` header rewritten (lock state with `contentGone`, `veilReady`, `fallbackTries`; events
+`secureTimeout`; effects `armSecure`, no `freeImages`; PAM lines collected per attempt, PamError;
+idle without an inhibitor surface; end window, `acted`, `failed`; sheet inputs and Esc), new
+constants `FALLBACK_TRIES`, `PAM_RESULTS`, functions `pamSummary`, `countdownText`,
+`countdownLine`; Session (`lockState`, `_lockedOnce`, `_pamLines`, `_sleepPending`; removed
+`lockScreens`, `lockCaptured`, `secure`, `_pamWaiting`; signatures `_pamError`, `_fallbackCheck`,
+`_monitorsChanged`, `dpms` public, `_endWindows`, `tool` public, `_polkitClosed`,
+`_polkitRegistration`); Idle (Keep awake stops the timers itself); Lock (`_reported`, `_report`;
+signal `settled` on LockSurface); `frozen` as `url`; `KeepAwake.qml` removed; SessionSheet
+(`_run`, Esc only through `back()`); StillOpenCard `replying: false`; PolkitPrompt without
+`identity`; `s6env.py` on s4env's call format with the new switches and `refusing_window`. New
+shared change points for phase 7: `shell/core/js/rules.js` (OSD while locked), `bin/aptus-supervise`
+(marker after hyprlock), `lib/aptus/doctor` (other polkit agent), the Ipc `canPower` cleanup.
+
+**Checked.** `tests/lint.sh`: 186 files, 0 warnings (KeepAwake gone); no stale name of the old
+signatures in the code (`grep`).
+

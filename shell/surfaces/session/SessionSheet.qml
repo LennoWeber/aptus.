@@ -18,15 +18,14 @@ NotchMode {
     // "Up 3 h 12 min" (from /proc/uptime, read when the sheet opens).
     property string uptime: ""
 
-    // Esc: cancels an armed countdown (true), else lets the sheet close.
+    // Esc (SurfaceManager's ladder, the only way Esc reaches the sheet): the "Escape" input
+    // through _step; true while it cancelled a countdown, false to let the sheet close.
     function back(): bool { throw new Error("not implemented"); }
-    // One key, click or the countdown's end through session.js sheetStep; runs its act.
-    function _step(event: var): void { throw new Error("not implemented"); }
-    // Run an act: close the sheet, then lock / suspend / start the graceful end.
-    function _act(act: string): void { throw new Error("not implemented"); }
+    // One input through session.js sheetStep; runs its act (Esc's "close" is back()'s answer).
+    function _step(input: var): void { throw new Error("not implemented"); }
+    // Run a tile's action: close the sheet, then Session.lock / suspend / the graceful end.
+    function _run(action: string): void { throw new Error("not implemented"); }
 
-    // TODO(phase): scrim: true; bulge surfaces.session sheetWidth × sheetHeight; tiles from
-    // S.tiles(power.allowSuspend); a row of SessionTile; the line (sheetLine, or armedLine while
-    // armed) in ink.meta; Keys → _step; the countdown NumberAnimation over sessionRing.countdown →
-    // elapsed; /proc/uptime read on open; keys for the "?" overlay.
+    // TODO(phase): scrim, the bulge size, the tiles, the line and the keys (Keys → _step).
+    // TODO(phase): the countdown animation (catalogue sessionRing.countdown → "elapsed").
 }

@@ -13,7 +13,8 @@ PanelWindow {
     required property ShellScreen modelData
     // Session.lockPhase is "veil" and the veil fades (Session.veilFade); false: it holds at full.
     property bool fading: false
-    // The first frame was swapped (reported once).
+    // The first frame was swapped (reported once; the window's frameSwapped through an item's
+    // Window.window, probe phase 5).
     property bool _ready: false
     // The fade's progress 0 → 1 (opacity 1 → 0, blur 48 → 0).
     property real _progress: 0
@@ -23,8 +24,6 @@ PanelWindow {
     // The fade ended.
     signal faded(string monitor)
 
-    // TODO(phase): window: Overlay layer, namespace aptus-veil, exclusion ignore, no keyboard, an
-    // empty input mask; content: LockBackground (frozen ""), opacity 1 − _progress, blur
-    // lock.blur × (1 − _progress); the first frameSwapped → ready; `fading` animates _progress
-    // over catalogue lock.veilFade on the exit curve → faded.
+    // TODO(phase): an Overlay layer window (aptus-veil) without input or keyboard, LockBackground
+    // at opacity 1 − _progress; the first frameSwapped → ready; `fading` → _progress → faded.
 }

@@ -1,9 +1,9 @@
 pragma Singleton
 // Idle: dim, lock, screen off, keep awake (surfaces/session.md §2).
 // Owner: S6. The timers come from services/js/session.js (idle timers); Quickshell's IdleMonitors
-// (ext-idle-notify, respecting Wayland idle inhibitors) fire them. No UI: the external monitors'
-// dim overlay and the Keep awake surface live in shell/surfaces/lock and follow `dimmed` and
-// `keepAwake`.
+// (ext-idle-notify, respecting Wayland idle inhibitors: video players, the idle_inhibit
+// fullscreen rule) fire them. No UI: the external monitors' dim overlay lives in
+// shell/surfaces/lock and follows `dimmed`.
 import QtQuick
 import Quickshell
 import qs.core
@@ -11,8 +11,9 @@ import qs.core
 Singleton {
     id: root
 
-    // Keep awake (Deck tile, Spotlight Caffeine): a Wayland idle inhibitor on a hidden shell
-    // surface plus a logind `idle` inhibitor; no idle timer fires while it is on.
+    // Keep awake (Deck tile, Spotlight Caffeine): no idle timer runs, and a logind `idle`
+    // inhibitor (`systemd-inhibit --what=idle`) is held. (Hyprland 0.57.1 ignores a Wayland idle
+    // inhibitor on a layer surface, probe in S6 phase 5, so the timers stop themselves.)
     property bool keepAwake: false
     // The dim stage is active: eDP-1 at idleDimFraction of `_dimFrom`, the external monitors under
     // the dim overlay.
@@ -25,12 +26,8 @@ Singleton {
     property real _dimFrom: -1
 
     // Keep awake (Deck tile, Spotlight Caffeine).
-    // TODO(phase): set keepAwake, start/stop the `systemd-inhibit --what=idle` child, _retime().
+    // TODO(phase): set keepAwake, start/stop the logind idle inhibitor child, _retime().
     function setKeepAwake(on: bool): void { Log.info("service.idle", "setKeepAwake: not available yet"); }
-
-    // TODO(phase): children: four IdleMonitors (respectInhibitors, timeouts from `timers`, enabled
-    // when > 0; isIdle → _dim/_undim, Session.lock, _screenOff/_screenOn), the idle inhibitor Run,
-    // Connections (Config idle.*, Session.locked, Session.testConfig) → _retime.
 
     // Recompute `timers` (settings, the test override, locked, Keep awake).
     function _retime(): void { throw new Error("not implemented"); }
@@ -38,9 +35,13 @@ Singleton {
     // overlay); back over idleRestoreMs on input.
     function _dim(): void { throw new Error("not implemented"); }
     function _undim(): void { throw new Error("not implemented"); }
-    // The screen-off stage (also the locked one): dpms off for every monitor; on at input.
+    // The screen-off stage (also the locked one): dpms off for every monitor; on at input for every
+    // monitor except the internal one while the lid is closed (Session owns that one).
     function _screenOff(): void { throw new Error("not implemented"); }
     function _screenOn(): void { throw new Error("not implemented"); }
     // `aptus msg shell state`'s idle part.
     function summary(): var { throw new Error("not implemented"); }
+
+    // TODO(phase): children: four IdleMonitors (respectInhibitors; enabled while their timer > 0),
+    // the idle inhibitor Run (Session.tool), Connections that call _retime.
 }

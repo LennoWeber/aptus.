@@ -1,12 +1,20 @@
 """The S6 test world in a nested session (brief: never Lenno's account, logind, polkitd or power).
 
 Everything the session code would reach outside the nested Hyprland is a fake in the temporary
-HOME: the PAM stack (`$HOME/.aptus-test/pam/aptus-test`, `pam_exec` with a script that compares to
-a fixed test password and can print faillock's text; never `pam_unix`), `gdbus` (logind: the lid
-and PrepareForSleep come from a file the test appends to), `systemctl`, `loginctl`, `systemd-run`,
-`systemd-inhibit`, `fprintd-list` and `fprintd-verify` (each records its calls), `hyprlock` (the
-fallback: records and waits until the test lets it go), and the polkit double's request file. The
-shell under APTUS_TEST takes tools only from `$HOME/.aptus-test/bin`.
+HOME, written by build() before the nested session starts (as s4env.build; the same FAKE template
+and the same calls.jsonl, one `[name, *args]` list per call):
+  - the PAM stack `$HOME/.aptus-test/pam/aptus-test`: pam_exec (expose_authtok, stdout) with a
+    script that accepts only TEST_PASSWORD and prints faillock's text while `lockout` is on, then
+    pam_deny; never pam_unix, never a real account;
+  - `gdbus` (logind: `monitor` prints the lines the test appends to logind-events, `call … Get
+    LidClosed` answers from lid-closed), `systemctl`, `loginctl`, `systemd-run`,
+    `systemd-inhibit` (records, then sleeps until killed), `fprintd-list` and `fprintd-verify`
+    (answers from fingers / finger-result), `hyprlock` (the fallback: records, writes
+    hyprlock.pid, waits until hyprlock-exit holds a code and exits with it), `pgrep` (hyprlock:
+    from hyprlock.pid), `aptus` (`lid status|start|stop` from lid-inhibitor) and `aptus-session`
+    (`stop`: the release step);
+  - session.json (Session.testConfig) and the polkit double's request file.
+The shell under APTUS_TEST takes these tools only from `$HOME/.aptus-test/bin` (Session.tool).
 """
 from __future__ import annotations
 
@@ -16,30 +24,43 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nested import Nested
+from s7win import S7Window
 
 # The test PAM stack's password (the only one it accepts; never a real account's).
 TEST_PASSWORD = "aptus-test-pass"
-# Faillock's English text, as pam_faillock sends it (the stack prints it once `lockout` is on).
+# Faillock's English text, as pam_faillock sends it (the stack prints it while `lockout` is on).
 FAILLOCK_TEXT = "The account is locked due to 3 failed logins.\n(1 minute left to unlock)"
-# Every fake tool the S6 world writes into $HOME/.aptus-test/bin.
+# Every fake tool build() writes into $HOME/.aptus-test/bin.
 FAKE_TOOLS = ("gdbus", "systemctl", "loginctl", "systemd-run", "systemd-inhibit", "fprintd-list",
-              "fprintd-verify", "hyprlock")
+              "fprintd-verify", "hyprlock", "pgrep", "aptus", "aptus-session")
+# The class prefix of the S6 test windows (the refusing window of the still-open card).
+CLASS_PREFIX = "aptus.e2e.s6."
+
+
+def build(home: Path, **config: object) -> Path:
+    """The S6 fakes, the PAM stack and session.json (`config` merged over the defaults: internal
+    "WAYLAND-1", short idle timers off) in `home`; call before Nested.start. Returns the bin."""
+    raise NotImplementedError
+
+
+def pam_stack(home: Path) -> Path:
+    """The test PAM config `aptus-test` and its check script; returns the config directory."""
+    raise NotImplementedError
 
 
 @dataclass
 class S6World:
-    """One nested session prepared for S6: its Nested, the fake tools' folder and their call log
-    (one JSON line per call: {"tool", "argv", "t"})."""
+    """One nested session built with build(): its Nested and the fakes' switches."""
 
     nested: Nested
-    bin: Path          # $HOME/.aptus-test/bin
-    calls: Path        # $HOME/.aptus-test/calls.jsonl
-    pam: Path          # $HOME/.aptus-test/pam (the PAM config directory of the test stack)
-    logind: Path       # $HOME/.aptus-test/logind-events (lines the fake `gdbus monitor` prints)
-    config: Path       # $HOME/.aptus-test/session.json (Session.testConfig)
 
-    def tool_calls(self, tool: str = "") -> list[dict]:
-        """The recorded calls (of one tool, or all), oldest first."""
+    @property
+    def test(self) -> Path:
+        """$HOME/.aptus-test (the fakes' folder, calls.jsonl, the switches, session.json)."""
+        raise NotImplementedError
+
+    def calls(self, name: str | None = None) -> list[list[str]]:
+        """The recorded calls of one tool (or all), oldest first (s4env.calls)."""
         raise NotImplementedError
 
     def set_config(self, **values: object) -> None:
@@ -47,7 +68,7 @@ class S6World:
         raise NotImplementedError
 
     def lid(self, closed: bool) -> None:
-        """logind says LidClosed changed (a line for the fake `gdbus monitor`)."""
+        """logind says LidClosed changed (a line for the fake `gdbus monitor`; the Get answer)."""
         raise NotImplementedError
 
     def sleep(self, start: bool) -> None:
@@ -62,6 +83,18 @@ class S6World:
         """What the fake fprintd-list answers."""
         raise NotImplementedError
 
+    def finger_result(self, code: int) -> None:
+        """The exit code of the next fake fprintd-verify (0: a match)."""
+        raise NotImplementedError
+
+    def hyprlock_exit(self, code: int) -> None:
+        """Let the running fake hyprlock exit with `code`."""
+        raise NotImplementedError
+
+    def lid_inhibitor(self, held: bool) -> None:
+        """What the fake `aptus lid status` answers."""
+        raise NotImplementedError
+
     def session(self) -> dict:
         """`shell state`'s session part."""
         raise NotImplementedError
@@ -71,52 +104,40 @@ class S6World:
         raise NotImplementedError
 
     def lock(self, timeout: float = 5.0) -> None:
-        """Super+L through the shortcut; wait until the session is secure."""
+        """Super+L through the shortcut; wait until the phase is "locked"."""
         raise NotImplementedError
 
     def type_password(self, text: str) -> None:
-        """Type into the focused lock surface (wtype on the nested socket) and press Enter."""
+        """Type into the focused lock surface (s7win.type_text) and press Enter."""
         raise NotImplementedError
 
     def unlock(self, timeout: float = 8.0) -> None:
-        """Type the test password; wait until the phase is unlocked again."""
+        """Type the test password; wait until the phase is "unlocked" again."""
         raise NotImplementedError
 
     def polkit_request(self, message: str, action_id: str, identities: list[str]) -> None:
         """Hand the polkit double a request (its request file)."""
         raise NotImplementedError
 
-    def polkit_log(self) -> list[dict]:
-        """What the polkit double was told (submit, cancel), oldest first."""
-        raise NotImplementedError
-
-    def shell_pid(self) -> int:
-        """The nested shell's pid (a qs whose environment carries this HOME and APTUS_TEST=1)."""
+    def polkit(self) -> dict:
+        """`shell state`'s polkit part (the double's flow: open, attempts, cancelled, succeeded)."""
         raise NotImplementedError
 
 
-def prepare(nested: Nested) -> S6World:
-    """Write the fakes, the PAM stack and session.json into the nested HOME (before its start)."""
+def shell_pid(nested: Nested) -> int:
+    """The nested shell's pid: the qs among nested.test_processes (never one by name)."""
     raise NotImplementedError
 
 
-def pam_stack(world: S6World) -> None:
-    """The test PAM config `aptus-test` (pam_exec expose_authtok stdout, its check script)."""
-    raise NotImplementedError
-
-
-def fake_tool(world: S6World, name: str, body: str) -> None:
-    """One fake tool: a shell script that records its call and then runs `body`."""
+def refusing_window(nested: Nested, name: str) -> S7Window:
+    """A kitty (class CLASS_PREFIX + name) that answers a close request with its confirmation
+    (confirm_os_window_close=1), so it stays open: the still-open card's window."""
     raise NotImplementedError
 
 
 @contextmanager
-def world(tmp: Path, **config: object) -> Iterator[S6World]:
-    """A nested session with the S6 fakes and the shell; stopped at the end."""
+def world(root: Path, **config: object) -> Iterator[S6World]:
+    """A nested session of its own (build, start, start_shell; a test module's fixture), stopped
+    at the end."""
     raise NotImplementedError
     yield  # pragma: no cover
-
-
-def shot(world: S6World, name: str) -> Path:
-    """A grim screenshot of the nested output into the test's folder (and $APTUS_E2E_SHOTS)."""
-    raise NotImplementedError
