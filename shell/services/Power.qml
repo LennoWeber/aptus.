@@ -27,6 +27,8 @@ Singleton {
     // in a test). No file: no battery, on AC.
     readonly property bool testDouble: Paths.test
     // The battery source, chosen once: UPower (read only), or under APTUS_TEST the file double.
+    // TODO(phase): PowerDouble or the PowerBackend LazyLoader; details, profile, profiles and
+    // profilesAvailable from it (the daemon check: busctl, or the double's `daemon`).
     readonly property var _src: testDouble ? fileBattery : upower.item
     readonly property bool hasBattery: !!_src && _src.hasBattery
     // 0..100
@@ -37,6 +39,8 @@ Singleton {
     // s
     readonly property int timeToFull: _src ? _src.timeToFull : 0
     // "power-saver" | "balanced" | "performance" (the battery tooltip; setProfile is S5's)
+    // TODO(phase): from _src (PowerBackend reads PowerProfiles; the double its file), so a test
+    // shell never creates the PowerProfiles singleton.
     readonly property string profile: PowerProfiles.profile === PowerProfile.PowerSaver ? "power-saver"
         : PowerProfiles.profile === PowerProfile.Performance ? "performance" : "balanced"
     // The service works (S3: battery; also on a desktop without a battery).
@@ -50,6 +54,7 @@ Singleton {
     // passive entry (dismissed when plugged in).
     property bool _warned: false
     property int _critToast: 0
+    // TODO(phase): _src.setProfile when the daemon runs and the profile is offered.
     function setProfile(name: string): void { Log.info("service.power", "setProfile: not available yet"); }
     // The Power tile: saver → balanced → performance (power.js next).
     function cycleProfile(): void { throw new Error("not implemented"); }
@@ -83,6 +88,8 @@ Singleton {
     }
 
     // UPower's display device, never loaded under the test.
+    // TODO(phase): this loader's object moves into PowerBackend.qml and the file double below
+    // into PowerDouble.qml, unchanged in behaviour (both gain details and profiles).
     LazyLoader {
         id: upower
         active: !root.testDouble

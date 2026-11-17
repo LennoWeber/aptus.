@@ -25,6 +25,8 @@ Singleton {
     readonly property string sourceName: _b ? _b.sourceName : ""
     // The backend, chosen once: PipeWire, or under APTUS_TEST the in-memory double (both have
     // the fields above and the three setters).
+    // TODO(phase): AudioDouble (the file double, S3's defaults without a file) or the
+    // AudioBackend LazyLoader; micVolume, the default ids, sinks, sources and streams from _b.
     readonly property var _b: testDouble ? fake : backend.item
     // Under APTUS_TEST: an in-memory double instead of PipeWire (the real graph is never touched).
     readonly property bool testDouble: Paths.test
@@ -73,6 +75,7 @@ Singleton {
         if (_refused("setMicMuted")) return;
         if (_b) _b.setMicMuted(m);
     }
+    // TODO(phase): the three below through _b (setDefaultSink/Source, setNodeVolume).
     function setDefaultSink(id: int): void { if (_refused("setDefaultSink")) return; Log.info("service.audio", "setDefaultSink: not available yet"); }
     function setDefaultSource(id: int): void { if (_refused("setDefaultSource")) return; Log.info("service.audio", "setDefaultSource: not available yet"); }
     function setStreamVolume(id: int, volume: real): void { if (_refused("setStreamVolume")) return; Log.info("service.audio", "setStreamVolume: not available yet"); }
@@ -123,6 +126,8 @@ Singleton {
     }
 
     // The in-memory double (tests): the real graph is never touched.
+    // TODO(phase): this double and the PipeWire backend below move into AudioDouble.qml and
+    // AudioBackend.qml unchanged in behaviour (the double gains the file).
     QtObject {
         id: fake
         readonly property bool ready: true

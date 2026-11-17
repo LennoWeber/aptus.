@@ -33,6 +33,9 @@ Singleton {
     // bluetoothctl's output not yet parsed (a prompt ends without a newline).
     property string _agentBuffer: ""
 
+    // TODO(phase): available, enabled, connected and devices from the backend (_b: BtBackend, or
+    // BtDouble under APTUS_TEST); the Bluetooth singleton and the Instantiator move into BtBackend
+    // (its deviceConnected signal feeds _deviceConnected).
     // an adapter exists
     readonly property bool available: !!_adapter
     readonly property bool enabled: available && _adapter.enabled
@@ -55,10 +58,12 @@ Singleton {
     }
     // Right click on the bar's Bluetooth item (bar.md §6): refused under Paths.test (the tests
     // never switch the real adapter).
+    // TODO(phase): through _b (the double takes it under APTUS_TEST); refused while blocked.
     function setEnabled(on: bool): void {
         if (Paths.test) { Log.info("service.bt", "setEnabled refused under the test"); return; }
         if (_adapter) _adapter.enabled = on;
     }
+    // TODO(phase): both through _b.
     function connectDevice(address: string): void { Log.info("service.bt", "connectDevice: not available yet"); }
     function disconnectDevice(address: string): void { Log.info("service.bt", "disconnectDevice: not available yet"); }
 
@@ -83,9 +88,14 @@ Singleton {
     function _agentExited(code: int): void { throw new Error("not implemented"); }
 
     // A device connected: the event "<name> connected · 70 %" (notch.md §7, status.js).
+    // TODO(phase): the device arrives as a bluetooth.js record (battery already 0..100 or -1).
     function _deviceConnected(device: var): void {
         if (!_started) return;
         SurfaceManager.post("event", S.btConnectedEvent(device.name, device.icon,
                             device.batteryAvailable ? device.battery * 100 : -1));
     }
+    // TODO(phase): the backend's LazyLoader (never active under APTUS_TEST) or BtDouble; the
+    // discovery time limit (deck.bluetoothDiscoveryMaxMs); the pairing's bluetoothctl Process
+    // (Apps._tool, stdin open, output split on nothing: prompts end without a newline) and its
+    // time limit (deck.bluetoothPairMaxMs).
 }

@@ -19,9 +19,11 @@ Singleton {
     // Date of today's sunset
     property var sunset: null
     // On or off now: an override until the next scheduled change (nightlight.js overrideFor).
+    // TODO(phase): set the override, _update(); Spotlight's nightlight-on/off and the tile.
     function setActive(on: bool): void { Log.info("service.nightlight", "setActive: not available yet"); }
     // Store nightLight.temperature (clamped) and turn the light on with it (Spotlight's
     // "Night light 3500"; the Display page's slider, throttled).
+    // TODO(phase): Config.set("nightLight.temperature"), the override on, the throttled send.
     function setTemperature(kelvin: int): void { Log.info("service.nightlight", "setTemperature: not available yet"); }
     // nightLight.schedule; the custom schedule's times ("HH:mm").
     function setSchedule(schedule: string): void { throw new Error("not implemented"); }
@@ -51,4 +53,7 @@ Singleton {
     property int _sent: -1
     // A slider drag's latest temperature, sent at most every deck.writeThrottleMs.
     property int _pending: -1
+    // TODO(phase): the minute tick (running only while schedule !== "off" or an override holds),
+    // the throttle timer, Config's settingChanged (nightLight.*, weather.location) → _update,
+    // refresh() and _update() at start (shell.qml starts NightLight eagerly: S5 shared).
 }

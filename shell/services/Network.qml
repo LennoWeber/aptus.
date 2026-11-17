@@ -37,6 +37,8 @@ Singleton {
     // How many pages ask for scans now (setScanning): the scanner runs while it is above 0.
     property int _scanUsers: 0
 
+    // TODO(phase): the status below reads the backend (_b: NetworkBackend, or the double under
+    // APTUS_TEST) instead of the Networking singleton; the device lookups move into NetworkBackend.
     // Found by the probe (phase 5):
     // NetworkManager's devices, the Wi-Fi device, a connected wired device and the connected
     // Wi-Fi network (null when none).
@@ -62,15 +64,20 @@ Singleton {
     property bool _started: false
     onWifiEnabledChanged: _wifiChanged()
     // Right click on the bar's network item (bar.md §6); refused under Paths.test.
+    // TODO(phase): through _b (the double under APTUS_TEST takes it; the real module is never
+    // loaded there, so the refusal becomes the invariant's); refused while hard-blocked.
     function setWifiEnabled(on: bool): void {
         if (Paths.test) { Log.info("service.network", "setWifiEnabled refused under the test"); return; }
         Networking.wifiEnabled = on;
     }
+    // TODO(phase): airplane = Wi-Fi and Bluetooth off together (Spotlight's "Airplane mode").
     function setAirplane(on: bool): void { Log.info("service.network", "setAirplane: not available yet"); }
+    // TODO(phase): nmcli connection up / down (network.js), then refreshVpns.
     function connectVpn(name: string): void { Log.info("service.network", "connectVpn: not available yet"); }
     // Take a VPN down: `name`, or (omitted, Spotlight) the active one.
     function disconnectVpn(name: var): void { Log.info("service.network", "disconnectVpn: not available yet"); }
     // Connect to a network; password "" for known or open ones.
+    // TODO(phase): start `attempt`, then _b.connect / connectWithPsk; ends in _connected / _connectFailed.
     function connect(ssid: string, password: string): void { Log.info("service.network", "connect: not available yet"); }
 
     // ── S5 ──
@@ -112,6 +119,8 @@ Singleton {
         if (_started && !wifiEnabled) SurfaceManager.post("event", S.wifiOffEvent());
     }
 
+    // TODO(phase): both through Apps._tool("nmcli") (the fake nmcli under APTUS_TEST); the
+    // monitor's events also refresh the VPN list (refreshVpns).
     Run {
         id: vpnRead
         command: ["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active"]
@@ -124,6 +133,10 @@ Singleton {
     }
     Timer { id: vpnDebounce; interval: 500; onTriggered: vpnRead.start() }
     Timer { interval: 2000; running: true; onTriggered: root._started = true }
+    // TODO(phase): the backend (LazyLoader of NetworkBackend, never active under APTUS_TEST) or
+    // NetworkDouble; their connect results to _connected / _connectFailed; the scan timer
+    // (deck.wifiScanIntervalMs while _scanUsers > 0); the attempt's time limit
+    // (deck.wifiConnectMaxMs); networks bound to _b.networks.
     Component.onCompleted: {
         vpnRead.start();
         nmMonitor.running = true;
