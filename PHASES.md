@@ -4033,3 +4033,125 @@ table is [total, EC per block, b1, d1, b2, d2]: fixed, and `checkTables` now pro
 against itself (10/10 versions add up).
 
 Checked: `tst_s5_invariants` 9/9 (with init and cleanup); `tests/lint.sh` 215 files, 0 warnings.
+
+### Review of phase 3 (fresh reviewer, rerun after the usage limit, diff ffb45d0..8dac0ca)
+
+The first review agent died at the usage limit without a result; a fresh one reviewed the diff
+against HEAD 522f04e. Its findings, and what was done ("lib" = fixed in the libraries before the
+phase-7 services, tested by the new tst_s5_* / tst_deck_* files; "phase 7" = built that way in
+the services and surface; the phase-7 log confirms each):
+
+1. bluetooth.js prompts misfire against bluetoothctl 5.88 — **fixed (lib)**, checked against the
+   strings in /usr/bin/bluetoothctl: questions anchored at the line end (an echoed answer is no new
+   question), `display` anchored to `[agent] Passkey: \d{6}` / `[agent] PIN code:` and read only
+   from complete lines (a number cut at a chunk end waits in `rest`), bare "Failed to pair" and
+   "No default controller available" are failures, lowercase addresses match, `clean()` drops
+   readline's \x01/\x02, a repeated question gives an equal pairing and a finished pairing takes
+   no events. The race on `pair`: a new event "ready" (Default agent request successful); the
+   service writes `pairLine(address)` only then (`startLines()` registers the agent only).
+2. `DynamicWep` → "enterprise" — **fixed (lib)**.
+3. A hidden network's password on nmcli's command line — **fixed (lib)**: `hiddenAddArgs` adds the
+   profile without its secret, `upArgs(uuid, true)` brings it up with `passwd-file /dev/stdin`,
+   `secretLine` is what the service writes to nmcli's stdin, `deleteArgs` removes a failed new
+   profile. Not tried against real hardware (s5.md forbids connects): added to Lenno's P-13 steps.
+   DeckState never holds a password or the share payload (phase 7: only page ids, rows, focus).
+4. `setScanning(on)` / `setDiscovering(on)` as bare counters — **phase 7**: `(owner, on)` with a
+   set of owners (the monitor names), idempotent.
+5. No `known` in the Wi-Fi row — **fixed (lib)**: `known` and `label` added, `wifiClick` uses it.
+6. Missing signatures — **fixed**: `pairingView(pairing, address)` and `pageRows(hasSwitch,
+   sections, tail)` (one tested builder for every page's keyboard rows) in pages.js; Bt gets
+   `clearPairing()` (phase 7); the QR's hidden flag and WEP key come from `shareArgs`/`parseShare`
+   (ssid, hidden, key-mgmt, psk, wep-key0; 802.1X or a missing secret gives null: "Not
+   shareable"); NightLight sends at most one hyprctl at a time with the latest value pending
+   (`_flush`, phase 7); the power row's input is built in Deck like the others (phase 7).
+7. Duplicates — profile labels: **fixed** (deck.js and pages.js use power.js `PROFILES`; bar.js is
+   S3's and stays); page titles: **fixed** (the pages take their title from `pages.js page()`,
+   phase 7); `minutesText` is now `F.duration` plus "Never"; DND menu: **ids and labels aligned**
+   with the notch's RestGroup ("dnd:1h" …), the code stays in each surface (RestGroup is S4's:
+   sharing it is a cross-stage refactor for the wave's simplify pass); s5env on s4env: **phase 7**
+   (s5env builds on s4env's bin and calls). Rejected: dropping the per-SSID dedupe in `records` —
+   the row model's ids are "wifi:<ssid>" and ListModel sync needs them unique; the dedupe is the
+   guarantee (the double and a second device can both list an SSID twice).
+8. deck.md §6 "1 h 05 min" vs "1 h 5 min" — **docs (phase 7)**: deck.md follows F.duration.
+   Record-shape changes of phase 3 (connectivity map, link-group shape, authorize text) are logged
+   here now.
+9. Names — **fixed**: `qr.escape` → `escapeField`; `Deck._openPage(id, pageArgs)`;
+   `Audio.setDeviceProfile` / `loadDeviceProfiles`; StepperRow's `changed(int value)` →
+   `stepped(int to)` (phase 7). Kept: nightlight.js takes Dates for the plan and ms for overrides
+   (overrides are stored and compared as numbers; documented in its header).
+
+### Review of phase 4 (fresh reviewer, diff 8dac0ca..e939c11)
+
+1. HardwareFile's read-modify-write is not synchronous after the first load (FileView's
+   `blockLoading` blocks only the first load; writes are asynchronous) — **phase 7**: the doubles
+   keep their document in memory, write the whole document (no read before a write), and take a
+   watched change of the file as the new document. A fake started right after a write reads the
+   file the double wrote, because the double's write goes through `blockWrites: true` on its own
+   FileView (HardwareFile no longer uses WatchedFile, which has no such property). Checked in the
+   e2e flows (fake bluetoothctl / nmcli right after a double's write).
+2. HardwareFile cannot tell "no file" from defaults — **phase 7**: `present: bool`; a double
+   without its file never creates it (AudioDouble keeps S3's in-memory behaviour, so the S3 key
+   tests are unchanged).
+3. Clean logs in sessions without S5's fakes (`test_s3_zlog`, S7's, S4's
+   `test_zz_shell_log_is_clean`) and the idle RSS budget — **phase 7**: a missing tool is an
+   info line and the feature stays unavailable; nmcli monitor, busctl and the VPN list start only
+   when the tool exists (`Apps._tool` checked with a one-shot `test -x`); the full e2e run and
+   test_s3_budgets are part of the phase-7 checks.
+4. session.py's sunset step — **phase 7**, following S4's clipd precedent (f7378c8, 03bdecd):
+   `systemd-run --user --unit=aptus-sunset --collect --property=BindsTo=aptus-guard.service
+   --property=After=aptus-guard.service --setenv=WAYLAND_DISPLAY=… --setenv=HYPRLAND_INSTANCE_SIGNATURE=…
+   hyprsunset -i`, only when the guard runs, after apply; held back like clipd until Lenno's round
+   trip (the function and its unit test exist, the call in `start()` waits), so in the real
+   session the Night light tile says "hyprsunset is not running" until then. Logged as open item.
+5. Media has no per-player control — **phase 7**: the Deck's pager makes the shown player the
+   active one through a new `Media.choose(player)` (the existing `_touch`), then uses the existing
+   toggle/next/previous. One added function in S3's Media.qml, logged.
+6. `Network.airplane` is never derived — **phase 7**: `airplane = !wifiEnabled && (!Bt.available
+   || !Bt.enabled)`; `setAirplane(on)` switches both radios.
+7. Re-opening with the same args does nothing; a click on the pill's padding (`{}`) keeps a page —
+   **phase 7, shared**: rules.js gives every open of the Deck a new `deckSerial`, and an open
+   without a page goes to `["main"]` (bar.md: "open the Deck at the top"); tst_rules cases.
+8. Docs — **phase 7**: 07 §3 (NightLight eager), 07 §5 and MonitorState's comment (page id
+   "network"), 07 §6 Power and Audio rows, deck.md §10 Sound and battery rows, 05 §3 (an expanded
+   row takes Esc before the page pops).
+9. Other tests touching the Deck — **phase 7**: test_s1.py:97 and tst_surfacemanager.qml:128 run
+   in the full suite. An expanded row collapses on a real Escape (the Deck's key handler asks the
+   page first); `aptus msg surface back` pops the page (SurfaceManager.back pops pages before the
+   handler) — accepted and documented in 05 §3; the e2e tests send real keys for rows.
+10. DeckPage has no natural height; the Flickable steals slider drags — **phase 7**:
+    `naturalHeight` on DeckPage, `interactive: contentHeight > height`, the sliders keep their
+    grab (`preventStealing`).
+11. `WifiPage.vpnRows` without an id model — **phase 7**: a ListModel synced by id like the others.
+12. "Scanning" note blinks — **phase 7**: the note ends when the SSID set changes, or after
+    `scanNoteMaxMs`.
+13. Idle has no `available` flag — **noted**: the Keep awake tile is always enabled; until S6 merges,
+    `Idle.setKeepAwake` logs "not available yet" (S6's stub). Open item for the merge.
+14. The module imports in the services go once the backends move out — **phase 7**.
+
+### Review of phase 6 (fresh reviewer, rerun after the usage limit, diff 40dec5d..522f04e)
+
+1. `_refused` is defined but not wired, and Power's/Bt's tests can never fire — **phase 7**: every
+   write path's choke point starts with `_refused` (Network `_nmcli` and the hidden-connect
+   Process, Bt `_agentWrite` and the agent's start, NightLight `_send`/`refresh`, Power
+   `setProfile`/`cycleProfile`, Audio as in S3); the check is an allowlist: under the test a write
+   is refused unless the source is the double (`_b.isDouble`), so the module singletons used
+   outside the backend can never be written from a test.
+2. Wrong checks — **fixed (lib)**: `checkRows` refuses an unknown section and a kind in the wrong
+   section; the maps use `Object.create(null)` / `own()` so prototype keys are neither found nor
+   "twice"; SSIDs counted in UTF-8 bytes (already in the wip). `pinLine` stays an invariant; the
+   row's field validates first (phase 7: DeviceRow's field takes `[0-9A-Za-z]{1,16}` for a PIN and
+   six digits for a passkey, Confirm is disabled otherwise), so a typo never reaches it.
+3. Header contradictions — **fixed (lib)**: power.js `entry` documents a known id; qr.js
+   `wifiPayload` documents its security values and the mapping; `checkMatrix` checks that every
+   module is a bool; `page(id)` and `sectionTarget` return null for any id that is not theirs (they
+   get open args).
+4. Missing checks — **fixed (lib)**: `placeData` checks the codeword count, `reconcile` checks the
+   previous focus, `rows` takes whole columns; `dataCodewords` has its capacity check. **Phase 7**:
+   `Bt.pair` refuses a second pairing and a bad address before anything starts; Network's
+   failure handler ignores a failure for an SSID that is not the current attempt.
+5. Cost — nothing to do.
+6. Test gaps — **fixed**: tst_s5_invariants has `test_qr_matrix_check`, `test_valid_input_passes`
+   (valid signatures, temperatures, multibyte SSIDs, PINs, upper-case addresses, geometry, payload)
+   and `test_more_refusals` (unknown section, 34-byte SSID, unknown agent event, prototype keys and
+   the other listed cases). The `_refused` e2e test (a shell whose real signature equals its own:
+   "refused" logged, no hyprctl call at the fake) — **phase 7**.

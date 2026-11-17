@@ -35,11 +35,10 @@ function next(current, hasPerformance) {
     var ids = profileIds(hasPerformance), at = ids.indexOf(current)
     return ids[(at + 1) % ids.length]
 }
-// A profile entry, or null.
+// The entry of a known profile id.
 function entry(id) {
     invariant(PROFILES.some(function (p) { return p.id === id }), "unknown profile " + id)
-    for (var i = 0; i < PROFILES.length; i++) if (PROFILES[i].id === id) return PROFILES[i]
-    return null
+    return PROFILES.filter(function (p) { return p.id === id })[0]
 }
 // The state of a UPowerDeviceState value.
 function stateOf(value, enums) {

@@ -2,7 +2,8 @@
 // The Bt service's records and the pairing agent (surfaces/deck.md §8, §10, §11).
 // Quickshell.Bluetooth registers no BlueZ agent, so a pairing that needs a passkey or a PIN
 // runs through one `bluetoothctl` child (stdin open): `agent KeyboardDisplay`, `default-agent`,
-// `pair <address>`; its agent prompts are read here and answered from the Deck's row.
+// and once the agent is the default ("ready") `pair <address>`; its agent prompts are read here and
+// answered from the Deck's row.
 // Tested by tests/qml/tst_s5_bluetooth.qml.
 //
 // A device record (Bt.devices):
@@ -23,8 +24,9 @@
 //   confirm: the six digits with Confirm / Cancel; pin / passkey: a field; display: type the
 //   digits on the device; authorize: "Allow pairing?" with Confirm / Cancel.
 // An agent event (parseAgent, from bluetoothctl's output with its colour codes removed):
-//   { kind: "attempting" | "confirm" | "pin" | "passkey" | "display" | "authorize" | "success" |
-//     "failed" | "unavailable", passkey: "" | digits, error: "" | the BlueZ error }
+//   { kind: "ready" | "attempting" | "confirm" | "pin" | "passkey" | "display" | "authorize" |
+//     "success" | "failed" | "unavailable", passkey: "" | the digits (confirm, display: six digits,
+//     or a displayed PIN code), error: "" | the BlueZ error }
 // The agent reads a buffer (bluetoothctl prompts end without a newline): { events: [agent event],
 //   rest: string (the unparsed tail) }.
 //
@@ -44,24 +46,29 @@ var STATE_OF = { Connected: "connected", Connecting: "connecting", Disconnecting
                  Disconnected: "disconnected" }
 var ADAPTER_OF = { Enabled: "on", Disabled: "off", Enabling: "turning-on", Disabling: "turning-off",
                    Blocked: "blocked" }
-// The agent's prompts and results (colour codes removed) → event kinds.
+// The agent's prompts and results (colour codes and readline markers removed) → event kinds
+// (bluetoothctl 5.88's strings). The questions are anchored at the line's end: readline echoes the
+// answer written to its stdin, and a question followed by its answer is no new question.
+// bluetoothctl prints the current question again after every asynchronous line (an RSSI change
+// while discovering): such a repeat gives an equal pairing in step().
 var PROMPTS = [
-    { kind: "confirm", re: /Confirm passkey (\d{1,6})/ },
-    { kind: "authorize", re: /(?:Accept pairing|Authorize service)[^\n]*\(yes\/no\)/ },
-    { kind: "pin", re: /Enter PIN code/ },
-    { kind: "passkey", re: /Enter passkey/ },
-    { kind: "display", re: /(?:Passkey|PIN code): (\d+)/ },
+    { kind: "confirm", re: /\[agent\] Confirm passkey (\d{6}) \(yes\/no\):\s*$/ },
+    { kind: "authorize", re: /\[agent\] (?:Accept pairing|Authorize service \S+) \(yes\/no\):\s*$/ },
+    { kind: "pin", re: /\[agent\] Enter PIN code:\s*$/ },
+    { kind: "passkey", re: /\[agent\] Enter passkey \(number in 0-999999\):\s*$/ },
+    { kind: "display", re: /\[agent\] (?:Passkey: (\d{6})|PIN code: ([0-9A-Za-z]{1,16}))\s*$/ },
+    { kind: "ready", re: /Default agent request successful/ },
     { kind: "attempting", re: /Attempting to pair with/ },
-    { kind: "success", re: /Pairing successful/ },
-    { kind: "failed", re: /Failed to pair: ?([^\n]*)/ },
-    { kind: "unavailable", re: /Device [0-9A-F:]+ not available/ }
+    { kind: "success", re: /Pairing successful|is already paired, connecting instead/ },
+    { kind: "failed", re: /Failed to pair(?:: (.*))?\s*$|(No default controller available)/ },
+    { kind: "unavailable", re: /Device [0-9A-Fa-f:]{17} not available/ }
 ]
 
 // The pairing phases and agent event kinds (step's invariants), and a BlueZ address: an address
 // is the only text from outside that goes into bluetoothctl's commands, so it must be exactly six
 // hex pairs (no newline can smuggle a second command).
 var PHASES = ["starting", "pairing", "confirm", "pin", "passkey", "display", "authorize", "done", "failed"]
-var EVENT_KINDS = ["attempting", "confirm", "pin", "passkey", "display", "authorize", "success", "failed", "unavailable"]
+var EVENT_KINDS = ["ready", "attempting", "confirm", "pin", "passkey", "display", "authorize", "success", "failed", "unavailable"]
 var ADDRESS = /^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$/
 
 // The device record of a module-shaped device.
@@ -110,7 +117,7 @@ function adapterStateOf(value, enums) { return ADAPTER_OF[enumName(enums.adapter
 function clean(text) {
     return String(text).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/[\x01\x02\r]/g, "")
 }
-// The prompts that end without a newline (a question waiting for its answer).
+// The questions: they end without a newline (waiting for the answer).
 var OPEN_PROMPTS = ["confirm", "authorize", "pin", "passkey"]
 // The first event of one line, or null.
 function lineEvent(line) {
@@ -118,14 +125,14 @@ function lineEvent(line) {
         var m = PROMPTS[i].re.exec(line)
         if (!m) continue
         var kind = PROMPTS[i].kind
-        return { kind: kind, passkey: (kind === "confirm" || kind === "display") ? pad6(m[1]) : "",
-                 error: kind === "failed" ? String(m[1] || "").trim() : "" }
+        return { kind: kind, passkey: kind === "confirm" ? m[1] : kind === "display" ? (m[1] || m[2]) : "",
+                 error: kind === "failed" ? String(m[1] || m[2] || "").trim() : "" }
     }
     return null
 }
-function pad6(digits) { var s = String(digits); while (s.length < 6) s = "0" + s; return s }
 // Agent events in `buffer` (cleaned): { events, rest }. Complete lines are read; the unfinished
-// last line is kept as `rest` unless it is a question (a prompt without a newline).
+// last line is kept as `rest` unless it is a question (only a question waits without a newline;
+// a display line or a number cut at a chunk's end waits for the rest).
 function parseAgent(buffer) {
     var text = clean(buffer), events = [], lines = text.split("\n"), rest = lines.pop()
     for (var i = 0; i < lines.length; i++) {
@@ -133,7 +140,7 @@ function parseAgent(buffer) {
         if (e) events.push(e)
     }
     var open = lineEvent(rest)
-    if (open && OPEN_PROMPTS.indexOf(open.kind) >= 0 && /[:)]\s*$/.test(rest)) {
+    if (open && OPEN_PROMPTS.indexOf(open.kind) >= 0) {
         events.push(open)
         rest = ""
     }
@@ -142,14 +149,17 @@ function parseAgent(buffer) {
 // BlueZ errors → the row's text.
 function errorText(error) {
     if (/AuthenticationCanceled|AuthenticationRejected/.test(error)) return "Pairing cancelled"
-    if (/ConnectionAttemptFailed|Page Timeout|NotReady|InProgress/.test(error)) return "Device not reachable"
+    if (/No default controller/.test(error)) return "Bluetooth is off"
+    if (/ConnectionAttemptFailed|Page Timeout|NotReady|InProgress|AuthenticationTimeout/.test(error)) return "Device not reachable"
     return "Pairing failed"
 }
-// A pairing after an agent event (null event: just started).
+// A pairing after an agent event (null event: just started). A finished pairing ("done",
+// "failed") takes no more events; "ready" changes nothing (the service sends `pair` then); a
+// question asked again gives an equal pairing.
 function step(pairing, event) {
     invariant(pairing === null || PHASES.indexOf(pairing.phase) >= 0, "unknown pairing phase")
     invariant(event === null || EVENT_KINDS.indexOf(event.kind) >= 0, "unknown agent event")
-    if (pairing === null || event === null) return pairing
+    if (pairing === null || event === null || pairing.phase === "done" || pairing.phase === "failed") return pairing
     var p = { address: pairing.address, phase: pairing.phase, passkey: pairing.passkey, error: pairing.error }
     switch (event.kind) {
     case "attempting": if (p.phase === "starting") p.phase = "pairing"; break
@@ -162,11 +172,12 @@ function step(pairing, event) {
     }
     return p
 }
-// The lines that start a pairing, the answers, and the lines after a success (the connect goes
-// through the module afterwards: bluetoothctl quits at once).
-function startLines(address) {
+// The lines that register the agent, the pair line (after "ready"), the answers, and the lines
+// after a success (the connect goes through the module afterwards: bluetoothctl quits at once).
+function startLines() { return ["agent KeyboardDisplay", "default-agent"] }
+function pairLine(address) {
     invariant(ADDRESS.test(address), "not a BlueZ address: " + address)
-    return ["default-agent", "pair " + address]
+    return "pair " + address
 }
 function answerLine(yes) {
     invariant(typeof yes === "boolean", "the answer is not a bool")

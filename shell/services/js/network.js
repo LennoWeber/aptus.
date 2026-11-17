@@ -48,7 +48,7 @@ var SECURITY_CLASS = { open: "none", owe: "none", wep: "password", psk: "passwor
 var FAILURE_TEXT = { secrets: "Wrong password", timeout: "Timed out", lost: "Network lost",
                      failed: "Could not connect", unknown: "Could not connect" }
 // WifiSecurityType names → security (Quickshell.Networking 0.3.2).
-var SECURITY_OF = { Open: "open", Owe: "owe", StaticWep: "wep", DynamicWep: "wep", WpaPsk: "psk",
+var SECURITY_OF = { Open: "open", Owe: "owe", StaticWep: "wep", DynamicWep: "enterprise", WpaPsk: "psk",
                     Wpa2Psk: "psk", Sae: "sae", WpaEap: "enterprise", Wpa2Eap: "enterprise",
                     Wpa3SuiteB192: "enterprise", Leap: "enterprise", Unknown: "unknown" }
 // ConnectionFailReason names → failure reasons.
@@ -98,13 +98,13 @@ function enumName(map, value) {
 // Security of a WifiSecurityType value; its class.
 function securityOf(value, enums) { return SECURITY_OF[enumName(enums.security, value)] || "unknown" }
 function securityClass(security) {
-    invariant(security in SECURITY_CLASS, "unknown security " + security)
+    invariant(own(SECURITY_CLASS, security), "unknown security " + security)
     return SECURITY_CLASS[security]
 }
 // The failure reason of a ConnectionFailReason value; its text.
 function reasonOf(value, enums) { return REASON_OF[enumName(enums.reason, value)] || "unknown" }
 function failureText(reason) {
-    invariant(reason in FAILURE_TEXT, "unknown failure reason " + reason)
+    invariant(own(FAILURE_TEXT, reason), "unknown failure reason " + reason)
     return FAILURE_TEXT[reason]
 }
 // "full" | "limited" | "portal" | "none" | "unknown" of a NetworkConnectivity value.
@@ -133,7 +133,7 @@ function attempt(ssid, hidden, wasKnown, now) {
 }
 function failed(current, reason) {
     invariant(current !== null && typeof current === "object", "no attempt to fail")
-    invariant(reason in FAILURE_TEXT, "unknown failure reason " + reason)
+    invariant(own(FAILURE_TEXT, reason), "unknown failure reason " + reason)
     return { ssid: current.ssid, phase: "failed", error: FAILURE_TEXT[reason], reason: reason, hidden: current.hidden,
              startedAt: current.startedAt, wasKnown: current.wasKnown }
 }
@@ -187,9 +187,22 @@ function parseActiveWifi(text) {
     }
     return ""
 }
-function pskArgs(connection) {
+// What the QR code needs of a saved connection, one value per line (-s shows secrets).
+function shareArgs(connection) {
     invariant(typeof connection === "string" && connection !== "", "no connection name")
-    return ["-s", "-g", "802-11-wireless-security.psk", "connection", "show", "id", connection]
+    return ["-s", "-g", "802-11-wireless.ssid,802-11-wireless.hidden,802-11-wireless-security.key-mgmt,"
+            + "802-11-wireless-security.psk,802-11-wireless-security.wep-key0", "connection", "show", "id", connection]
+}
+// { ssid, hidden, security: "WPA" | "WEP" | "nopass", password } for qr.js, or null when the
+// network cannot be shared (802.1X, or a secured one without a saved secret).
+function parseShare(text) {
+    var v = String(text).split("\n")
+    var ssid = v[0] || "", hidden = v[1] === "yes", mgmt = v[2] || "", psk = v[3] || "", wep = v[4] || ""
+    if (ssid === "") return null
+    if (mgmt === "" || mgmt === "owe") return { ssid: ssid, hidden: hidden, security: "nopass", password: "" }
+    if (mgmt === "none") return wep !== "" ? { ssid: ssid, hidden: hidden, security: "WEP", password: wep } : null
+    if ((mgmt === "wpa-psk" || mgmt === "sae") && psk !== "") return { ssid: ssid, hidden: hidden, security: "WPA", password: psk }
+    return null
 }
 // VPN and WireGuard connections: list, up, down.
 function vpnListArgs() { return ["-t", "-f", "NAME,TYPE,ACTIVE", "connection", "show"] }
@@ -213,16 +226,35 @@ function vpnDownArgs(name) {
     invariant(typeof name === "string" && name !== "", "no VPN name")
     return ["connection", "down", "id", name]
 }
-// A hidden network's connect (password "" for an open one). The password is an argument of nmcli
-// (visible to this user's processes for the moment nmcli runs; hidden networks only: the module
-// connects every other network over D-Bus).
-function hiddenArgs(ssid, password) {
+// A hidden network: a profile added without its secret, then brought up with the password on
+// nmcli's stdin (`passwd-file /dev/stdin`: never on a command line, which every process can read);
+// a failed new profile is deleted again by its uuid.
+function hiddenAddArgs(ssid, secured) {
     invariant(typeof ssid === "string" && ssid !== "" && utf8Length(ssid) <= 32, "not an SSID: " + ssid)
-    invariant(typeof password === "string" && password.indexOf("\n") < 0, "a password with a newline")
-    var args = ["--wait", "40", "device", "wifi", "connect", ssid]
-    if (password !== "") args.push("password", password)
-    args.push("hidden", "yes")
+    var args = ["connection", "add", "type", "wifi", "ifname", "*", "con-name", ssid, "ssid", ssid,
+                "802-11-wireless.hidden", "yes"]
+    if (secured) args.push("wifi-sec.key-mgmt", "wpa-psk")
     return args
+}
+// The uuid in `connection add`'s answer ("Connection 'x' (<uuid>) successfully added."), or "".
+function parseAdded(text) {
+    var m = /\(([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\) successfully added/.exec(String(text))
+    return m ? m[1] : ""
+}
+function upArgs(uuid, withSecret) {
+    invariant(/^[0-9a-f-]{36}$/.test(uuid), "not a connection uuid: " + uuid)
+    var args = ["--wait", "40", "connection", "up", "uuid", uuid]
+    if (withSecret) args.push("passwd-file", "/dev/stdin")
+    return args
+}
+function deleteArgs(uuid) {
+    invariant(/^[0-9a-f-]{36}$/.test(uuid), "not a connection uuid: " + uuid)
+    return ["connection", "delete", "uuid", uuid]
+}
+// The passwd-file line nmcli reads from its stdin.
+function secretLine(password) {
+    invariant(typeof password === "string" && password !== "" && password.indexOf("\n") < 0, "a password with a newline")
+    return "802-11-wireless-security.psk:" + password + "\n"
 }
 // The failure reason in an nmcli error text.
 function nmcliReason(stderr) {
@@ -235,3 +267,5 @@ function nmcliReason(stderr) {
 
 // Invariants (phase 6): they throw "network invariant: …".
 function invariant(cond, message) { if (!cond) throw new Error("network invariant: " + message) }
+// A key of the map itself (not of Object.prototype: "toString" is no security).
+function own(map, key) { return Object.prototype.hasOwnProperty.call(map, key) }

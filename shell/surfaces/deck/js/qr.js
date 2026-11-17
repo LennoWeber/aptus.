@@ -11,7 +11,8 @@
 //
 // The Wi-Fi payload (the ZXing convention phones read):
 //   "WIFI:T:<WPA | WEP | nopass>;S:<ssid>;P:<password>;H:<true | (empty)>;;"
-//   with \ ; , : " escaped by a backslash; P is left out for an open network. WPA3 (SAE) networks
+//   with \ ; , : " escaped by a backslash; P is left out for an open network, H:true; only for a
+//   hidden one. WPA3 (SAE) networks
 //   also say T:WPA: the Wi-Fi Alliance's URI format uses WPA for every personal mode, and phone
 //   cameras that know no "SAE" still join.
 
@@ -199,6 +200,7 @@ function drawFormat(m, mask) {
 }
 // The codeword bits placed in the zig-zag order (into `matrix.modules`, skipping `reserved`).
 function placeData(matrix, codewords) {
+    invariant(codewords.length === M_BLOCKS[(matrix.size - 17) / 4][0], "not the version's codeword count")
     var s = matrix.size, i = 0, total = codewords.length * 8
     for (var right = s - 1; right >= 1; right -= 2) {
         if (right === 6) right = 5
@@ -294,16 +296,17 @@ function finderLike(h) {
     var core = n > 0 && h[2] === n && h[3] === n * 3 && h[4] === n && h[5] === n
     return (core && h[0] >= n * 4 && h[6] >= n ? 1 : 0) + (core && h[6] >= n * 4 && h[0] >= n ? 1 : 0)
 }
-// The Wi-Fi payload of the header comment; security: network.js security.
+// The Wi-Fi payload of the header comment; security: "WPA" (network.js psk, sae) | "WEP" (wep) |
+// "nopass" (open, owe); an 802.1X network is not shared (network.js parseShare gives null).
 function wifiPayload(ssid, security, password, hidden) {
     invariant(typeof ssid === "string" && ssid !== "", "no SSID")
     invariant(security === "WPA" || security === "WEP" || security === "nopass", "unknown QR security " + security)
     invariant(security === "nopass" || (typeof password === "string" && password !== ""), "a secured network without its password")
-    return "WIFI:T:" + security + ";S:" + escape(ssid) + ";" + (security === "nopass" ? "" : "P:" + escape(password) + ";")
+    return "WIFI:T:" + security + ";S:" + escapeField(ssid) + ";" + (security === "nopass" ? "" : "P:" + escapeField(password) + ";")
         + (hidden ? "H:true;" : "") + ";"
 }
 // A payload field escaped (\ ; , : ").
-function escape(text) { return String(text).replace(/([\\;,:"])/g, "\\$1") }
+function escapeField(text) { return String(text).replace(/([\\;,:"])/g, "\\$1") }
 
 // Invariants (phase 6): they throw "qr invariant: …".
 function invariant(cond, message) { if (!cond) throw new Error("qr invariant: " + message) }
@@ -324,6 +327,7 @@ function checkMatrix(m) {
     invariant(m && m.version >= 1 && m.version <= MAX_VERSION && m.size === 17 + 4 * m.version, "matrix size")
     invariant(m.mask >= 0 && m.mask <= 7, "matrix mask")
     invariant(Array.isArray(m.modules) && m.modules.length === m.size * m.size, "matrix modules")
+    invariant(m.modules.every(function (b) { return typeof b === "boolean" }), "a module that is not a bool")
     var s = m.size, at = function (r, c) { return m.modules[r * s + c] }
     invariant(at(3, 3) && at(3, s - 4) && at(s - 4, 3), "finder centres")
     invariant(!at(7, 7) && !at(7, s - 8) && !at(s - 8, 7), "finder separators")
