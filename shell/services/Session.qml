@@ -575,11 +575,19 @@ Singleton {
         if (locked) _polkitWaiting = true;
         else _openPolkit();
     }
-    // Open the prompt on the active monitor (on unlock when the request came while locked).
+    // Open the prompt on the active monitor (on unlock when the request came while locked). A
+    // refusal while unlocked (no monitor yet: a request right at the shell's start) is retried;
+    // when it never opens, the flow is cancelled (the asking program gets its answer, it does not
+    // wait for polkitd's timeout).
     function _openPolkit(): void {
         _polkitWaiting = false;
         if (!polkitFlow || polkitFlow.isCompleted) return;
-        if (!SurfaceManager.open("polkit", {})) Log.warn("service.session", "polkit: the prompt did not open");
+        if (SurfaceManager.open("polkit", {})) { polkitRetry.tries = 0; return; }
+        if (locked) { _polkitWaiting = true; return; }
+        if (polkitRetry.tries < polkitRetry.maxTries) { polkitRetry.tries++; polkitRetry.restart(); return; }
+        polkitRetry.tries = 0;
+        Log.warn("service.session", "polkit: the prompt did not open: the request is cancelled");
+        polkitCancel();
     }
     // The prompt's Authenticate / Enter, Cancel / Esc, and the identity choice.
     function polkitSubmit(password: string): void {
@@ -791,6 +799,14 @@ Singleton {
         }
     }
     Timer { id: polkitRegisteredCheck; interval: 3000; onTriggered: root._polkitRegistration() }
+    // _openPolkit's retries (every 250 ms, 5 s in all).
+    Timer {
+        id: polkitRetry
+        property int tries: 0
+        readonly property int maxTries: 20
+        interval: 250
+        onTriggered: root._openPolkit()
+    }
     Timer {
         id: polkitRegisteredTest
         property bool done: false
