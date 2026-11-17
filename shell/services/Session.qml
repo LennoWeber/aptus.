@@ -120,7 +120,10 @@ Singleton {
     // The pill's Enter: answer PAM's password prompt (kept until PAM asks when it has not yet).
     function submit(password: string): void { throw new Error("not implemented"); }
     // One lock event through session.js; the new state is written before the effects run.
+    // TODO(phase): a throwing step is logged (Log.error) and the state stays: fail closed, a
+    // broken step never unlocks; an event Lock reports for another phase is ignored there.
     function _applyLock(event: var): void { throw new Error("not implemented"); }
+    // TODO(phase): an unknown effect is logged; Lock's WlSessionLock follows lockState alone.
     function _runLockEffect(effect: var): void { throw new Error("not implemented"); }
     // Write (on) or remove the locked marker.
     function _marker(on: bool): void { throw new Error("not implemented"); }
@@ -171,6 +174,8 @@ Singleton {
     function showStillOpen(): void { throw new Error("not implemented"); }
     function closeAnyway(): void { throw new Error("not implemented"); }
     function cancelEnd(): void { throw new Error("not implemented"); }
+    // TODO(phase): a throwing step is logged, the end goes idle and a critical toast says the
+    // logout stopped (never half-closed in silence; no release, no action after it).
     function _applyEnd(event: var): void { throw new Error("not implemented"); }
     function _runEndEffect(effect: var): void { throw new Error("not implemented"); }
     // The windows to close: Hypr's windows in focus order without the shell's own, as end windows.
@@ -201,6 +206,7 @@ Singleton {
     function _polkitRegistration(): void { throw new Error("not implemented"); }
 
     // $HOME/.aptus-test/session.json's text (APTUS_TEST only).
+    // TODO(phase): ignored outside APTUS_TEST; a broken file is logged and leaves {}.
     function _loadTestConfig(text: string): void { throw new Error("not implemented"); }
     // `aptus msg shell state`'s session part.
     function summary(): var { throw new Error("not implemented"); }

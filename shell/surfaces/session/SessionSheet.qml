@@ -22,6 +22,7 @@ NotchMode {
     // through _step; true while it cancelled a countdown, false to let the sheet close.
     function back(): bool { throw new Error("not implemented"); }
     // One input through session.js sheetStep; runs its act (Esc's "close" is back()'s answer).
+    // TODO(phase): a throwing step is logged and disarms (a broken countdown never acts).
     function _step(input: var): void { throw new Error("not implemented"); }
     // Run a tile's action: close the sheet, then Session.lock / suspend / the graceful end.
     function _run(action: string): void { throw new Error("not implemented"); }

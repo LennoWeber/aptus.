@@ -30,6 +30,7 @@ Singleton {
     function setKeepAwake(on: bool): void { Log.info("service.idle", "setKeepAwake: not available yet"); }
 
     // Recompute `timers` (settings, the test override, locked, Keep awake).
+    // TODO(phase): a throwing idleTimers is logged and the timers stay as they were.
     function _retime(): void { throw new Error("not implemented"); }
     // The dim stage: eDP-1's backlight to dimTarget over idleDimMs (externals: `dimmed` drives the
     // overlay); back over idleRestoreMs on input.

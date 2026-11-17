@@ -3971,3 +3971,32 @@ program, every close cancels.
 **Checked.** The probe's screenshots (frozen desktop under the lock, veil, unlocked, destroyed,
 relocked, second locker) looked at; its log lines as quoted.
 
+Shared spec commits from the probe: `design/surfaces/deck.md` (the Keep awake row) and
+`design/07-architecture.md` (Idle's row without `IdleInhibitor`), one each.
+
+### Phase 6 · invariants (2026-11-17)
+
+**What** (checks only; the stubs keep their throw, no TODO removed, new `TODO(phase)` markers for
+the postconditions and the failure handling):
+- `session.js`: `invariant()` ("session invariant: …"), constants `LOCK_EFFECTS`, `END_EFFECTS`,
+  `TIMER_KEYS`; `checkLockState` (a known phase; boolean flags; unlock reports only in
+  "unlocking"; `veilFade` false only in "veil"; `fallbackTries` 1..3 exactly in "fallback";
+  "unlocked" never instant), `checkLockEvent`, `checkEffects` (known kinds with their fields, for
+  both machines), `checkLines`, `checkTimers` (settings complete and ≥ 0; a test override any
+  subset, each > 0), `checkTile` / `checkTiles` (known, unique actions and single upper-case
+  keys; a risk tile has its countdown words), `checkSheetState` (selection inside the tiles; armed
+  only a risk tile), `checkSheetInput`, `checkWindows` (unique, non-empty addresses), `checkEndState`
+  (idle holds nothing; other phases an end action; blocked has windows; releasing and acting none),
+  `checkEndEvent`. Every public function checks its arguments before the stub's throw; markers
+  ask lockStep, sheetStep, endStep, tiles and idleTimers to check their results in phase 7.
+- QML markers: `Session._applyLock` (a throwing step is logged and the state stays: fail closed),
+  `_runLockEffect`, `_applyEnd` (a throwing step stops the end with a critical toast, no release
+  and no action after it), `_loadTestConfig` (APTUS_TEST only, a broken file leaves {}),
+  `Idle._retime`, `SessionSheet._step` (a broken countdown disarms, never acts), `Lock._report` (a
+  monitor that goes counts as reported).
+- Tests: `tests/qml/tst_sessionlogic.qml`: `test_invariants_accept_good_input` (21 calls reach
+  the stub, not an invariant) and `test_invariants_reject_broken_state` (54 refusals).
+
+**Checked.** qmllint 0 warnings (186 files); `tst_sessionlogic` passes with qmltestrunner (2
+tests).
+

@@ -24,6 +24,8 @@ Scope {
     function _grabbed(monitor: string, result: var): void { throw new Error("not implemented"); }
     // A per-monitor report (contentGone, veilReady, veilDone, and "settled": the lock surface
     // finished its intro crossfade); reports the event to Session once every current screen has.
+    // TODO(phase): a kind unknown or foreign to the phase is logged and dropped; a monitor that
+    // goes counts as reported (a gone screen never holds the unlock or the capture back).
     function _report(kind: string, monitor: string): void { throw new Error("not implemented"); }
     // Drop the frozen images.
     function _freeImages(): void { throw new Error("not implemented"); }
