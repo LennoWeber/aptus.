@@ -23,7 +23,9 @@
 //            "veil"         the lock is released; the veil fades 1 → 0 (160 → 440) or, when it
 //                           was not ready in time, is dropped without a fade,
 //            "fallback"     the session lock was refused or never confirmed: hyprlock (aptus's
-//                           hyprlock.conf, else plain) holds the session until it exits,
+//                           hyprlock.conf, else plain) holds the session until it exits 0; our
+//                           own lock request stays as it is until then (never released before
+//                           hyprlock unlocked: a slow compositor must not leave a gap),
 //     instant: bool         no capture and no intro: the restart after a crash while locked (the
 //                           marker existed when the shell started), a PrepareForSleep (logind's
 //                           delay is short), and a request with no screen to capture,
@@ -33,6 +35,9 @@
 //     fallbackTries: int    hyprlock starts in this fallback (it is restarted while it crashes, up
 //                           to FALLBACK_TRIES; then the phase stays and an error is logged: the
 //                           compositor keeps whatever lock it holds, nothing unlocks) }
+// Outside the phase a flag belongs to it rests (lockIdle's values): contentGone and veilReady
+// false outside "unlocking", veilFade true outside "veil", fallbackTries 0 outside "fallback",
+// instant false while "unlocked" or "capturing"; every step leaves the flags it does not use at rest.
 //
 // An event (what happened; Session.qml translates without looking at the state):
 //   { kind: "request"          lock now (Super+L, IPC, idle, lid, PrepareForSleep, the start
@@ -54,7 +59,8 @@
 //     instant?: bool, code?: int }
 // A request while already capturing, locking, locked, unlocking or in fallback changes nothing (a
 // request in "veil" starts a new lock); "authOk" counts only while "locked" (a late PAM answer
-// after the unlock is ignored); "refused" in "unlocking" or "veil" is the release we asked for.
+// after the unlock is ignored); "refused" in "veil" is the release we asked for, in "unlocking"
+// (PAM already said yes) it skips to the veil, in "fallback" it changes nothing.
 //
 // A step's result: { state, effects: [effect] }, an effect being
 //   { kind: "stopRecording" }   a running recording stops before the lock surface appears
@@ -107,10 +113,10 @@
 //           "" }
 // The tiles: Lock, Log out, Restart, Shut down, plus Suspend when power.allowSuspend.
 // The sheet's state: { selected: int (tile index), armed: "" | action (a risk tile counting
-//   down) }
+//   down; the selection is on it) }
 // An input: { kind: "key", key: "Left" | "Right" | "Return" | "Escape" | a letter (upper or lower
-//   case; modifier-only keys never reach it) } | { kind: "click", index } | { kind: "elapsed" }
-//   (the countdown ran out)
+//   case) | any other key's name (it cancels a countdown; modifier-only keys never reach it) } |
+//   { kind: "click", index } | { kind: "elapsed" } (the countdown ran out)
 // The result: { state, act: "" | action | "close" }. Esc reaches the sheet only through back()
 // (SurfaceManager's Esc ladder): while armed it cancels the countdown (back() answers true),
 // otherwise the act is "close" and back() answers false, so SurfaceManager closes the sheet.
@@ -144,7 +150,11 @@
 //   { kind: "acted", ok: bool }  the action's command ended (ok false: it failed; Hyprland's exit
 //                                ends the shell, so it never answers)
 // After "show" (focus the first remaining window) and "cancel" the end is idle again; a start
-// while not idle changes nothing.
+// while not idle changes nothing. When the last window goes while closing, killing or blocked
+// (the user closed the dialog under the card), the end goes on to "releasing"; a timeout with
+// nothing left does the same. "windows" in "idle", "releasing" and "acting" changes nothing
+// (releasing and acting keep remaining empty: from there on no window is waited for), nor does
+// "cancel" (too late).
 // Effects:
 //   { kind: "closeSurfaces" }    close every open shell surface,
 //   { kind: "closeWindow", address } | { kind: "killWindow", address },
@@ -186,121 +196,354 @@ var TIMER_KEYS = ["dim", "lock", "screenOff", "lockedScreenOff"]
 // ── The lock ──
 
 // The state with no lock.
-function lockIdle() { throw new Error("not implemented") }
+function lockIdle() {
+    return { phase: "unlocked", instant: false, contentGone: false, veilReady: false, veilFade: true, fallbackTries: 0 }
+}
 // One event: { state, effects } (see the header).
-// TODO(phase): check the result (checkLockState, checkEffects) before it returns.
 function lockStep(state, event) {
     checkLockState(state)
     checkLockEvent(event)
-    throw new Error("not implemented")
+    var r = _lockStep(state, event)
+    checkLockState(r.state)
+    checkEffects(r.effects, LOCK_EFFECTS)
+    return r
+}
+function _lockStep(s, e) {
+    var k = e.kind, p = s.phase
+    function to(phase, extra, effects) {
+        var n = copy(s)
+        n.phase = phase
+        for (var f in extra) n[f] = extra[f]
+        return { state: n, effects: effects || [] }
+    }
+    var same = { state: copy(s), effects: [] }
+    if (k === "request") {
+        if (p !== "unlocked" && p !== "veil") return same
+        var instant = !!e.instant, base = lockIdle()
+        base.instant = instant
+        base.phase = instant ? "locking" : "capturing"
+        return { state: base, effects: [{ kind: "stopRecording" }, { kind: "marker", on: true },
+                                          { kind: instant ? "armSecure" : "armCapture" }] }
+    }
+    if (k === "captured" || k === "captureTimeout")
+        return p === "capturing" ? to("locking", {}, [{ kind: "armSecure" }]) : same
+    if (k === "secure") return p === "locking" ? to("locked", {}, [{ kind: "startAuth" }]) : same
+    if (k === "secureTimeout")
+        return p === "locking" ? to("fallback", { fallbackTries: 1 }, [{ kind: "fallback" }]) : same
+    if (k === "refused") {
+        if (p === "locking") return to("fallback", { fallbackTries: 1 }, [{ kind: "fallback" }])
+        if (p === "locked") return to("fallback", { fallbackTries: 1 }, [{ kind: "stopAuth" }, { kind: "fallback" }])
+        if (p === "unlocking")
+            return to("veil", { veilFade: s.veilReady, contentGone: false, veilReady: false }, [{ kind: "marker", on: false }])
+        return same
+    }
+    if (k === "authOk") return p === "locked" ? to("unlocking", {}, [{ kind: "stopAuth" }]) : same
+    if (k === "contentGone" || k === "veilReady") {
+        if (p !== "unlocking") return same
+        var gone = s.contentGone || k === "contentGone", ready = s.veilReady || k === "veilReady"
+        if (gone && ready)
+            return to("veil", { veilFade: true, contentGone: false, veilReady: false }, [{ kind: "marker", on: false }])
+        return to("unlocking", { contentGone: gone, veilReady: ready }, k === "contentGone" ? [{ kind: "armHandover" }] : [])
+    }
+    if (k === "handoverTimeout") {
+        if (p !== "unlocking" || !s.contentGone || s.veilReady) return same
+        return to("veil", { veilFade: false, contentGone: false }, [{ kind: "marker", on: false }])
+    }
+    if (k === "veilDone") return p === "veil" ? { state: lockIdle(), effects: [] } : same
+    if (k === "fallbackExit") {
+        if (p !== "fallback") return same
+        if (e.code === 0) return { state: lockIdle(), effects: [{ kind: "marker", on: false }] }
+        if (s.fallbackTries < FALLBACK_TRIES) return to("fallback", { fallbackTries: s.fallbackTries + 1 }, [{ kind: "fallback" }])
+        return same
+    }
+    return same
 }
 // The session counts as locked in this phase (from the request until the release, and while
 // hyprlock holds it): Session.locked, SurfaceManager.locked, the locked idle timer.
-function isLocked(phase) { checkPhase(phase); throw new Error("not implemented") }
-// The WlSessionLock is (or must be) locked in this phase: locking, locked, unlocking.
-function holdsLock(phase) { checkPhase(phase); throw new Error("not implemented") }
+function isLocked(phase) { checkPhase(phase); return phase !== "unlocked" && phase !== "veil" }
+// The WlSessionLock is (or must be) locked in this phase: locking, locked, unlocking, and in
+// fallback whatever it holds stays held (released only after hyprlock unlocked).
+function holdsLock(phase) {
+    checkPhase(phase)
+    return phase === "locking" || phase === "locked" || phase === "unlocking" || phase === "fallback"
+}
 
 // ── PAM ──
+
+// faillock: "(1 minute left to unlock)", "(10 minutes left to unlock)".
+var FAILLOCK = /\((\d+) minutes? left to unlock\)/
 
 // One PAM message as a line (see the header).
 function pamLine(message, isError, responseRequired, responseVisible) {
     invariant(typeof message === "string", "PAM message is not a string")
     invariant(isBool(isError) && isBool(responseRequired) && isBool(responseVisible), "PAM flags are not booleans")
-    throw new Error("not implemented")
+    if (responseRequired && !responseVisible) return { text: "", error: false }     // the password prompt
+    return { text: message.trim(), error: isError }
 }
 // The line under the pill for one attempt's lines.
-function pamSummary(lines) { checkLines(lines); throw new Error("not implemented") }
+function pamSummary(lines) {
+    checkLines(lines)
+    var texts = [], error = false
+    for (var i = 0; i < lines.length; i++) {
+        if (lines[i].text === "") continue
+        texts.push(lines[i].text)
+        error = error || lines[i].error
+    }
+    var all = texts.join(" ")
+    var m = FAILLOCK.exec(all)
+    if (m) return { text: "Account locked for " + m[1] + " min", error: true }
+    return { text: all, error: error }
+}
 // The line after PAM's result (see the header).
 function resultLine(result) {
     invariant(PAM_RESULTS.indexOf(result) >= 0, "unknown PAM result " + result)
-    throw new Error("not implemented")
+    if (result === "success") return { text: "", error: false }
+    if (result === "error") return { text: "Authentication failed", error: true }
+    return { text: "Wrong password", error: true }
 }
 
 // ── Idle ──
 
 // The idle timers (seconds, 0 = off) from the settings (idle.* values as { dim, lock,
-// screenOff, lockedScreenOff }), the test override (session.json's `idle`, or null), whether the
-// session is locked and whether Keep awake is on.
-// TODO(phase): check the result (checkTimers) before it returns.
+// screenOff, lockedScreenOff }), the test override (session.json's `idle`; null or undefined:
+// none), whether the session is locked and whether Keep awake is on.
 function idleTimers(settings, test, locked, keepAwake) {
     checkTimers(settings, false)
+    if (test === undefined) test = null
     if (test !== null) checkTimers(test, true)
     invariant(isBool(locked) && isBool(keepAwake), "locked or keepAwake is not a boolean")
-    throw new Error("not implemented")
+    var src = copy(settings)
+    if (test !== null) for (var i = 0; i < TIMER_KEYS.length; i++) if (test[TIMER_KEYS[i]] !== undefined) src[TIMER_KEYS[i]] = test[TIMER_KEYS[i]]
+    var out = { dim: 0, lock: 0, screenOff: 0, lockedScreenOff: 0 }
+    if (!keepAwake) {
+        if (locked) out.lockedScreenOff = src.lockedScreenOff
+        else {
+            out.lock = src.lock
+            out.screenOff = src.screenOff
+            out.dim = src.dim > 0 && (src.lock === 0 || src.dim < src.lock) ? src.dim : 0
+        }
+    }
+    checkTimers(out, false)
+    return out
 }
-// The dimmed backlight value (0..1) for the current one, never below `minimum`.
+// The dimmed backlight value (0..1) for the current one, never below `minimum` (and never
+// brighter than now).
 function dimTarget(current, fraction, minimum) {
     invariant(isUnit(current) && isUnit(minimum), "backlight values outside 0..1")
     invariant(isUnit(fraction) && fraction > 0, "dim fraction outside (0, 1]")
-    throw new Error("not implemented")
+    return Math.min(current, Math.max(minimum, current * fraction))
 }
 
 // ── logind ──
 
 // One line of `gdbus monitor` as a logind event, null otherwise.
-function logindEvent(line) { invariant(typeof line === "string", "logind line is not a string"); throw new Error("not implemented") }
+function logindEvent(line) {
+    invariant(typeof line === "string", "logind line is not a string")
+    var m = /\.PrepareForSleep \((true|false),?\)/.exec(line)
+    if (m) return { kind: "sleep", start: m[1] === "true" }
+    m = /PropertiesChanged .*'LidClosed': <(true|false)>/.exec(line)
+    if (m) return { kind: "lid", closed: m[1] === "true" }
+    return null
+}
 // The LidClosed value from `gdbus call … Properties.Get` ("(<true>,)"): true, false, or null when
 // the answer is not one.
-function lidFromGet(text) { invariant(typeof text === "string", "Get answer is not a string"); throw new Error("not implemented") }
+function lidFromGet(text) {
+    invariant(typeof text === "string", "Get answer is not a string")
+    var m = /^\s*\(<(true|false)>,?\)\s*$/.exec(text)
+    return m ? m[1] === "true" : null
+}
 
 // ── The session sheet ──
 
+var TILES = [
+    { action: "lock", label: "Lock", glyph: "lock", key: "L", risk: false, counting: "", verb: "" },
+    { action: "logout", label: "Log out", glyph: "logout", key: "O", risk: true, counting: "Logging out in", verb: "log out" },
+    { action: "reboot", label: "Restart", glyph: "restart_alt", key: "R", risk: true, counting: "Restarting in", verb: "restart" },
+    { action: "poweroff", label: "Shut down", glyph: "power_settings_new", key: "S", risk: true, counting: "Shutting down in",
+      verb: "shut down" },
+    { action: "suspend", label: "Suspend", glyph: "bedtime", key: "U", risk: false, counting: "", verb: "" }]
+
 // The tiles in order for power.allowSuspend.
-// TODO(phase): check the result (checkTiles) before it returns.
-function tiles(allowSuspend) { invariant(isBool(allowSuspend), "allowSuspend is not a boolean"); throw new Error("not implemented") }
+function tiles(allowSuspend) {
+    invariant(isBool(allowSuspend), "allowSuspend is not a boolean")
+    var out = []
+    for (var i = 0; i < TILES.length; i++) if (allowSuspend || TILES[i].action !== "suspend") out.push(copy(TILES[i]))
+    checkTiles(out)
+    return out
+}
 // The sheet's state when it opens.
-function sheetIdle() { throw new Error("not implemented") }
+function sheetIdle() { return { selected: 0, armed: "" } }
 // One key, click or the countdown's end: { state, act } (see the header).
-// TODO(phase): check the result (checkSheetState; act "" | a tile's action | "close").
 function sheetStep(state, tileList, input) {
     checkTiles(tileList)
     checkSheetState(state, tileList)
     checkSheetInput(input, tileList)
-    throw new Error("not implemented")
+    var r = _sheetStep(state, tileList, input)
+    checkSheetState(r.state, tileList)
+    invariant(r.act === "" || r.act === "close" || _tileIndex(tileList, r.act) >= 0, "act " + r.act)
+    return r
+}
+function _tileIndex(list, action) {
+    for (var i = 0; i < list.length; i++) if (list[i].action === action) return i
+    return -1
+}
+function _keyIndex(list, key) {
+    var k = String(key).toUpperCase()
+    for (var i = 0; i < list.length; i++) if (list[i].key === k) return i
+    return -1
+}
+// A tile is chosen: a risk tile arms, any other acts at once.
+function _activate(list, i) {
+    var t = list[i]
+    if (t.risk) return { state: { selected: i, armed: t.action }, act: "" }
+    return { state: { selected: i, armed: "" }, act: t.action }
+}
+function _sheetStep(s, list, input) {
+    var enter = input.kind === "key" && (input.key === "Return" || input.key === "Enter")
+    if (s.armed !== "") {
+        var armedAt = _tileIndex(list, s.armed)
+        var now = input.kind === "elapsed" || enter
+                  || (input.kind === "key" && _keyIndex(list, input.key) === armedAt)
+                  || (input.kind === "click" && input.index === armedAt)
+        return { state: { selected: s.selected, armed: "" }, act: now ? s.armed : "" }   // anything else cancels
+    }
+    if (input.kind === "elapsed") return { state: copy(s), act: "" }
+    if (input.kind === "click") return _activate(list, input.index)
+    var k = input.key
+    if (k === "Escape") return { state: copy(s), act: "close" }
+    if (k === "Left") return { state: { selected: Math.max(0, s.selected - 1), armed: "" }, act: "" }
+    if (k === "Right") return { state: { selected: Math.min(list.length - 1, s.selected + 1), armed: "" }, act: "" }
+    if (enter) return _activate(list, s.selected)
+    var i = _keyIndex(list, k)
+    return i >= 0 ? _activate(list, i) : { state: copy(s), act: "" }
 }
 // An armed tile's label: "Restarting in 3…" (seconds left, rounded up, at least 1).
 function countdownText(tile, secondsLeft) {
     checkTile(tile)
     invariant(tile.risk, "countdown for " + tile.action + ", which has none")
-    invariant(isFinite(secondsLeft) && secondsLeft >= 0, "seconds left " + secondsLeft)
-    throw new Error("not implemented")
+    invariant(typeof secondsLeft === "number" && isFinite(secondsLeft) && secondsLeft >= 0, "seconds left " + secondsLeft)
+    return tile.counting + " " + Math.max(1, Math.ceil(secondsLeft)) + "…"
 }
 // The line under the tiles while armed: "Enter to restart now · Esc to cancel".
 function countdownLine(tile) {
     checkTile(tile)
     invariant(tile.risk, "countdown line for " + tile.action + ", which has none")
-    throw new Error("not implemented")
+    return "Enter to " + tile.verb + " now · Esc to cancel"
 }
 // "Up 3 h 12 min" from /proc/uptime's first number (seconds).
 function uptimeText(seconds) {
     invariant(typeof seconds === "number" && isFinite(seconds) && seconds >= 0, "uptime " + seconds)
-    throw new Error("not implemented")
+    var min = Math.floor(seconds / 60), h = Math.floor(min / 60), d = Math.floor(h / 24)
+    if (d > 0) return "Up " + d + " d " + (h % 24) + " h"
+    if (h > 0) return "Up " + h + " h " + (min % 60) + " min"
+    return "Up " + min + " min"
 }
 // "Up 3 h 12 min · 7 windows open" (the window part "1 window open", left out at 0).
 function sheetLine(uptime, windows) {
     invariant(typeof uptime === "string" && isInt(windows) && windows >= 0, "sheet line from " + uptime + ", " + windows)
-    throw new Error("not implemented")
+    if (windows === 0) return uptime
+    return uptime + " · " + windows + (windows === 1 ? " window open" : " windows open")
 }
 
 // ── The graceful end ──
 
 // The state with no end running.
-function endIdle() { throw new Error("not implemented") }
+function endIdle() { return { phase: "idle", action: "", asked: [], remaining: [] } }
 // One event: { state, effects } (see the header).
-// TODO(phase): check the result (checkEndState, checkEffects) before it returns.
 function endStep(state, event) {
     checkEndState(state)
     checkEndEvent(event)
-    throw new Error("not implemented")
+    var r = _endStep(state, event)
+    checkEndState(r.state)
+    checkEffects(r.effects, END_EFFECTS)
+    return r
+}
+// Ask every window to close (topmost first), or release at once when there is none.
+function _closeAll(action, windows) {
+    if (windows.length === 0)
+        return { state: { phase: "releasing", action: action, asked: [], remaining: [] }, effects: [{ kind: "release" }] }
+    var fx = []
+    for (var i = 0; i < windows.length; i++) fx.push({ kind: "closeWindow", address: windows[i].address })
+    fx.push({ kind: "progress", count: windows.length }, { kind: "armTimeout" })
+    return { state: { phase: "closing", action: action, asked: windows.map(function (w) { return w.address }),
+                      remaining: windows.slice() }, effects: fx }
+}
+function _endStep(s, e) {
+    var k = e.kind, p = s.phase, same = { state: copyEnd(s), effects: [] }
+    if (k === "start") {
+        if (p !== "idle") return same
+        if (e.surfacesOpen)
+            return { state: { phase: "surfaces", action: e.action, asked: [], remaining: e.windows.slice() },
+                     effects: [{ kind: "closeSurfaces" }] }
+        return _closeAll(e.action, e.windows)
+    }
+    if (k === "surfacesClosed") return p === "surfaces" ? _closeAll(s.action, s.remaining) : same
+    if (k === "windows") {
+        var n = copyEnd(s)
+        n.remaining = e.windows.slice()
+        if (p === "surfaces") return { state: n, effects: [] }
+        if (p !== "closing" && p !== "killing" && p !== "blocked") return same
+        if (n.remaining.length === 0) {
+            n.phase = "releasing"
+            var fx = p === "blocked" ? [] : [{ kind: "disarm" }]
+            return { state: n, effects: fx.concat([{ kind: "dismiss" }, { kind: "release" }]) }
+        }
+        if (p === "blocked") return { state: n, effects: [{ kind: "card", remaining: n.remaining }] }
+        return { state: n, effects: [{ kind: "progress", count: n.remaining.length }] }
+    }
+    if (k === "timeout") {
+        if (p !== "closing" && p !== "killing") return same
+        var b = copyEnd(s)
+        if (b.remaining.length === 0) { b.phase = "releasing"; return { state: b, effects: [{ kind: "dismiss" }, { kind: "release" }] } }
+        b.phase = "blocked"
+        return { state: b, effects: [{ kind: "card", remaining: b.remaining }] }
+    }
+    if (k === "show") {
+        if (p !== "blocked") return same
+        return { state: endIdle(), effects: [{ kind: "dismiss" }, { kind: "focus", address: s.remaining[0].address }] }
+    }
+    if (k === "closeAnyway") {
+        if (p !== "blocked") return same
+        var kill = copyEnd(s), kfx = []
+        kill.phase = "killing"
+        for (var i = 0; i < s.remaining.length; i++) kfx.push({ kind: "killWindow", address: s.remaining[i].address })
+        kfx.push({ kind: "progress", count: s.remaining.length }, { kind: "armTimeout" })
+        return { state: kill, effects: kfx }
+    }
+    if (k === "cancel") {
+        if (p === "idle" || p === "releasing" || p === "acting") return same
+        return { state: endIdle(), effects: [{ kind: "disarm" }, { kind: "dismiss" }] }
+    }
+    if (k === "released") {
+        if (p !== "releasing") return same
+        var a = copyEnd(s)
+        a.phase = "acting"
+        return { state: a, effects: [{ kind: "act", action: s.action }] }
+    }
+    if (k === "acted") {
+        if (p !== "acting" || e.ok) return same
+        return { state: endIdle(), effects: [{ kind: "failed", action: s.action }] }
+    }
+    return same
 }
 // "Closing 7 windows…" ("Closing 1 window…").
-function closingText(count) { invariant(isInt(count) && count >= 1, "closing " + count + " windows"); throw new Error("not implemented") }
+function closingText(count) {
+    invariant(isInt(count) && count >= 1, "closing " + count + " windows")
+    return "Closing " + count + (count === 1 ? " window…" : " windows…")
+}
 // "Zen and 1 other window are still open" ("Zen is still open"; "Zen and 2 other windows are still
 // open"), from the remaining windows' names.
 function stillOpenText(remaining) {
     checkWindows(remaining)
     invariant(remaining.length > 0, "nothing is still open")
-    throw new Error("not implemented")
+    var first = remaining[0].name || remaining[0].title || remaining[0]["class"], others = remaining.length - 1
+    if (others === 0) return first + " is still open"
+    return first + " and " + others + (others === 1 ? " other window are" : " other windows are") + " still open"
+}
+
+function copy(o) { var c = {}; for (var k in o) c[k] = o[k]; return c }
+function copyEnd(s) {
+    return { phase: s.phase, action: s.action, asked: s.asked.slice(), remaining: s.remaining.slice() }
 }
 
 // ── Checks ──
@@ -326,6 +569,7 @@ function checkLockState(s) {
               "fallbackTries " + s.fallbackTries)
     invariant((s.phase === "fallback") === (s.fallbackTries > 0), s.phase + " with " + s.fallbackTries + " hyprlock starts")
     invariant(s.phase !== "unlocked" || !s.instant, "unlocked but instant")
+    invariant(s.phase !== "capturing" || !s.instant, "capturing but instant")
     return s
 }
 
@@ -364,7 +608,7 @@ function checkTimers(t, partial) {
     for (var i = 0; i < TIMER_KEYS.length; i++) {
         var k = TIMER_KEYS[i], v = t[k]
         if (partial && v === undefined) continue
-        invariant(typeof v === "number" && isFinite(v) && v >= (partial ? 0.001 : 0), "timer " + k + " is " + v)
+        invariant(typeof v === "number" && isFinite(v) && (partial ? v > 0 : v >= 0), "timer " + k + " is " + v)
     }
 }
 
@@ -373,7 +617,9 @@ function checkTile(t) {
     invariant(t && SHEET_ACTIONS.indexOf(t.action) >= 0, "unknown tile " + (t && t.action))
     invariant(typeof t.label === "string" && t.label !== "" && typeof t.glyph === "string" && t.glyph !== ""
               && /^[A-Z]$/.test(t.key) && isBool(t.risk), "tile " + t.action + " malformed")
-    invariant(!t.risk || (t.counting !== "" && t.verb !== ""), "risk tile " + t.action + " without its countdown words")
+    invariant(typeof t.counting === "string" && typeof t.verb === "string"
+              && t.risk === (t.counting !== "") && t.risk === (t.verb !== ""),
+              "tile " + t.action + ": countdown words without a countdown, or the other way round")
 }
 function checkTiles(list) {
     invariant(Array.isArray(list) && list.length > 0, "no tiles")
@@ -385,14 +631,14 @@ function checkTiles(list) {
         keys[list[i].key] = true
     }
 }
-// A sheet state: the selection inside the tiles; armed is "" or a risk tile's action.
+// A sheet state: the selection inside the tiles; armed is "" or a risk tile's action, and the
+// selection is on the armed tile (Enter acts on it, the focus ring shows it).
 function checkSheetState(s, list) {
     invariant(s && isInt(s.selected) && s.selected >= 0 && s.selected < list.length, "selection outside the tiles")
     invariant(typeof s.armed === "string", "armed is not a string")
     if (s.armed !== "") {
-        var t = null
-        for (var i = 0; i < list.length; i++) if (list[i].action === s.armed) t = list[i]
-        invariant(t !== null && t.risk, "armed " + s.armed + " is not a risk tile")
+        var t = list[s.selected]
+        invariant(t.action === s.armed && t.risk, "armed " + s.armed + " is not the selected risk tile")
     }
 }
 function checkSheetInput(input, list) {
@@ -419,9 +665,10 @@ function checkWindows(list) {
 // releasing and acting none.
 function checkEndState(s) {
     invariant(s && END_PHASES.indexOf(s.phase) >= 0, "unknown end phase " + (s && s.phase))
-    invariant(Array.isArray(s.asked) && s.asked.every(function (a) { return typeof a === "string" && a !== "" }),
-              "asked is not a list of addresses")
+    invariant(Array.isArray(s.asked) && s.asked.every(function (a, i) {
+        return typeof a === "string" && a !== "" && s.asked.indexOf(a) === i }), "asked is not a list of unique addresses")
     checkWindows(s.remaining)
+    if (s.phase === "surfaces") invariant(s.asked.length === 0, "windows asked before the surfaces closed")
     if (s.phase === "idle")
         invariant(s.action === "" && s.asked.length === 0 && s.remaining.length === 0, "idle end with an action or windows")
     else

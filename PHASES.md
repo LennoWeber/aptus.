@@ -4000,3 +4000,25 @@ the postconditions and the failure handling):
 **Checked.** qmllint 0 warnings (186 files); `tst_sessionlogic` passes with qmltestrunner (2
 tests).
 
+### Review of phase 6 (2026-11-17)
+
+A fresh subagent saw the goal, the phase-6 rules and `git show 97fab68`. It confirmed the scope
+(checks only, every stub keeps its throw, no TODO removed, markers ≤ 2 lines) and, by running
+session.js and the test helpers in node, that all 54 refusals hit the invariant they aim at and
+all 21 accepted calls reach the stub. Findings (fixed in the first phase-7 commit, where session.js
+got its bodies):
+
+| # | Finding | Decision |
+|---|---|---|
+| 1 | must: "a throwing step keeps the state" is not fail closed for a lock request while unlocked | taken: a throwing request while not locked starts the hyprlock fallback directly (`Session._applyLock`) |
+| 2 | `idleTimers` accepts only `null`, but `testConfig.idle` is `undefined` outside tests: idle would be off silently | taken: null or undefined; a throwing `_retime` falls back to the settings without the override |
+| 3 | `counting` / `verb` not type-checked; a safe tile with words passes | taken: strings, and risk ⇔ words |
+| 4 | the checks enforce resting flag values the header never states | taken: the header states them; every step leaves unused flags at rest (`lockIdle`'s values) |
+| 5 | an emptied "blocked" and `windows` in releasing/acting unspecified | taken: header (blocked, closing, killing → releasing when the last window goes; windows ignored in idle, releasing, acting) |
+| 6 | `accepts` passes on any non-invariant throw | taken: now that the bodies exist, `accepts` requires no throw at all |
+| 7 | `checkEffects` untested; more refusal gaps | taken: 16 more refusals (70) |
+| 8–11 | capturing with instant; `isFinite("3")`; `> 0` for the override; asked unique and empty in "surfaces" | taken |
+| 12 | is the selection on the armed tile? any other key name? | taken: the selection follows the armed tile (checked); the header lists "any other key" |
+| 13 | no postcondition markers on the idle constructors | rejected: implemented with the bodies and covered by the tests (`lockIdle` compared field by field) |
+| 14 | `_applyEnd`'s marker wrong after the release ran | taken: a throw from "releasing" on still acts (the lease is gone) |
+
