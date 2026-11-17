@@ -80,6 +80,9 @@ TestCase {
     function test_deck_args() {
         compare(B.deckArgs("sound", false), { section: "sound" })
         compare(B.deckArgs("sound", true), { page: "sound" })
+        compare(B.deckArgs("dnd", true), { section: "dnd" })         // no DND page
+        compare(B.deckArgs("privacy", true), { section: "privacy" })
+        compare(B.deckArgs("constructor", true), { section: "constructor" })
     }
     function test_menus() {
         const w = B.windowMenu({ floating: false, pinned: false, fullscreen: false, workspace: 3 }, ["eDP-1"], "eDP-1")
