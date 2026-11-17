@@ -17,6 +17,9 @@ NotchCard {
     property bool replying: false
     // The focused button: 0 Show, 1 Close anyway, 2 Cancel.
     property int focusIndex: 0
+    // The bulge size the Notch reads from a result card's content (the card width × cardHeight).
+    readonly property real bulgeWidth: Tokens.surfaces.card ? Tokens.surfaces.card.width : 0
+    readonly property real bulgeHeight: cardHeight
 
     // Press a button: 0 Show (Session.showStillOpen), 1 Close anyway, 2 Cancel.
     function _press(index: int): void {
@@ -34,10 +37,11 @@ NotchCard {
         return false;
     }
 
-    Component.onCompleted: {
-        replying = true;
+    // the Notch's Connections reach the card only once its loader has it (after this handler)
+    Component.onCompleted: Qt.callLater(() => {
+        root.replying = true;
         keyItem.forceActiveFocus();
-    }
+    })
 
     Item {
         id: keyItem

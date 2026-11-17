@@ -485,7 +485,10 @@ Singleton {
             const text = S.stillOpenText(effect.remaining);
             const p = Object.assign(N.systemToast(text, "", "warning", true, 0),
                                     { card: "stillOpen", text: text, remaining: effect.remaining, action: end.action });
-            _endToast = SurfaceManager.post("toast", p, 2, "", "session-end");
+            // a new entry, not the progress toast changed in place: that toast's leaving layer
+            // would clear the shared entry's `replying` (the card's keyboard) when it is gone
+            if (_endToast) SurfaceManager.dismiss(_endToast);
+            _endToast = SurfaceManager.post("toast", p, 2, "", "session-end-card");
             break;
         }
         case "dismiss":
