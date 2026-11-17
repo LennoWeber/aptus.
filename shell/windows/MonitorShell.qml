@@ -108,6 +108,11 @@ Scope {
                 }
             }
 
+            // M-27: the dim behind polkit and the session sheet, under the frame and the notch.
+            Scrim {
+                anchors.fill: parent
+                shown: notch.scrimShown
+            }
             Frame {
                 id: frame
                 anchors.fill: parent
