@@ -30,36 +30,94 @@ var MAX_VERSION = 10
 
 // The matrix of `text` (UTF-8, byte mode, level M, the smallest version that holds it, the best
 // mask), or null when it is empty or does not fit version 10.
-function encode(text) { throw new Error("not implemented") }
+function encode(text) {
+    invariant(typeof text === "string", "QR text is not a string")
+    throw new Error("not implemented")
+}
 // UTF-8 bytes of a string.
 function utf8(text) { throw new Error("not implemented") }
 // The data bytes a version holds at level M (byte mode's header taken off).
-function capacity(version) { throw new Error("not implemented") }
+function capacity(version) {
+    invariant(version >= 1 && version <= MAX_VERSION, "version out of range: " + version)
+    throw new Error("not implemented")
+}
 // The data codewords: mode, count, bytes, terminator, padding to the version's data length.
-function dataCodewords(bytes, version) { throw new Error("not implemented") }
+function dataCodewords(bytes, version) {
+    invariant(version >= 1 && version <= MAX_VERSION, "version out of range: " + version)
+    throw new Error("not implemented")
+}
 // The `ecLength` Reed–Solomon codewords of `data` (GF(256), polynomial 0x11d).
-function reedSolomon(data, ecLength) { throw new Error("not implemented") }
+function reedSolomon(data, ecLength) {
+    invariant(ecLength > 0 && ecLength <= 30, "EC length out of range")
+    throw new Error("not implemented")
+}
 // GF(256) multiplication.
-function gfMul(a, b) { throw new Error("not implemented") }
+function gfMul(a, b) {
+    invariant(a >= 0 && a < 256 && b >= 0 && b < 256, "not GF(256) elements")
+    throw new Error("not implemented")
+}
 // Data codewords split into blocks, their EC added, both interleaved (the final sequence).
-function interleave(data, version) { throw new Error("not implemented") }
+function interleave(data, version) {
+    invariant(version >= 1 && version <= MAX_VERSION, "version out of range: " + version)
+    invariant(data.length === M_BLOCKS[version][2] * M_BLOCKS[version][3] + M_BLOCKS[version][4] * M_BLOCKS[version][5],
+              "wrong data length for version " + version)
+    throw new Error("not implemented")
+}
 // An empty matrix with the function patterns placed: { size, modules, reserved } (reserved:
 // function, format and version modules).
-function base(version) { throw new Error("not implemented") }
+function base(version) {
+    invariant(version >= 1 && version <= MAX_VERSION, "version out of range: " + version)
+    throw new Error("not implemented")
+}
 // The codeword bits placed in the zig-zag order (into `matrix.modules`, skipping `reserved`).
 function placeData(matrix, codewords) { throw new Error("not implemented") }
 // Whether mask `mask` flips the module at row r, column c.
-function maskBit(mask, r, c) { throw new Error("not implemented") }
+function maskBit(mask, r, c) {
+    invariant(mask >= 0 && mask <= 7, "mask out of range")
+    throw new Error("not implemented")
+}
 // The 15 format bits of level M and `mask` (BCH, XOR 0x5412).
-function formatBits(mask) { throw new Error("not implemented") }
+function formatBits(mask) {
+    invariant(mask >= 0 && mask <= 7, "mask out of range")
+    throw new Error("not implemented")
+}
 // The 18 version bits (BCH; versions ≥ 7).
-function versionBits(version) { throw new Error("not implemented") }
+function versionBits(version) {
+    invariant(version >= 7 && version <= MAX_VERSION, "no version bits below 7")
+    throw new Error("not implemented")
+}
 // The four penalty rules' sum of a finished matrix.
 function penalty(modules, size) { throw new Error("not implemented") }
 // The Wi-Fi payload of the header comment; security: network.js security.
-function wifiPayload(ssid, security, password, hidden) { throw new Error("not implemented") }
+function wifiPayload(ssid, security, password, hidden) {
+    invariant(typeof ssid === "string" && ssid !== "", "no SSID")
+    invariant(security === "WPA" || security === "WEP" || security === "nopass", "unknown QR security " + security)
+    invariant(security === "nopass" || (typeof password === "string" && password !== ""), "a secured network without its password")
+    throw new Error("not implemented")
+}
 // A payload field escaped (\ ; , : ").
 function escape(text) { throw new Error("not implemented") }
 
 // Invariants (phase 6): they throw "qr invariant: …".
 function invariant(cond, message) { if (!cond) throw new Error("qr invariant: " + message) }
+// The tables agree with themselves: every version's blocks add up to its total, the sizes grow,
+// alignment centres end at size − 7.
+function checkTables() {
+    for (var v = 1; v <= MAX_VERSION; v++) {
+        var b = M_BLOCKS[v]
+        invariant(b[2] * (b[3] + b[1]) + b[4] * (b[5] + b[1]) === b[0], "M_BLOCKS of version " + v + " do not add up")
+        invariant(b[4] === 0 || b[5] === b[3] + 1, "group 2 of version " + v + " is not one longer")
+        var a = ALIGNMENT[v]
+        invariant(v === 1 ? a.length === 0 : a[0] === 6 && a[a.length - 1] === 17 + 4 * v - 7, "alignment of version " + v)
+    }
+}
+// A matrix: its size fits its version, every module is a bool, the three finder patterns' centres
+// are dark and their separators light.
+function checkMatrix(m) {
+    invariant(m && m.version >= 1 && m.version <= MAX_VERSION && m.size === 17 + 4 * m.version, "matrix size")
+    invariant(m.mask >= 0 && m.mask <= 7, "matrix mask")
+    invariant(Array.isArray(m.modules) && m.modules.length === m.size * m.size, "matrix modules")
+    var s = m.size, at = function (r, c) { return m.modules[r * s + c] }
+    invariant(at(3, 3) && at(3, s - 4) && at(s - 4, 3), "finder centres")
+    invariant(!at(7, 7) && !at(7, s - 8) && !at(s - 8, 7), "finder separators")
+}

@@ -88,37 +88,102 @@ var NO_FOCUS = { row: "", item: "" }
 
 // The tiles in `order` (deck.tiles; unknown ids dropped, duplicates once), built from `input`;
 // a tile without a record (Bluetooth without an adapter) is left out.
-function tiles(input, order) { throw new Error("not implemented") }
+function tiles(input, order) {
+    invariant(input !== null && typeof input === "object", "no tile input")
+    invariant(Array.isArray(order) && order.every(function (id) { return typeof id === "string" }), "the tile order is not a list of ids")
+    throw new Error("not implemented")
+}
 // One tile record, or null when the tile is gone.
-function tile(id, input) { throw new Error("not implemented") }
+function tile(id, input) {
+    invariant(TILES.indexOf(id) >= 0, "unknown tile " + id)
+    throw new Error("not implemented")
+}
 // The slider records (brightness only with a backlight).
 function sliders(input) { throw new Error("not implemented") }
 // The power row (§6); thresholds: { warn, crit } percent (bar tokens).
-function powerRow(input, thresholds) { throw new Error("not implemented") }
+function powerRow(input, thresholds) {
+    invariant(thresholds && thresholds.crit < thresholds.warn, "battery thresholds out of order")
+    throw new Error("not implemented")
+}
 // The main view's rows for the tiles shown (`columns` per row), the sliders, whether a player exists.
-function rows(tileRecords, sliderRecords, hasMedia, columns) { throw new Error("not implemented") }
+function rows(tileRecords, sliderRecords, hasMedia, columns) {
+    invariant(columns > 0, "no tile columns")
+    throw new Error("not implemented")
+}
 // The first focusable item (↓ or Tab from nothing).
 function firstFocus(rowList) { throw new Error("not implemented") }
 // A focus moved by a key: "up" | "down" | "left" | "right" | "next" (Tab) | "previous"
 // (Shift+Tab); ← → only between items of a tile or footer row (sliders change instead).
-function move(rowList, focus, key) { throw new Error("not implemented") }
+function move(rowList, focus, key) {
+    checkFocus(rowList, focus)
+    invariant(["up", "down", "left", "right", "next", "previous"].indexOf(key) >= 0, "unknown move " + key)
+    throw new Error("not implemented")
+}
 // The focus kept valid after the rows changed (a row gone: the nearest row, same column).
-function reconcile(rowList, focus, previousRows) { throw new Error("not implemented") }
+function reconcile(rowList, focus, previousRows) {
+    checkRows(rowList)
+    throw new Error("not implemented")
+}
 // The row a tile or slider is in, or "" (the first row holding it; not for "power", which a
 // tile row and the power row both hold: sectionTarget names that row itself).
 function rowOf(rowList, item) { throw new Error("not implemented") }
 // Where a status section opens (§2, §9): { row, item }, or null (unknown or not shown).
-function sectionTarget(section, rowList) { throw new Error("not implemented") }
+function sectionTarget(section, rowList) {
+    invariant(typeof section === "string" && section !== "", "no section")
+    throw new Error("not implemented")
+}
 // The DND tile's menu (§3): 1 h, until tomorrow 08:00, until off; "Turn off" while on.
 function dndMenu(dnd) { throw new Error("not implemented") }
 // The Focus tile's menu: one row per focus.durations entry, "Stop" while running.
-function focusMenu(focus, durations) { throw new Error("not implemented") }
+function focusMenu(focus, durations) {
+    invariant(Array.isArray(durations) && durations.length > 0, "no focus durations")
+    throw new Error("not implemented")
+}
 // The footer's capture choice (§7): region, window, screen, record.
 function captureMenu(available) { throw new Error("not implemented") }
 // The drawer's geometry on a monitor of `width` × `height` (deck tokens `t`).
-function geometry(width, height, barHeight, edge, t) { throw new Error("not implemented") }
+function geometry(width, height, barHeight, edge, t) {
+    invariant(width > 0 && height > 0 && barHeight >= 0 && edge >= 0, "impossible monitor geometry")
+    invariant(t && t.width > 0 && t.width <= width, "the Deck is wider than the monitor")
+    throw new Error("not implemented")
+}
 // The body's height for a view of `content` height: content + 2 × padding, at most maxHeight.
-function bodyHeight(content, padding, geom) { throw new Error("not implemented") }
+function bodyHeight(content, padding, geom) {
+    invariant(content >= 0 && padding >= 0 && geom.maxHeight >= 0, "negative height")
+    throw new Error("not implemented")
+}
 
 // Invariants (phase 6): they throw "deck invariant: …".
 function invariant(cond, message) { if (!cond) throw new Error("deck invariant: " + message) }
+var ROW_KINDS = ["tiles", "slider", "media", "power", "footer"]
+var SECTION_ORDER = ["tiles", "sliders", "media", "power", "footer"]
+// The main view's rows: unique ids, known kinds, items in every row, sections top to bottom in
+// SECTION_ORDER, a tile or slider in one row only.
+function checkRows(rowList) {
+    invariant(Array.isArray(rowList), "rows is not a list")
+    var ids = {}, items = {}, last = -1
+    for (var i = 0; i < rowList.length; i++) {
+        var r = rowList[i]
+        invariant(typeof r.id === "string" && r.id !== "" && !(r.id in ids), "row id missing or twice: " + r.id)
+        ids[r.id] = true
+        invariant(ROW_KINDS.indexOf(r.kind) >= 0, "unknown row kind " + r.kind)
+        var s = SECTION_ORDER.indexOf(r.section)
+        invariant(s >= last, "sections out of order at " + r.id)
+        last = s
+        invariant(Array.isArray(r.items) && r.items.length > 0, "a row without items: " + r.id)
+        if (r.kind === "tiles" || r.kind === "slider") {
+            for (var j = 0; j < r.items.length; j++) {
+                invariant(!(r.items[j] in items), "item in two rows: " + r.items[j])
+                items[r.items[j]] = true
+            }
+        }
+    }
+}
+// A focus is NO_FOCUS or an item of an existing row.
+function checkFocus(rowList, focus) {
+    invariant(focus && typeof focus.row === "string" && typeof focus.item === "string", "not a focus")
+    if (focus.row === "" && focus.item === "") return
+    var row = null
+    for (var i = 0; i < rowList.length; i++) if (rowList[i].id === focus.row) row = rowList[i]
+    invariant(row !== null && row.items.indexOf(focus.item) >= 0, "focus on nothing: " + focus.row + "/" + focus.item)
+}

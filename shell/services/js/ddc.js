@@ -18,8 +18,15 @@
 
 // The arguments of detect, getvcp 10, setvcp 10.
 function detectArgs() { throw new Error("not implemented") }
-function getArgs(bus) { throw new Error("not implemented") }
-function setArgs(bus, value) { throw new Error("not implemented") }
+function getArgs(bus) {
+    invariant(bus >= 0 && Math.floor(bus) === bus, "not an I2C bus: " + bus)
+    throw new Error("not implemented")
+}
+function setArgs(bus, value) {
+    invariant(bus >= 0 && Math.floor(bus) === bus, "not an I2C bus: " + bus)
+    invariant(value >= 0 && value <= 65535 && Math.floor(value) === value, "not a VCP value: " + value)
+    throw new Error("not implemented")
+}
 // The displays in detect's output.
 function parseDetect(text) { throw new Error("not implemented") }
 // { current, max } in getvcp's output, or null.

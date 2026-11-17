@@ -34,8 +34,14 @@ Singleton {
     function _update(): void { throw new Error("not implemented"); }
     // Send a temperature (0 identity) when it differs from the last one sent.
     function _send(kelvin: int): void { throw new Error("not implemented"); }
-    // A test must never reach the real session's hyprsunset: true when this one would.
-    function _refused(): bool { throw new Error("not implemented"); }
+    // Invariant (phase 6): a test must never reach the real session's hyprsunset. True (logged)
+    // when this one would: no signature, or under APTUS_TEST the real one or none to compare.
+    // _send and refresh start with it.
+    function _refused(): bool {
+        const bad = _signature === "" || (Paths.test && (_realSignature === "" || _signature === _realSignature));
+        if (bad) Log.error("service.nightlight", "hyprsunset refused: not this test's own Hyprland");
+        return bad;
+    }
 
     // hyprsunset answers its IPC (false: the tile is disabled, "Night light needs hyprsunset").
     property bool available: false

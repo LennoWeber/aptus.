@@ -30,6 +30,14 @@ Singleton {
     // TODO(phase): PowerDouble or the PowerBackend LazyLoader; details, profile, profiles and
     // profilesAvailable from refreshDaemon (busctl through Apps._tool; the fake busctl in tests).
     readonly property var _src: testDouble ? fileBattery : upower.item
+    // Invariant (phase 6): a test shell never changes the power profile: setProfile and
+    // cycleProfile start with `if (_refused(what)) return;` (under APTUS_TEST with the UPower
+    // backend loaded: refused and logged).
+    function _refused(what: string): bool {
+        if (!Paths.test || !upower.item) return false;
+        Log.error("service.power", what + " refused in a test (UPower backend loaded)");
+        return true;
+    }
     readonly property bool hasBattery: !!_src && _src.hasBattery
     // 0..100
     readonly property real percentage: _src ? _src.percentage : 0

@@ -40,9 +40,17 @@ function activeStreamIds(linkGroups, activeState) { throw new Error("not impleme
 // The PipeWire device id of a node (device.id), −1 none.
 function deviceIdOf(node) { throw new Error("not implemented") }
 // The profiles of a device in `pw-dump` output (JSON text): EnumProfile with Profile current.
-function profilesOf(dumpText, deviceId) { throw new Error("not implemented") }
+function profilesOf(dumpText, deviceId) {
+    invariant(typeof dumpText === "string", "pw-dump output is not text")
+    invariant(deviceId >= 0, "no device id")
+    throw new Error("not implemented")
+}
 // `wpctl set-profile <device> <index>` arguments.
-function profileArgs(deviceId, index) { throw new Error("not implemented") }
+function profileArgs(deviceId, index) {
+    invariant(deviceId >= 0 && Math.floor(deviceId) === deviceId, "not a device id: " + deviceId)
+    invariant(index >= 0 && Math.floor(index) === index, "not a profile index: " + index)
+    throw new Error("not implemented")
+}
 
 // Invariants (phase 6): they throw "sound invariant: …".
 function invariant(cond, message) { if (!cond) throw new Error("sound invariant: " + message) }

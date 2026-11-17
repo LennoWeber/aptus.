@@ -67,15 +67,29 @@ function records(networks, enums) { throw new Error("not implemented") }
 function enumName(map, value) { throw new Error("not implemented") }
 // Security of a WifiSecurityType value; its class.
 function securityOf(value, enums) { throw new Error("not implemented") }
-function securityClass(security) { throw new Error("not implemented") }
+function securityClass(security) {
+    invariant(security in SECURITY_CLASS, "unknown security " + security)
+    throw new Error("not implemented")
+}
 // The failure reason of a ConnectionFailReason value; its text.
 function reasonOf(value, enums) { throw new Error("not implemented") }
-function failureText(reason) { throw new Error("not implemented") }
+function failureText(reason) {
+    invariant(reason in FAILURE_TEXT, "unknown failure reason " + reason)
+    throw new Error("not implemented")
+}
 // "full" | "limited" | "portal" | "none" | "unknown" of a NetworkConnectivity value.
 function connectivityOf(value, enums) { throw new Error("not implemented") }
 // An attempt starting now; the same attempt failed with a reason.
-function attempt(ssid, hidden, wasKnown, now) { throw new Error("not implemented") }
-function failed(current, reason) { throw new Error("not implemented") }
+function attempt(ssid, hidden, wasKnown, now) {
+    invariant(typeof ssid === "string" && ssid !== "" && ssid.length <= 32, "not an SSID: " + ssid)
+    invariant(now > 0, "no time")
+    throw new Error("not implemented")
+}
+function failed(current, reason) {
+    invariant(current !== null && typeof current === "object", "no attempt to fail")
+    invariant(reason in FAILURE_TEXT, "unknown failure reason " + reason)
+    throw new Error("not implemented")
+}
 // One nmcli terse line split at unescaped ":" (nmcli -t escapes ":" and "\").
 function splitTerse(line) { throw new Error("not implemented") }
 // The Wi-Fi device's IPv4 address: arguments and the parser of their output.
@@ -87,14 +101,27 @@ function parseRate(text) { throw new Error("not implemented") }
 // The active Wi-Fi connection's name, then its saved password (-s shows secrets).
 function activeArgs() { throw new Error("not implemented") }
 function parseActiveWifi(text) { throw new Error("not implemented") }
-function pskArgs(connection) { throw new Error("not implemented") }
+function pskArgs(connection) {
+    invariant(typeof connection === "string" && connection !== "", "no connection name")
+    throw new Error("not implemented")
+}
 // VPN and WireGuard connections: list, up, down.
 function vpnListArgs() { throw new Error("not implemented") }
 function parseVpns(text) { throw new Error("not implemented") }
-function vpnUpArgs(name) { throw new Error("not implemented") }
-function vpnDownArgs(name) { throw new Error("not implemented") }
+function vpnUpArgs(name) {
+    invariant(typeof name === "string" && name !== "", "no VPN name")
+    throw new Error("not implemented")
+}
+function vpnDownArgs(name) {
+    invariant(typeof name === "string" && name !== "", "no VPN name")
+    throw new Error("not implemented")
+}
 // A hidden network's connect (password "" for an open one).
-function hiddenArgs(ssid, password) { throw new Error("not implemented") }
+function hiddenArgs(ssid, password) {
+    invariant(typeof ssid === "string" && ssid !== "" && ssid.length <= 32, "not an SSID: " + ssid)
+    invariant(typeof password === "string" && password.indexOf("\n") < 0, "a password with a newline")
+    throw new Error("not implemented")
+}
 // The failure reason in an nmcli error text.
 function nmcliReason(stderr) { throw new Error("not implemented") }
 

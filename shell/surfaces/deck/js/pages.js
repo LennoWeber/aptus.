@@ -95,18 +95,30 @@ var SCHEDULES = [{ value: "sunset", label: "Sunset to sunrise" }, { value: "cust
 var LID_ACTIONS = [{ value: "lock", label: "Lock" }, { value: "suspend", label: "Suspend" }]
 
 // The page record of an id, or null (not a page).
-function page(id) { throw new Error("not implemented") }
+function page(id) {
+    invariant(typeof id === "string", "page id is not a string")
+    throw new Error("not implemented")
+}
 // The Wi-Fi list (§8): current, known in range, others by strength, "Other…".
-function wifiSections(networks, attempt) { throw new Error("not implemented") }
+function wifiSections(networks, attempt) {
+    invariant(Array.isArray(networks), "networks is not a list")
+    throw new Error("not implemented")
+}
 // One Wi-Fi row.
 function wifiRow(network, attempt) { throw new Error("not implemented") }
 // What a click on a Wi-Fi row does: "details" (the current one), "password" (secured, unknown),
 // "enterprise", "hidden" (Other…), "connect" (known or open: at once), "collapse" (expanded).
-function wifiClick(row, expanded) { throw new Error("not implemented") }
+function wifiClick(row, expanded) {
+    invariant(row && typeof row.id === "string", "no Wi-Fi row")
+    throw new Error("not implemented")
+}
 // The VPN rows.
 function vpnRows(vpns) { throw new Error("not implemented") }
 // The Bluetooth list (§8): connected, paired, nearby (while discovering).
-function btSections(devices, discovering, pairing) { throw new Error("not implemented") }
+function btSections(devices, discovering, pairing) {
+    invariant(Array.isArray(devices), "devices is not a list")
+    throw new Error("not implemented")
+}
 // One device row.
 function btRow(device, pairing) { throw new Error("not implemented") }
 // A device's menu (§8: Disconnect, Forget (risk), Rename, trust).
@@ -124,17 +136,51 @@ function ddcRows(displays) { throw new Error("not implemented") }
 function batteryRows(battery, details) { throw new Error("not implemented") }
 // An idle stepper from a setting in seconds and the idle settings ({ dimAfter, lockAfter,
 // screenOffAfter } in seconds), its steps limited to what Config accepts.
-function idleStepper(key, label, seconds, idle) { throw new Error("not implemented") }
+function idleStepper(key, label, seconds, idle) {
+    invariant(key === "idle.lockAfter" || key === "idle.screenOffAfter", "not an idle stepper: " + key)
+    invariant(seconds >= 0 && Math.floor(seconds) === seconds, "idle seconds not a whole number: " + seconds)
+    throw new Error("not implemented")
+}
 // The next value of `steps` from `minutes` in `direction` (±1), clamped to the ends.
-function stepIdle(steps, minutes, direction) { throw new Error("not implemented") }
+function stepIdle(steps, minutes, direction) {
+    invariant(Array.isArray(steps) && steps.length > 0, "no idle steps")
+    invariant(direction === 1 || direction === -1, "a step is ±1")
+    throw new Error("not implemented")
+}
 // The profile segments (Power.profiles, Power.profilesAvailable).
 function profileOptions(profiles, available) { throw new Error("not implemented") }
 // "5 min", "1 h", "1 h 30 min", "Never".
-function minutesText(minutes) { throw new Error("not implemented") }
+function minutesText(minutes) {
+    invariant(minutes >= 0, "negative minutes")
+    throw new Error("not implemented")
+}
 // A page's focus moved by ↑ ↓ (direction ±1) over its rows; "" from nothing goes to the first.
-function moveFocus(rows, id, direction) { throw new Error("not implemented") }
+function moveFocus(rows, id, direction) {
+    invariant(direction === 1 || direction === -1, "a step is ±1")
+    throw new Error("not implemented")
+}
 // The focus kept valid after the rows changed.
 function reconcileFocus(rows, id) { throw new Error("not implemented") }
 
 // Invariants (phase 6): they throw "pages invariant: …".
 function invariant(cond, message) { if (!cond) throw new Error("pages invariant: " + message) }
+// A list of sections (Wi-Fi, Bluetooth): known section ids in their order, no empty section,
+// every row id once; at most one current Wi-Fi network; the hidden row only in "more".
+function checkSections(sections, order) {
+    invariant(Array.isArray(sections), "sections is not a list")
+    var ids = {}, last = -1, current = 0
+    for (var i = 0; i < sections.length; i++) {
+        var s = sections[i], at = order.indexOf(s.id)
+        invariant(at > last, "section unknown or out of order: " + s.id)
+        last = at
+        invariant(Array.isArray(s.rows) && s.rows.length > 0, "an empty section: " + s.id)
+        for (var j = 0; j < s.rows.length; j++) {
+            var r = s.rows[j]
+            invariant(typeof r.id === "string" && !(r.id in ids), "row id missing or twice: " + r.id)
+            ids[r.id] = true
+            if (r.current) current++
+            invariant(r.id !== "hidden" || s.id === "more", "the hidden row outside \"more\"")
+        }
+    }
+    invariant(current <= 1, "two current networks")
+}

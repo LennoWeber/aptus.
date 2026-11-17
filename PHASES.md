@@ -3995,3 +3995,41 @@ Idle service; the Deck has none of its own; deck.js's tile input says so).
 
 **Path:** no fallback needed. The Wi-Fi failure reasons stay to be confirmed by Lenno's P-13
 steps (a reason other than "Wrong password" for a wrong key would move that mapping).
+
+### Phase 6 · invariants (2026-11-17)
+
+**Done** (checks only; the placeholders keep their bodies after the checks; no TODO removed):
+- Hardware safety, the stage's most important invariant: `Network._refused`, `Bt._refused`,
+  `Power._refused` (as S3's `Audio._refused`): under APTUS_TEST with the real backend loaded a
+  write is refused and logged; every write path and `Bt.pair` start with it in phase 7
+  (`_realBackend` is the loader's item, null under the test). `NightLight._refused`: no
+  signature, or under APTUS_TEST the real session's signature or none to compare, refuses and
+  logs; `_send` and `refresh` start with it. The programs come from `Apps._tool`, which under
+  APTUS_TEST only ever names the test bin (no fallback to the real program).
+- Input that reaches another program: `bluetooth.js` `startLines`/`afterPairLines` take only a
+  BlueZ address (`ADDRESS`, six hex pairs: no newline can smuggle a second bluetoothctl command);
+  the new `pinLine(pin, kind)` takes a PIN of up to 16 letters and digits or a passkey 0..999999
+  only; `answerLine` a bool; `step` known phases and events (`PHASES`, `EVENT_KINDS`).
+  `nightlight.js` `hyprctlArgs`/`probeArgs`: a signature of `[A-Za-z0-9_]` only, 0 or
+  2500..6000 K whole. `network.js`: SSIDs 1–32 characters, known failure reasons, names for
+  VPN/PSK calls, no newline in a hidden network's password. `ddc.js` bus and VCP values,
+  `sound.js` profile ids, `power.js` profile ids and the two daemon bus names.
+- Shapes: `deck.js` `checkRows` (unique ids, known kinds, sections in order, a tile or slider in
+  one row; "power" may be a tile and the power row) and `checkFocus` (NO_FOCUS or an item of a
+  row), used by `move`/`reconcile`; `geometry` (a Deck not wider than its monitor), `bodyHeight`,
+  `tiles` (a list order), `focusMenu`. `pages.js` `checkSections` (known sections in order, none
+  empty, row ids once, at most one current network, the hidden row only in "more"), the idle
+  stepper keys and whole seconds, ±1 steps. `qr.js` `checkTables` (every version's blocks add up
+  to its total, group 2 one longer, alignment centres end at size − 7) and `checkMatrix` (size,
+  mask, finder centres dark, separators light), range checks of version, mask, EC length, GF
+  elements and the interleave length; `wifiPayload` (WPA/WEP/nopass; a password unless nopass).
+- Not an invariant but validation (phase 7): a page id the Deck does not know (from `aptus msg
+  surface open deck '{"page": "x"}'`) shows the main view with a warning.
+- Test: `tests/qml/tst_s5_invariants.qml`, 7 tests, runs now and passes (each broken input is
+  refused with its own message before any placeholder body).
+
+**Found while writing:** the first interleave check read M_BLOCKS as [blocks, length] pairs; the
+table is [total, EC per block, b1, d1, b2, d2]: fixed, and `checkTables` now proves the table
+against itself (10/10 versions add up).
+
+Checked: `tst_s5_invariants` 9/9 (with init and cleanup); `tests/lint.sh` 215 files, 0 warnings.

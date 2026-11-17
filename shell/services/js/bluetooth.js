@@ -57,6 +57,13 @@ var PROMPTS = [
     { kind: "unavailable", re: /Device [0-9A-F:]+ not available/ }
 ]
 
+// The pairing phases and agent event kinds (step's invariants), and a BlueZ address: an address
+// is the only text from outside that goes into bluetoothctl's commands, so it must be exactly six
+// hex pairs (no newline can smuggle a second command).
+var PHASES = ["starting", "pairing", "confirm", "pin", "passkey", "display", "authorize", "done", "failed"]
+var EVENT_KINDS = ["attempting", "confirm", "pin", "passkey", "display", "authorize", "success", "failed", "unavailable"]
+var ADDRESS = /^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$/
+
 // The device record of a module-shaped device.
 function deviceRecord(device, enums) { throw new Error("not implemented") }
 // Records of the adapter's devices, sorted by name (blocked ones left out).
@@ -70,11 +77,31 @@ function clean(text) { throw new Error("not implemented") }
 // Agent events in `buffer` (cleaned): { events, rest }.
 function parseAgent(buffer) { throw new Error("not implemented") }
 // A pairing after an agent event (null event: just started).
-function step(pairing, event) { throw new Error("not implemented") }
+function step(pairing, event) {
+    invariant(pairing === null || PHASES.indexOf(pairing.phase) >= 0, "unknown pairing phase")
+    invariant(event === null || EVENT_KINDS.indexOf(event.kind) >= 0, "unknown agent event")
+    throw new Error("not implemented")
+}
 // The lines that start a pairing, the answers, and the lines after a success.
-function startLines(address) { throw new Error("not implemented") }
-function answerLine(yes) { throw new Error("not implemented") }
-function afterPairLines(address) { throw new Error("not implemented") }
+function startLines(address) {
+    invariant(ADDRESS.test(address), "not a BlueZ address: " + address)
+    throw new Error("not implemented")
+}
+function answerLine(yes) {
+    invariant(typeof yes === "boolean", "the answer is not a bool")
+    throw new Error("not implemented")
+}
+// The line answering a PIN ("pin": up to 16 letters and digits) or passkey ("passkey": 0..999999)
+// prompt: nothing else ever reaches bluetoothctl's stdin from the row's field.
+function pinLine(pin, kind) {
+    invariant(kind === "pin" || kind === "passkey", "not a PIN prompt: " + kind)
+    invariant(kind === "pin" ? /^[0-9A-Za-z]{1,16}$/.test(pin) : /^[0-9]{1,6}$/.test(pin) && Number(pin) <= 999999, "not a valid " + kind)
+    throw new Error("not implemented")
+}
+function afterPairLines(address) {
+    invariant(ADDRESS.test(address), "not a BlueZ address: " + address)
+    throw new Error("not implemented")
+}
 // A BlueZ address (six hex pairs).
 function validAddress(address) { throw new Error("not implemented") }
 

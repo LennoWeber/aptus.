@@ -37,6 +37,17 @@ Singleton {
     // The backend, chosen once: NetworkBackend (Quickshell.Networking) or the double; both have
     // the interface of NetworkBackend.qml.
     readonly property var _b: null
+    // The real backend's object (the LazyLoader's item; null under APTUS_TEST, where it is never
+    // loaded).
+    readonly property var _realBackend: null
+    // Invariant (phase 6): a test shell never writes NetworkManager. Every write path starts with
+    // `if (_refused(what)) return;`: under APTUS_TEST with the real backend loaded it is refused
+    // and logged (as Audio's).
+    function _refused(what: string): bool {
+        if (!Paths.test || !_realBackend) return false;
+        Log.error("service.network", what + " refused in a test (NetworkManager backend loaded)");
+        return true;
+    }
     // How many pages ask for scans now (setScanning): the scanner runs while it is above 0.
     property int _scanUsers: 0
 

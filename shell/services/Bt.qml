@@ -28,6 +28,15 @@ Singleton {
     // The backend, chosen once: BtBackend (Quickshell.Bluetooth) or the double (BtBackend.qml's
     // interface).
     readonly property var _b: null
+    // The real backend's object (null under APTUS_TEST, where it is never loaded).
+    readonly property var _realBackend: null
+    // Invariant (phase 6): a test shell never writes BlueZ, and never runs a pairing agent against
+    // the real adapter: every write path and `pair` start with `if (_refused(what)) return;`.
+    function _refused(what: string): bool {
+        if (!Paths.test || !_realBackend) return false;
+        Log.error("service.bt", what + " refused in a test (BlueZ backend loaded)");
+        return true;
+    }
     // How many pages ask for discovery now (setDiscovering).
     property int _discoveryUsers: 0
     // bluetoothctl's output not yet parsed (a prompt ends without a newline).

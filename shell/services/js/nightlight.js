@@ -23,19 +23,36 @@ var MAX_K = 6000
 // Minutes after midnight of "HH:mm" (-1 when malformed).
 function parseTime(text) { throw new Error("not implemented") }
 // The plan at `now` (Date) for the settings, the location (weather.location or null).
-function planAt(now, settings, location) { throw new Error("not implemented") }
+function planAt(now, settings, location) {
+    invariant(now instanceof Date, "now is not a Date")
+    invariant(["off", "sunset", "custom"].indexOf(settings.schedule) >= 0, "unknown schedule " + settings.schedule)
+    throw new Error("not implemented")
+}
 // Whether the light is on now: the override while it holds, else the plan.
 function activeAt(plan, override, nowMs) { throw new Error("not implemented") }
 // The override a manual switch to `on` makes under `plan`.
-function overrideFor(on, plan) { throw new Error("not implemented") }
+function overrideFor(on, plan) {
+    invariant(typeof on === "boolean", "on is not a bool")
+    throw new Error("not implemented")
+}
 // The override still holds at `nowMs`.
 function holds(override, nowMs) { throw new Error("not implemented") }
 // A temperature clamped to MIN_K..MAX_K and rounded to `step`.
-function clampTemperature(kelvin, step) { throw new Error("not implemented") }
+function clampTemperature(kelvin, step) {
+    invariant(step > 0, "no temperature step")
+    throw new Error("not implemented")
+}
 // hyprctl's arguments for a temperature (0: identity) on the instance `signature`.
-function hyprctlArgs(signature, kelvin) { throw new Error("not implemented") }
+function hyprctlArgs(signature, kelvin) {
+    invariant(typeof signature === "string" && /^[A-Za-z0-9_]+$/.test(signature), "not an instance signature: " + signature)
+    invariant(kelvin === 0 || (kelvin >= MIN_K && kelvin <= MAX_K && Math.floor(kelvin) === kelvin), "temperature out of range: " + kelvin)
+    throw new Error("not implemented")
+}
 // hyprctl's arguments asking hyprsunset for its temperature (the availability check).
-function probeArgs(signature) { throw new Error("not implemented") }
+function probeArgs(signature) {
+    invariant(typeof signature === "string" && /^[A-Za-z0-9_]+$/.test(signature), "not an instance signature: " + signature)
+    throw new Error("not implemented")
+}
 
 // Invariants (phase 6): they throw "nightlight invariant: …".
 function invariant(cond, message) { if (!cond) throw new Error("nightlight invariant: " + message) }
