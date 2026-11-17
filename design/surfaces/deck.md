@@ -150,7 +150,7 @@ matching tile or slider gets a 600 ms `hover` wash pulse once the content has se
 | Keyboard light | `brightnessctl` on the first `*::kbd_backlight` LED; this ThinkPad currently exposes none (`/sys/class/leds`), so the OSD kind and keys stay inert until one appears |
 | Night light | `hyprsunset` IPC (`hyprctl hyprsunset temperature N` / `identity`) |
 | Battery, profile | `Quickshell.Services.UPower` (`UPower.displayDevice`, `PowerProfiles`) |
-| Keep awake | `IdleInhibitor` (Quickshell.Wayland) on a hidden shell surface, plus a logind `idle` inhibitor (`systemd-inhibit --what=idle`) |
+| Keep awake | `Idle.setKeepAwake`: the idle timers stop, plus a logind `idle` inhibitor (`systemd-inhibit --what=idle`); Hyprland 0.57.1 ignores an `IdleInhibitor` on a shell layer surface (S6 probe) |
 
 ## 11. Edge cases
 
