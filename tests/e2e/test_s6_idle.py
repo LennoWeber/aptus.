@@ -80,7 +80,9 @@ def test_screen_off_and_on(w: S6World) -> None:
 def test_locked_screen_off(w: S6World) -> None:
     w.lock()
     idle(w, lockedScreenOff=2)
-    assert w.idle()["timers"]["lock"] == 0 and w.idle()["timers"]["lockedScreenOff"] == 2
+    # session.json is watched: the new timers arrive a moment after the write
+    w.nested.wait_for(lambda: w.idle()["timers"]["lockedScreenOff"] == 2, 3)
+    assert w.idle()["timers"]["lock"] == 0
     w.nested.wait_for(lambda: w.idle()["screenOff"] and not dpms_on(w), 6)
     w.nested.key("Shift_L")
     w.nested.wait_for(lambda: dpms_on(w), 4)
