@@ -353,3 +353,7 @@ def test_power_without_the_daemon_has_no_profile_choice(s5: Nested) -> None:
     write(s5, "power", dict(s5env.POWER, daemon=False))
     open_deck(s5, {"page": "power"}, view="power")
     s5.wait_for(lambda: page(s5)["profiles"] == [], 3)
+
+
+def test_zz_shell_log_is_clean(s5: Nested) -> None:
+    s5env.assert_clean_log(s5)

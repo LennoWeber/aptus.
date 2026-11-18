@@ -96,7 +96,7 @@ Singleton {
     // when this one would: no signature, or under APTUS_TEST the real one or none to compare.
     // _flush and refresh start with it.
     function _refused(): bool {
-        const bad = _signature === "" || (Paths.test && (_realSignature === "" || _signature === _realSignature));
+        const bad = NL.refused(_signature, _realSignature, Paths.test);
         if (bad) Log.error("service.nightlight", "hyprsunset refused: not this test's own Hyprland");
         return bad;
     }

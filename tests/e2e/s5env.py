@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -78,17 +79,17 @@ AUDIO = {
     "ready": True, "defaultSink": 41, "defaultSource": 51,
     "sinks": [
         {"id": 41, "name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "description": "Speakers",
-         "properties": {"media.class": "Audio/Sink", "device.id": "31", "device.bus": "pci",
+         "properties": {"node.name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "media.class": "Audio/Sink", "device.id": "31", "device.bus": "pci",
                         "device.form-factor": "internal"}, "volume": 0.45, "muted": False},
         {"id": 42, "name": "alsa_output.pci-0000_00_1f.3.hdmi-stereo", "description": "HDMI / DisplayPort",
-         "properties": {"media.class": "Audio/Sink", "device.id": "31", "device.bus": "pci"}, "volume": 1.0, "muted": False},
+         "properties": {"node.name": "alsa_output.pci-0000_00_1f.3.hdmi-stereo", "media.class": "Audio/Sink", "device.id": "31", "device.bus": "pci"}, "volume": 1.0, "muted": False},
         {"id": 43, "name": "bluez_output.AA_BB_CC_00_00_01.1", "description": "WH-1000XM4",
-         "properties": {"media.class": "Audio/Sink", "device.id": "33", "device.bus": "bluetooth",
+         "properties": {"node.name": "bluez_output.AA_BB_CC_00_00_01.1", "media.class": "Audio/Sink", "device.id": "33", "device.bus": "bluetooth",
                         "device.form-factor": "headphone"}, "volume": 0.6, "muted": False},
     ],
     "sources": [
         {"id": 51, "name": "alsa_input.pci-0000_00_1f.3.analog-stereo", "description": "Internal microphone",
-         "properties": {"media.class": "Audio/Source", "device.id": "31", "device.bus": "pci"}, "volume": 0.7, "muted": False},
+         "properties": {"node.name": "alsa_input.pci-0000_00_1f.3.analog-stereo", "media.class": "Audio/Source", "device.id": "31", "device.bus": "pci"}, "volume": 0.7, "muted": False},
     ],
     "streams": [
         {"id": 61, "app": "Firefox", "icon": "firefox", "volume": 0.8, "muted": False, "input": False, "playing": True},
@@ -430,6 +431,15 @@ def type_text(n: Nested, text: str) -> None:
     time.sleep(0.1)
 
 
+def chord(n: Nested, modifier: str, keysym: str) -> None:
+    """A key with a modifier held (wtype -M … -k … -m …) on the nested socket."""
+    if not n.wayland_display or n.wayland_display == os.environ.get("WAYLAND_DISPLAY"):
+        raise RuntimeError("no nested display: refusing to type into the real session")
+    subprocess.run(["wtype", "-M", modifier, "-k", keysym, "-m", modifier],
+                   env=dict(os.environ, WAYLAND_DISPLAY=n.wayland_display), check=True, timeout=10)
+    time.sleep(0.08)
+
+
 def page(n: Nested) -> dict:
     """The open page's own summary (DeckState `page`)."""
     return deck(n)["page"]
@@ -474,3 +484,22 @@ def _write(path: Path, doc: dict) -> None:
 def _script(path: Path, text: str) -> None:
     path.write_text(text)
     path.chmod(0o755)
+
+
+# Warnings that are not the shell's: Qt's portal registration in the nested session.
+KNOWN_WARNINGS = [re.compile(r"qt\.qpa\.services.*Failed to register with host portal")]
+
+
+def assert_clean_log(n: Nested) -> None:
+    """No warning or error in the shell log (07 §13; the brief: nothing above info), and no
+    Hyprland config error in the nested session."""
+    log = (n.home / "aptus-shell.log").read_text(errors="replace")
+    bad = [line for line in log.splitlines()
+           if re.search(r"\b(WARN|ERROR|CRIT|FATAL)\b|invariant|refused", line) and not any(k.search(line) for k in KNOWN_WARNINGS)]
+    assert not bad, "\n".join(bad[:20])
+    assert n.hyprctl("configerrors").strip() in ("", "no errors")
+
+
+def rows_of(p: dict, section: str) -> list[str]:
+    """A page summary's row ids of one section (Wi-Fi, Bluetooth)."""
+    return next((s["rows"] for s in p.get("rows", []) if s["id"] == section), [])

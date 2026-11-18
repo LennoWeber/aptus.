@@ -160,3 +160,49 @@ def test_no_profiles_daemon_makes_the_power_tile_unavailable(s5: Nested) -> None
     open_deck(s5)                                             # the open asks busctl again
     s5.wait_for(lambda: tile(deck(s5), "power")["stateText"] == "Unavailable" and tile(deck(s5), "power")["disabled"], 3)
     assert deck(s5)["profile"] == ""
+
+
+# The status cluster's items from the right edge of the bar (bar.md §6: battery, sound, Bluetooth,
+# Wi-Fi; 24 px apart), and the section each opens.
+STATUS = [(38, "power", {"row": "power", "item": "power"}), (62, "sound", {"row": "volume", "item": "volume"}),
+          (86, "bluetooth", {"row": "tiles0", "item": "bluetooth"}), (110, "network", {"row": "tiles0", "item": "wifi"})]
+
+
+@pytest.mark.parametrize("offset,section,pulse", STATUS, ids=[s[1] for s in STATUS])
+def test_a_status_item_click_opens_its_section(s5: Nested, offset: int, section: str, pulse: dict) -> None:
+    mons = s5.hyprctl("monitors", as_json=True)
+    mon = next(m for m in mons if m["focused"])
+    extent = (max(m["x"] + m["width"] for m in mons), max(m["y"] + m["height"] for m in mons))
+    s5.vpointer("click", mon["x"] + mon["width"] - offset, mon["y"] + 15, *extent)
+    s5.wait_for(lambda: (d := deck(s5)) is not None and d["pulse"] == pulse, 3)
+    assert deck(s5)["view"] == "main"
+    s5.vpointer("move", mon["x"] + mon["width"] // 3, mon["y"] + mon["height"] // 2, *extent)
+
+
+def test_the_deck_opening_closes_spotlight(s5: Nested) -> None:
+    s5.shortcut("spotlight")
+    s5.wait_for(lambda: monitor(s5)["notch"] == "spotlight", 3)
+    s5.shortcut("deck")
+    s5.wait_for(lambda: monitor(s5)["deck"] and monitor(s5)["notch"] != "spotlight", 3)
+    assert monitor(s5)["top"] == "deck" and monitor(s5)["keyboard"]
+
+
+def test_super_c_closes_from_a_page(s5: Nested) -> None:
+    open_deck(s5, {"page": "power"}, view="power")
+    s5.shortcut("deck")
+    s5.wait_for(lambda: not monitor(s5)["deck"], 3)
+    s5.wait_for(lambda: deck(s5) is None, 3)
+    assert monitor(s5)["deckPages"] == ["main"]
+
+
+def test_shift_enter_opens_a_tiles_page(s5: Nested) -> None:
+    open_deck(s5)
+    keys(s5, "Down")
+    s5env.chord(s5, "shift", "Return")
+    s5.wait_for(lambda: deck(s5)["view"] == "network", 3)
+    keys(s5, "Escape")
+    s5.wait_for(lambda: deck(s5)["view"] == "main" and deck(s5)["ready"], 3)
+
+
+def test_zz_shell_log_is_clean(s5: Nested) -> None:
+    s5env.assert_clean_log(s5)

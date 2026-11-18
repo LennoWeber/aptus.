@@ -45,7 +45,9 @@ Item {
         }
     }
     Label {
-        x: Tokens.padRowH
+        // left like the page's other labels (x with anchors.right alone moved it to the buttons)
+        anchors.left: parent.left
+        anchors.leftMargin: Tokens.padRowH
         anchors.right: minus.left
         anchors.rightMargin: Tokens.s4
         anchors.verticalCenter: parent.verticalCenter

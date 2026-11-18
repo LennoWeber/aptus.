@@ -85,6 +85,12 @@ function probeArgs(signature) {
     return ["-i", signature, "hyprsunset", "temperature"]
 }
 // hyprsunset answers (probe): the query's answer is a number ("Couldn't connect …" otherwise).
+// Whether hyprsunset may be sent to `signature` (phase 6, the hardware-safety invariant): never
+// without one; under APTUS_TEST (`test`) only with the real session's signature known and
+// different, so a test shell never tints Lenno's screen.
+function refused(signature, realSignature, test) {
+    return signature === "" || (test === true && (realSignature === "" || signature === realSignature))
+}
 function answers(text) { return /^\s*\d+\s*$/.test(String(text)) }
 
 // Invariants (phase 6): they throw "nightlight invariant: …".

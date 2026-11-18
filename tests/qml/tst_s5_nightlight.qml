@@ -10,6 +10,14 @@ TestCase {
     function at(h, m) { return new Date(2026, 10, 17, h, m, 0, 0) }
     function custom(from, to) { return { schedule: "custom", temperature: 4000, from: from, to: to } }
 
+    function test_a_test_shell_never_sends_to_the_real_session() {
+        verify(NL.refused("", "real", true))
+        verify(NL.refused("", "real", false))
+        verify(NL.refused("real", "real", true), "its own signature is the real one")
+        verify(NL.refused("nested", "", true), "the real one unknown")
+        verify(!NL.refused("nested", "real", true))
+        verify(!NL.refused("real", "", false), "the real session itself")
+    }
     function test_parse_time() {
         compare(NL.parseTime("20:00"), 1200)
         compare(NL.parseTime("7:05"), 425)
