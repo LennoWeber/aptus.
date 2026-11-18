@@ -36,10 +36,19 @@ Item {
     function _submitPin(): void { if (_pinValid) pinEntered(pinField.text); }
 
     implicitHeight: column.implicitHeight
-    onRenamingChanged: if (renaming) { renameField.text = record.name; Qt.callLater(focusField); }
+    onRenamingChanged: {
+        if (renaming) { renameField.text = record.name; Qt.callLater(focusField); }
+        else _releaseKeyboard();
+    }
     on_PhaseChanged: {
         pinField.text = "";
         if (_phase === "pin" || _phase === "passkey") Qt.callLater(focusField);
+        else _releaseKeyboard();
+    }
+    // A field that hides keeps the keyboard (Qt leaves it on a hidden TextInput, which would eat
+    // the next Esc): the row takes it, and keys reach the page and the Deck again.
+    function _releaseKeyboard(): void {
+        for (let p = Window.activeFocusItem; p; p = p.parent) if (p === root) { root.forceActiveFocus(); return; }
     }
 
     Column {
@@ -82,12 +91,13 @@ Item {
             width: parent.width
             visible: root.renaming
             placeholder: "Device name"
+            // Enter taken here (before TextInput's accepted): the field hides as it acts
             keyFilter: event => {
-                if (event.key !== Qt.Key_Escape) return false;
-                root.renameCancelled();
+                if (event.key === Qt.Key_Escape) root.renameCancelled();
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (renameField.text.trim() !== "") root.renamed(renameField.text.trim()); }
+                else return false;
                 return true;
             }
-            onAccepted: if (text.trim() !== "") root.renamed(text.trim())
         }
         // The pairing view (pages.js pairingView): the digits to confirm or type, a PIN field, the error.
         Label {
@@ -113,11 +123,11 @@ Item {
             visible: root._phase === "pin" || root._phase === "passkey"
             placeholder: root._phase === "passkey" ? "Six-digit passkey" : "PIN"
             keyFilter: event => {
-                if (event.key !== Qt.Key_Escape) return false;
-                root.confirmed(false);
+                if (event.key === Qt.Key_Escape) root.confirmed(false);
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root._submitPin();
+                else return false;
                 return true;
             }
-            onAccepted: root._submitPin()
         }
         Label {
             x: Tokens.padRowH

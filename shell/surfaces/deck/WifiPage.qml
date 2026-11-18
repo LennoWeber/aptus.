@@ -58,6 +58,12 @@ DeckPage {
             }
             if (net && isEnter(event) && (net.buttonFocus >= 0 || expanded.mode === "share")) { net.pressButton(); return true; }
         }
+        // the expanded enterprise row: Enter opens the network settings (its one button)
+        if (expanded && expanded.id === focusId && expanded.mode === "enterprise" && isEnter(event)) {
+            Network.openSettings();
+            _collapse();
+            return true;
+        }
         const vpn = vpnRows.find(v => v.id === focusId);
         if (vpn && (isEnter(event) || event.key === Qt.Key_Space)) { _vpnToggled(vpn.name, !vpn.active); return true; }
         if (isEnter(event) && focusId !== "" && focusId !== "switch") { _rowClicked(focusId); return true; }
@@ -165,6 +171,10 @@ DeckPage {
             readonly property bool isTitle: rid.indexOf("title:") === 0
             readonly property bool isVpn: rid.indexOf("vpn:") === 0
             readonly property var record: isTitle ? null : isVpn ? (root.vpnRows.find(v => v.id === rid) || null) : root._row(rid)
+            // The last network record (a row that leaves keeps its text while the list changes); a
+            // blank one on a title or VPN row.
+            property var held: ({ id: "", ssid: "", label: "", glyph: "", secure: false, subtitle: "", current: false, kind: "network", enterprise: false })
+            onRecordChanged: if (record && !isVpn) held = record
             objectName: "row:" + rid
             width: parent ? parent.width : 0
             height: isTitle ? titleLabel.height : isVpn ? vpnRow.height : network.implicitHeight
@@ -205,7 +215,7 @@ DeckPage {
                 id: network
                 visible: !entry.isTitle && !entry.isVpn
                 width: parent.width
-                record: !entry.isTitle && !entry.isVpn && entry.record ? entry.record : network.record
+                record: !entry.isVpn && entry.record ? entry.record : entry.held
                 mode: root.expanded && root.expanded.id === entry.rid ? root.expanded.mode : ""
                 attempt: Network.attempt && entry.record && (entry.rid === "hidden" ? Network.attempt.hidden
                          : !Network.attempt.hidden && Network.attempt.ssid === entry.record.ssid) ? Network.attempt : null

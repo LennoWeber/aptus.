@@ -59,6 +59,18 @@ DeckPage {
         return false;
     }
     // A custom time field's Enter: kept when it is "HH:mm", else the old text comes back.
+    // A time field's keys: Enter keeps the time (taken before TextInput's accepted, which would
+    // let the key reach the page), Esc puts the setting back and returns the keyboard to the page.
+    function _fieldKey(event: var, which: string, text: string): bool {
+        if (isEnter(event)) {
+            _timeEntered(which, text);
+            return true;
+        }
+        if (event.key !== Qt.Key_Escape) return false;
+        (which === "from" ? fromField : toField).text = String(Config.get("nightLight." + which) || "");
+        root.forceActiveFocus();
+        return true;
+    }
     function _timeEntered(which: string, text: string): void {
         const t = text.trim();
         if (NL.parseTime(t) < 0) {
@@ -205,7 +217,7 @@ DeckPage {
             width: Tokens.s10 * 2
             placeholder: "From"
             text: String(Config.get("nightLight.from") || "")
-            onAccepted: root._timeEntered("from", text)
+            keyFilter: event => root._fieldKey(event, "from", fromField.text)
             FocusRing { target: fromField; targetRadius: Tokens.field.radius; shown: root.keyboardNav && root.focusId === "from" }
         }
         Label { anchors.verticalCenter: parent.verticalCenter; ink: "meta"; text: "to" }
@@ -215,7 +227,7 @@ DeckPage {
             width: Tokens.s10 * 2
             placeholder: "To"
             text: String(Config.get("nightLight.to") || "")
-            onAccepted: root._timeEntered("to", text)
+            keyFilter: event => root._fieldKey(event, "to", toField.text)
             FocusRing { target: toField; targetRadius: Tokens.field.radius; shown: root.keyboardNav && root.focusId === "to" }
         }
     }

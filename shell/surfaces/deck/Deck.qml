@@ -22,13 +22,15 @@ Drawer {
     transform: []
 
     // This monitor's state (deckPages) and the view on top: "main" or a page id (pages.js); a
-    // page id the Deck does not know shows the main view (logged).
+    // page id the Deck does not know, or the Bluetooth page without an adapter (deck.md §11),
+    // shows the main view (logged).
     readonly property MonitorState monitorState: SurfaceManager.monitors[monitorName] || null
     readonly property var pages: monitorState ? monitorState.deckPages : ["main"]
     readonly property string view: {
         const p = pages[pages.length - 1];
-        return p === "main" || P.page(p) ? p : "main";
+        return p === "main" || _pageShown(p) ? p : "main";
     }
+    function _pageShown(id: string): bool { return P.page(id) !== null && (id !== "bluetooth" || Bt.available); }
     // Geometry (deck.js geometry) and the height the shown view asks for (clamped).
     readonly property var geometry: width > 0 && height > 0 ? D.geometry(width, height, Tokens.barHeight, Tokens.frameEdge, _t)
                                                             : ({ x: 0, y: 0, width: 0, maxHeight: 0 })
@@ -111,6 +113,18 @@ Drawer {
 
     focus: true
     Keys.onPressed: event => { if (root._onKey(event)) event.accepted = true; }
+    // A focused field that hides or is disabled (a row collapsed, a connect began) leaves the
+    // keyboard with a focus scope above the Deck: the Deck takes it back (a menu keeps its own).
+    readonly property Item _focusItem: Window.activeFocusItem
+    on_FocusItemChanged: if (open && _focusLost()) Qt.callLater(_reclaimFocus)
+    function _reclaimFocus(): void { if (open && _focusLost()) root.forceActiveFocus(); }
+    // The keyboard sits with nothing, or with a focus scope above the Deck (DrawerSlot's Loader,
+    // the window's root).
+    function _focusLost(): bool {
+        if (_focusItem === null) return true;
+        for (let p = root.parent; p; p = p.parent) if (p === _focusItem) return true;
+        return false;
+    }
 
     onOpenChanged: {
         // the args arrive after `open` (DrawerSlot): the rest a turn later
@@ -129,8 +143,11 @@ Drawer {
     onPagesChanged: {
         const p = pages[pages.length - 1];
         if (p !== "main" && !P.page(p)) Log.warn("surface.deck", "unknown page \"" + p + "\": showing the main view");
+        else if (p !== "main" && !_pageShown(p)) Log.info("surface.deck", "no Bluetooth adapter: showing the main view");
     }
-    onTargetHeightChanged: if (_progress > 0) _shownHeight = targetHeight
+    // (while open, also before the open animation's first frame: a page's rows that arrive then,
+    // such as Bluetooth's Nearby once discovery starts, would be lost otherwise)
+    onTargetHeightChanged: if (open) _shownHeight = targetHeight
     onRowsChanged: {
         try {
             focusAt = D.reconcile(rows, focusAt, _previousRows);

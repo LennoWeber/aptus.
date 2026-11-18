@@ -13,7 +13,7 @@ Item {
     id: root
 
     // A pages.js Wi-Fi row and its expansion mode ("" collapsed).
-    property var record: ({ id: "", ssid: "", glyph: "", secure: false, subtitle: "", current: false, kind: "network", enterprise: false })
+    property var record: ({ id: "", ssid: "", label: "", glyph: "", secure: false, subtitle: "", current: false, kind: "network", enterprise: false })
     property string mode: ""
     // Network.attempt when it is this row's, else null; Network.details for the current network.
     property var attempt: null
@@ -50,6 +50,14 @@ Item {
         root.collapseRequested();
         return true;
     }
+    // A field's keys: Esc collapses, Enter runs `enter` (taken here, before TextInput's accepted:
+    // the connect disables the field, and an Enter it ignored would reach the page as a row click).
+    function _fieldKey(event: var, enter: var): bool {
+        if (_escape(event)) return true;
+        if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return false;
+        enter();
+        return true;
+    }
     // Enter on the focused button of the details view (the share view: Done).
     function pressButton(): void {
         if (mode === "share") { collapseRequested(); return; }
@@ -68,7 +76,16 @@ Item {
     }
 
     implicitHeight: column.implicitHeight
+    // A field that hides keeps the keyboard (Qt leaves it on a hidden TextInput, which would eat
+    // the next Esc): the row takes it, and keys reach the page and the Deck again.
+    function _releaseKeyboard(): void {
+        for (let p = Window.activeFocusItem; p; p = p.parent) if (p === root) { root.forceActiveFocus(); return; }
+    }
+    // A failed attempt keeps the field and gives it the keyboard back (the field was disabled).
+    on_ConnectingChanged: if (!_connecting && (mode === "password" || mode === "hidden"))
+        Qt.callLater(() => { if (root.mode === "password") password.forceFocus(); else if (root.mode === "hidden") hiddenPassword.forceFocus(); })
     onModeChanged: {
+        if (mode !== "password" && mode !== "hidden") _releaseKeyboard();
         _confirmForget = false;
         reveal = false;
         buttonFocus = -1;
@@ -125,7 +142,7 @@ Item {
                      : [{ label: "IP address", value: root.details.ip || "—" }].concat(root.details.rate ? [{ label: "Speed", value: root.details.rate }] : [])
                 delegate: Item {
                     required property var modelData
-                    width: parent.width
+                    width: parent ? parent.width : 0
                     height: Tokens.listRow.height - Tokens.s4
                     Label { anchors.verticalCenter: parent.verticalCenter; ink: "meta"; text: parent.modelData.label }
                     Label { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; tabular: true; text: parent.modelData.value }
@@ -185,8 +202,7 @@ Item {
             visible: root.mode === "hidden"
             enabled: !root._connecting
             placeholder: "Network name"
-            keyFilter: event => root._escape(event)
-            onAccepted: hiddenPassword.forceFocus()
+            keyFilter: event => root._fieldKey(event, () => hiddenPassword.forceFocus())
         }
         Row {
             width: parent.width
@@ -199,8 +215,7 @@ Item {
                 enabled: !root._connecting
                 password: !root.reveal
                 placeholder: "Password"
-                keyFilter: event => root._escape(event)
-                onAccepted: root._connect()
+                keyFilter: event => root._fieldKey(event, () => root._connect())
             }
             Field {
                 id: hiddenPassword
@@ -209,8 +224,7 @@ Item {
                 enabled: !root._connecting
                 password: !root.reveal
                 placeholder: "Password (empty for an open network)"
-                keyFilter: event => root._escape(event)
-                onAccepted: root._connect()
+                keyFilter: event => root._fieldKey(event, () => root._connect())
             }
             IconButton {
                 id: eye

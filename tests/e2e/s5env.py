@@ -20,6 +20,7 @@ import copy
 import json
 import os
 import shutil
+import subprocess
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -418,6 +419,20 @@ def keys(n: Nested, *names: str, pause: float = 0.08) -> None:
     for k in names:
         n.key(k)
         time.sleep(pause)
+
+
+def type_text(n: Nested, text: str) -> None:
+    """Type text through wtype on the nested socket (the focused field gets it)."""
+    if not n.wayland_display or n.wayland_display == os.environ.get("WAYLAND_DISPLAY"):
+        raise RuntimeError("no nested display: refusing to type into the real session")
+    subprocess.run(["wtype", "--", text], env=dict(os.environ, WAYLAND_DISPLAY=n.wayland_display),
+                   check=True, timeout=10)
+    time.sleep(0.1)
+
+
+def page(n: Nested) -> dict:
+    """The open page's own summary (DeckState `page`)."""
+    return deck(n)["page"]
 
 
 def focus_page_row(n: Nested, row: str, tries: int = 30) -> None:

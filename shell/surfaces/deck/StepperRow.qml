@@ -16,17 +16,20 @@ Item {
     // The values − and + walk through, in order (pages.js idleStepper: only values Config accepts,
     // 0 = never last); − / + are disabled at the ends.
     property var steps: []
+    // As a JS array (a list passed through a delegate's modelData arrives as a sequence, which
+    // pages.js refuses).
+    readonly property var _steps: Array.from(steps || [])
     property bool keyboardFocus: false
 
     signal changed(int value)
 
     // − (direction −1) or + (+1): the neighbouring step, emitted through `changed`.
     function step(direction: int): void {
-        if (steps.length === 0) return;
-        const next = P.stepIdle(steps, value, direction);
+        if (_steps.length === 0) return;
+        const next = P.stepIdle(_steps, value, direction);
         if (next !== value) changed(next);
     }
-    function _can(direction: int): bool { return steps.length > 0 && P.stepIdle(steps, value, direction) !== value; }
+    function _can(direction: int): bool { return _steps.length > 0 && P.stepIdle(_steps, value, direction) !== value; }
 
     implicitHeight: Tokens.listRow.height
 

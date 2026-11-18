@@ -108,7 +108,9 @@ DeckPage {
     Component.onDestruction: Bt.setDiscovering(monitorName, false)
     Connections {
         target: Bt
-        function onEnabledChanged(): void { root._discover(); }
+        // a turn later: the change arrives inside the double's (or BlueZ's) property update, and a
+        // write from there would re-enter it
+        function onEnabledChanged(): void { Qt.callLater(root._discover); }
     }
 
     Label {
@@ -126,6 +128,10 @@ DeckPage {
             required property string rid
             readonly property bool isTitle: rid.indexOf("title:") === 0
             readonly property var record: isTitle ? null : root._row(rid)
+            // The last record (a row that leaves keeps its text while the list changes); a blank one
+            // on a title row.
+            property var held: ({ id: "", address: "", name: "", glyph: "", subtitle: "", connected: false, paired: false, busy: false })
+            onRecordChanged: if (record) held = record
             objectName: "row:" + rid
             width: parent ? parent.width : 0
             height: isTitle ? titleLabel.height : device.implicitHeight
@@ -144,7 +150,7 @@ DeckPage {
                 id: device
                 visible: !entry.isTitle
                 width: parent.width
-                record: !entry.isTitle && entry.record ? entry.record : device.record
+                record: entry.record || entry.held
                 pairing: entry.record ? P.pairingView(Bt.pairing, entry.record.address) : null
                 renaming: entry.record !== null && root.renaming === entry.record.address
                 keyboardFocus: root.keyboardNav && root.focusId === entry.rid
