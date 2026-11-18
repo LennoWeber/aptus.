@@ -28,6 +28,7 @@ Singleton {
     property bool screenOff: false
     // The timers in seconds (session.js idle timers; 0 = off).
     property var timers: ({ dim: 0, lock: 0, screenOff: 0, lockedScreenOff: 0 })
+    onTimersChanged: _apply()
     // The backlight value (0..1) before the dim, restored on input; -1 when nothing was dimmed.
     property real _dimFrom: -1
     // The backlight while the dim and the restore run (animated; written through Brightness).
@@ -60,6 +61,21 @@ Singleton {
         } catch (e) {
             Log.error("service.idle", "idle timers: " + e);
             try { timers = S.idleTimers(settings, null, Session.locked, keepAwake); } catch (e2) { Log.error("service.idle", String(e2)); }
+        }
+    }
+    // The timers to the IdleMonitors: a monitor whose timer changed is switched off, given the new
+    // timeout while off, and switched on again (Quickshell 0.3.2 IdleMonitor: a timeout changed
+    // while enabled, or enabled with timeout 0 and set later, never fires; probe in S6 phase 7).
+    function _apply(): void {
+        const pairs = [[dimMonitor, timers.dim], [lockMonitor, timers.lock], [screenOffMonitor, timers.screenOff],
+                       [lockedScreenOffMonitor, timers.lockedScreenOff]];
+        for (const [m, v] of pairs) {
+            if (m.enabled === (v > 0) && (v === 0 || m.timeout === v)) continue;
+            m.enabled = false;
+            if (v > 0) {
+                m.timeout = v;
+                m.enabled = true;
+            }
         }
     }
     // The dim stage: eDP-1's backlight to dimTarget over idleDimMs (externals: `dimmed` drives the
@@ -104,28 +120,33 @@ Singleton {
                  inhibitor: inhibitor.running };
     }
 
-    // The four stages (0 = off: the monitor is disabled).
+    // The four stages (0 = off: the monitor is disabled). Not bound to `timers`: _apply sets them
+    // (Quickshell 0.3.2 ignores a timeout changed while a monitor is enabled, probe in S6 phase 7).
     IdleMonitor {
-        enabled: root.timers.dim > 0
-        timeout: root.timers.dim
+        id: dimMonitor
+        enabled: false
+        timeout: 1
         respectInhibitors: true
         onIsIdleChanged: isIdle ? root._dim() : root._undim()
     }
     IdleMonitor {
-        enabled: root.timers.lock > 0
-        timeout: root.timers.lock
+        id: lockMonitor
+        enabled: false
+        timeout: 1
         respectInhibitors: true
         onIsIdleChanged: if (isIdle) { Log.info("service.idle", "idle: locking"); Session.lock(); }
     }
     IdleMonitor {
-        enabled: root.timers.screenOff > 0
-        timeout: root.timers.screenOff
+        id: screenOffMonitor
+        enabled: false
+        timeout: 1
         respectInhibitors: true
         onIsIdleChanged: isIdle ? root._screenOff() : root._screenOn()
     }
     IdleMonitor {
-        enabled: root.timers.lockedScreenOff > 0
-        timeout: root.timers.lockedScreenOff
+        id: lockedScreenOffMonitor
+        enabled: false
+        timeout: 1
         respectInhibitors: true
         onIsIdleChanged: isIdle ? root._screenOff() : root._screenOn()
     }
