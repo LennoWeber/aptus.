@@ -118,7 +118,8 @@ the shell's first frame shows the frame colour, not black.
 2. `MonitorShell` per screen creates its layers (§4) hidden.
 3. Services start lazily on first use, except `Hypr`, `Notifications` (must own the bus name
    before apps send), `Shortcuts`, `Ipc`, `Idle`, `Session` (lock state), `Wallpaper`,
-   `Brightness` (its backlight scan runs at start, so the first brightness key finds the device).
+   `Brightness` (its backlight scan runs at start, so the first brightness key finds the device),
+   `NightLight` (a schedule must act without the Deck ever opening; S5).
 4. If `~/.local/state/aptus/locked` exists: lock immediately (crash restore), no intro.
 5. Otherwise, the first start of a Hyprland session (the flag `intro.<HYPRLAND_INSTANCE_SIGNATURE>`
    in `$XDG_RUNTIME_DIR/aptus/` is missing) plays M-01; restarts don't.
@@ -154,7 +155,7 @@ MonitorState {
   notch:     "rest" | "spotlight" | "switcher" | "today" | "session" | "polkit"
              | "gallery" | "jot" | "keys" | "keysPeek" | "focusPicker" | "card:<activity>"
   passive:   queue of { id, kind: toast|osd|event, payload, priority, key, born, waited, replying, rev }
-  deck:      { open: bool, pages: [ "main", "wifi", … ] }
+  deck:      { open: bool, pages: [ "main", "network", … ] }
   overview:  bool
   menu:      null | { anchorX, anchorY, model, owner, onTriggered(row) }   (MenuHost closes the
              menu, then calls onTriggered; an owner that toggles its menu checks `owner` on press)
