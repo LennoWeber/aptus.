@@ -9,7 +9,7 @@ and the same calls.jsonl, one `[name, *args]` list per call):
   - `gdbus` (logind: `monitor` prints the lines the test appends to logind-events, `call … Get
     LidClosed` answers from lid-closed), `systemctl`, `loginctl`, `systemd-run`,
     `systemd-inhibit` (records, then sleeps until killed), `fprintd-list` and `fprintd-verify`
-    (answers from fingers / finger-result), `hyprlock` (the fallback: records, writes
+    (answers from fingers, no-reader and finger-result), `hyprlock` (the fallback: records, writes
     hyprlock.pid, waits until hyprlock-exit holds a code and exits with it), `pgrep` (hyprlock:
     from hyprlock.pid), `aptus` (`lid status|start|stop` from lid-inhibitor) and `aptus-session`
     (`stop`: the release step);
@@ -77,7 +77,10 @@ while True:
     time.sleep(3600)
 """,
     "fprintd-list": """
-if os.path.exists(os.path.join(base, "fingers")):
+if os.path.exists(os.path.join(base, "no-reader")):
+    print("No devices available")
+    code = 1
+elif os.path.exists(os.path.join(base, "fingers")):
     print("Fingerprints for user %s on Test Reader (press):" % (args[0] if args else "?"))
     print(" - #0: right-index-finger")
 else:
@@ -220,6 +223,10 @@ class S6World:
     def fingers(self, enrolled: bool) -> None:
         """What the fake fprintd-list answers."""
         self._switch("fingers", enrolled)
+
+    def reader(self, present: bool) -> None:
+        """Whether the fake fprintd-list finds a reader (absent: "No devices available", exit 1)."""
+        self._switch("no-reader", not present)
 
     def finger_result(self, code: int) -> None:
         """The exit code of the next fake fprintd-verify (0: a match)."""

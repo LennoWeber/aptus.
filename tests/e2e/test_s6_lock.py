@@ -1,6 +1,6 @@
 """S6 lock screen in a nested session (surfaces/session.md §1, M-25; brief: the test PAM stack
 only, never Lenno's account): lock and unlock, the marker, a wrong password and faillock's text,
-the OSD of a media key while locked, the fingerprint beside PAM, the built-in pill when the
+the OSD of a media key while locked, the fingerprint beside PAM and hidden without a finger, the built-in pill when the
 content is broken, the hyprlock fallback when the lock is refused, P-12 (the shell killed while
 locked relocks at once, 10 ×) and 50 lock/unlock cycles."""
 from __future__ import annotations
@@ -105,6 +105,26 @@ def test_fingerprint_beside_pam(w: S6World) -> None:
         w.wait_phase("unlocked", 8)
     finally:
         w.fingers(False)
+        setting(w.nested, "lock.fingerprint", None)
+
+
+def test_fingerprint_hidden_without_a_finger_or_a_reader(w: S6World) -> None:
+    """P-22's hidden path: the setting on, but no finger enrolled (as on this machine), then no
+    reader at all: no glyph, no fprintd-verify, the password unlocks, nothing hangs."""
+    setting(w.nested, "lock.fingerprint", True)
+    try:
+        for present in (True, False):
+            w.reader(present)
+            before = len(w.calls("fprintd-list"))
+            verifies = len(w.calls("fprintd-verify"))
+            w.lock()
+            w.nested.wait_for(lambda: len(w.calls("fprintd-list")) > before, 5)
+            time.sleep(0.5)
+            assert w.session()["fingerprint"] == "off"
+            assert len(w.calls("fprintd-verify")) == verifies
+            w.unlock()
+    finally:
+        w.reader(True)
         setting(w.nested, "lock.fingerprint", None)
 
 
