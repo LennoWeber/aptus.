@@ -101,7 +101,7 @@ drawer).
 
 **Path:** `shell.qml` sets `settings.watchFiles` from `APTUS_DEV`; `aptus dev` exports it.
 
-## P-14 · lid inhibitor without polkit — **first half passes** (2026-11-07)
+## P-14 · lid inhibitor without polkit — **first half passes; the second half is Lenno's** (2026-11-07, S6 2026-11-18)
 
 `pkaction` shows `org.freedesktop.login1.inhibit-handle-lid-switch` with `implicit any: no`, so a
 process outside a session could have been refused. It is not: a transient user unit
@@ -110,11 +110,59 @@ process outside a session could have been refused. It is not: a transient user u
 the session scope. The second half (lid closed → lock only; after logout, logind's own policy
 again) needs Lenno's hands and the S6 lock; it runs then.
 
-## P-22 · fingerprint — **not runnable yet** (2026-11-07)
+S6 (nested, fakes only: no real `systemd-run`, `systemd-inhibit` or logind): the inhibitor is
+`aptus lid start` (`lib/aptus/lid`: `systemd-run --user --unit=aptus-lid --collect
+--property=BindsTo=aptus-guard.service --property=After=aptus-guard.service systemd-inhibit
+--what=handle-lid-switch --mode=block --who=aptus … sleep infinity`), run by the shell at its start
+and whenever `power.lidAction` changes (`tests/unit/test_lid.py`, `tests/e2e/test_s6_lid.py`: the
+closed lid locks and turns the internal output off; docked it disables it and re-enables it on
+opening; `PrepareForSleep` locks at once). The unit is isolation code, held back at the merge until
+the S2 round trip has passed. Without it `aptus lid status` answers "not held" and logind's own
+policy applies, which is the designed fallback (`suspend` behaviour, the lock on `PrepareForSleep`).
+
+Lenno's check, in an aptus session after install, on mains, no external monitor:
+1. `aptus lid status` prints `held`; `systemd-inhibit --list | grep aptus` shows
+   `handle-lid-switch` `block`; `systemctl --user show -p BindsTo aptus-lid` names
+   `aptus-guard.service`. No polkit prompt has appeared since login.
+2. Close the lid for 10 s, open it: the machine did not suspend (`journalctl -b -u
+   systemd-logind | tail` has no "Suspending"), the aptus lock screen shows; unlock.
+3. With an external monitor: close the lid: eDP-1 goes off (`hyprctl monitors` lists it disabled),
+   the session is not locked; open it: eDP-1 is back.
+4. Log out (`Super+M`); in the greeter or Umbriel: `systemd-inhibit --list | grep aptus` is empty
+   and `systemctl --user status aptus-lid` says the unit is not loaded; closing the lid now
+   suspends as logind is configured.
+
+**Path:** if a prompt appears at (1) or the inhibitor outlives the session at (4):
+`power.lidAction = suspend` (no lid inhibitor; the lock on `PrepareForSleep` covers it).
+
+## P-22 · fingerprint — **hidden path passes; the finger is Lenno's** (2026-11-07, S6 2026-11-18)
 
 `fprintd-list lenno`: one Synaptics reader, **no finger enrolled**. `lock.fingerprint` stays off by
 default and hidden while nothing is enrolled. Enrolling (`fprintd-enroll`) is machine state that
 Umbriel would also see; it is Lenno's choice and not part of aptus. The probe runs in S6.
+
+S6 (nested, fake `fprintd-list`/`fprintd-verify`, the test PAM stack):
+- Hidden path (`test_fingerprint_hidden_without_a_finger_or_a_reader`): with `lock.fingerprint`
+  on, no finger enrolled, and then no reader at all ("No devices available", exit 1): no glyph,
+  no `fprintd-verify`, the password unlocks; nothing waits on the reader.
+- Beside PAM (`test_fingerprint_beside_pam`, the test stack has no `pam_fprintd`): a finger
+  enrolled and the setting on: the glyph shows, `fprintd-verify` runs beside the password, its
+  success unlocks.
+- The real stack `/etc/pam.d/hyprlock` (→ `system-auth`) has `pam_fprintd` before `pam_unix`: with a
+  finger enrolled, PAM itself asks for the finger first and the shell does not run
+  `fprintd-verify` (session.md §1). `pam_fprintd` waits up to its own timeout (30 s by default)
+  before `pam_unix` asks for the password: a password typed meanwhile is held and sent then.
+
+Lenno's check, only if a finger is ever enrolled (`fprintd-enroll`, his choice; Umbriel sees it):
+1. In an aptus session, `Super+L`: the pill shows the fingerprint glyph and PAM's finger prompt
+   under it; touch the reader: it unlocks.
+2. `Super+L`, type the password and Enter without touching: it unlocks once `pam_fprintd` gives up
+   (≤ 30 s); note how long it took.
+3. Unplugging is not possible (built-in reader): skip the "reader absent" case.
+
+**Path:** if (2) is too slow, the designed fallback: the option stays off (`lock.fingerprint` has no
+effect on the PAM path) and Lenno removes `pam_fprintd` from his own PAM stack if he wants that
+(system file, root: not aptus's decision).
 
 ## P-04 · recovery before the next compositor — **pre-check: the assumed order does not hold; fallback** (2026-11-09, read-only)
 
@@ -403,3 +451,92 @@ S7 phase 7 (2026-11-16, `tests/e2e/test_s7_zbudgets.py`, 4 windows, warm opens):
 
 **Path:** no fallback needed for terminals. If Zen or Electron drops pastes: raise
 `pasteFocusWaitMs`, else the fallback of 11-roadmap (copy only, event "Copied — Ctrl+V to paste").
+
+## P-12 · the shell killed while locked — **pass 10/10** (2026-11-18, nested, S6)
+
+- `tests/e2e/test_s6_lock.py::test_p12_shell_killed_while_locked_relocks`: the nested session is
+  locked, the nested `qs` (its own pid, never by name) gets SIGKILL ten times, 11 s apart (three
+  crashes within 10 s would switch the supervisor to its slow retry, 07 §10). Each time the
+  supervisor restarted the shell, which found `~/.local/state/aptus/locked` and locked again at
+  once (no capture, no intro: phase `locked`, `instant`). From the kill to the new lock:
+  1.26–1.36 s (the supervisor's 1 s restart delay plus the start). The marker stayed throughout;
+  the password then unlocked and removed it.
+- Meanwhile Hyprland keeps the session locked (`misc.allow_session_lock_restore = true`; the S6
+  probe showed that a lock client that goes away leaves the session locked and a second client may
+  take the lock over).
+- A refused lock (test hook `refuseLock`) starts the fallback hyprlock (fake), restarts it when it
+  exits non-zero and counts as locked until it exits 0 (`test_refused_lock_falls_back_to_hyprlock`);
+  the supervisor's crash-limit hyprlock under `APTUS_TEST` comes only from the test bin
+  (`tests/unit/test_supervise.py`).
+
+**Path:** as designed; the hyprlock fallback stays for the crash limit and a refused lock.
+
+## P-18 · `PamContext` with the service `hyprlock` — **pass with a test stack; the real account is Lenno's** (2026-11-18, nested, S6)
+
+- `PamContext` takes `configDirectory` + `config`; under `APTUS_TEST` only, the shell uses
+  `$HOME/.aptus-test/pam/aptus-test` (`[success=done default=ignore] pam_exec.so expose_authtok`
+  with a script that accepts one test password, then `pam_deny`; never `pam_unix`, never a real
+  account). Outside `APTUS_TEST` it is `config: "hyprlock"` from `/etc/pam.d`.
+- Correct password unlocks (50 cycles, `test_lock_unlock_50_times`); a wrong one shakes the pill
+  and shows "Wrong password"; faillock's two lines ("The account is locked due to 3 failed
+  logins." / "(1 minute left to unlock)") are collected per attempt and shown as "Account locked
+  for 1 min" (`test_wrong_password_then_faillock`).
+- `/etc/pam.d/hyprlock` → `login` → `system-auth`: `pam_faildelay 2 s`, `pam_fprintd`, `pam_unix`,
+  `pam_deny`; **no `pam_faillock`**, so faillock's text cannot occur on this machine as configured
+  (the relay is tested with the test stack). PAM's own prompt arrives in German ("Passwort: ") and
+  is not shown; its messages are relayed as sent.
+
+Lenno's check, in an aptus session after install (one wrong password only; never three):
+1. `Super+L`; type a wrong password, Enter: after about 2 s the pill shakes and "Wrong password"
+   shows; the field is empty and keeps the focus.
+2. Type the right password, Enter: it unlocks (the veil fades into the desktop).
+3. `aptus logs | grep 'PAM:'` shows the attempts without any password text.
+
+**Path:** as designed (service `hyprlock`). Fallback if (2) fails: the PAM service `login`
+(`Session.qml`, the production `config`).
+
+## P-19 · Quickshell `PolkitAgent` registers in Hyprland — **the double passes; the real agent is Lenno's** (2026-11-18, nested, S6)
+
+- Never against the real polkitd from a test: a nested session shares the real session's
+  `XDG_SESSION_ID`, so an agent registered there could take Lenno's prompts. Under `APTUS_TEST`
+  the shell uses a double with `PolkitAgent`'s API, fed by `$HOME/.aptus-test/polkit-request.json`
+  (`tests/e2e/test_s6_polkit.py`: a wrong then a right password, Esc and a click outside cancel,
+  a request while locked opens after the unlock, a request at the shell's start opens late, a
+  failed registration posts its toast).
+- No other agent runs in a Hyprland session here (polkit-kde-agent autostarts only in KDE);
+  `hyprpolkitagent` is not installed.
+
+Lenno's check, in an aptus session after install:
+1. `aptus msg shell state | grep -o '"registered":[a-z]*'` prints `"registered":true` (and
+   `aptus logs` has no "polkit: not registered").
+2. `pkexec true`: the aptus prompt opens in the notch with the action id
+   `org.freedesktop.policykit.exec`; a wrong password shakes it and keeps it open; the right one
+   closes it and `pkexec` exits 0 (`echo $?`).
+3. `pkexec true` again, then Esc: the prompt closes and `pkexec` reports that it was dismissed
+   (exit 126).
+
+**Path:** as designed. Fallback if (1) is false or (2) shows no prompt: `hyprpolkitagent`, which
+needs `sudo dnf install hyprpolkitagent` and an `exec-once` that only Lenno adds.
+
+## IdleInhibitor on a layer surface; IdleMonitor timeouts — **not honoured; set while disabled** (2026-11-17/18, nested, S6)
+
+- Quickshell's `IdleInhibitor` on a 1 × 1 layer surface (background and overlay layer) is ignored
+  by Hyprland 0.57.1: the idle timers kept firing. Keep awake therefore switches aptus's timers
+  off and holds a logind `idle` inhibitor (`systemd-inhibit --what=idle`) instead (session.md §2,
+  deck.md, 07 §6). The `idle_inhibit fullscreen` window rule is honoured.
+- Quickshell 0.3.2's `IdleMonitor` ignores a `timeout` changed while it is `enabled`, and one
+  enabled with timeout 0 and given its timeout later never fires. `Idle._apply` switches a monitor
+  off, sets the timeout and switches it on again (`tests/e2e/test_s6_idle.py`).
+
+## Session lock objects — **a destroyed lock stays locked; one lock object per process** (2026-11-17, nested, S6)
+
+- `WlSessionLock` locks in ≈ 7 ms, `secure` ≈ 36 ms later. Destroying a locked `WlSessionLock`
+  leaves the session locked (Hyprland's "lock dead" screen): fail closed. The same process can
+  never lock again afterwards ("Failed to acquire session lock", `locked` flips back to false), so
+  the lock object is a permanent child of `Lock`, never in a Loader, and a refusal shows as
+  `locked` turning false (→ the hyprlock fallback).
+- A capture of every output before the lock (`ScreencopyView`, `live: false`, `grabToImage`) takes
+  ≈ 60 ms; the veil's first frame arrives ≈ 40 ms after it is created.
+- `hl.dsp.dpms({ action = "off" | "on", monitor = … })`; `hl.monitor` is no dispatcher, so the
+  docked lid disables eDP-1 through `hl.dispatch` inside a function, and re-enabling needs
+  `disabled = false`.
