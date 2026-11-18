@@ -426,11 +426,13 @@ Singleton {
             if (!m) return;
             _internalSaved = { x: m.x, y: m.y, scale: m.scale };
             internalDisabled = true;
-            Hypr.dispatch(`hl.monitor({ output = "${name}", disabled = true })`);
+            // hl.monitor is no dispatcher: hl.dispatch takes it inside a function (S6 phase 7)
+            Hypr.dispatch(`function() hl.monitor({ output = "${name}", disabled = true }) end`);
         } else {
             const s = _internalSaved || { x: 0, y: 0, scale: 1 };
             internalDisabled = false;
-            Hypr.dispatch(`hl.monitor({ output = "${name}", mode = "preferred", position = "${s.x}x${s.y}", scale = ${s.scale} })`);
+            // `disabled = false` is needed: without it the output stays off (S6 phase 7)
+            Hypr.dispatch(`function() hl.monitor({ output = "${name}", disabled = false, mode = "preferred", position = "${s.x}x${s.y}", scale = ${s.scale} }) end`);
         }
     }
     // The monitor that plays eDP-1 (testConfig.internal under APTUS_TEST).
