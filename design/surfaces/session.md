@@ -62,7 +62,9 @@ simply skips the fade.
   the supervisor restarts the shell within 1 s, which sees the marker and locks again at once.
 - If the shell fails to start three times within 10 s, the supervisor starts
   `hyprlock -c ~/.local/state/aptus/hyprlock.conf` (styled by aptus, isolation row 36; Lenno's own
-  `hyprlock.conf` stays untouched) to take over the lock.
+  `hyprlock.conf` stays untouched) to take over the lock. It looks like the lock without its motion:
+  the clock, the date and the pill at the same heights on the theme's `ground` (no wallpaper, never
+  a screenshot), "Password for <user>", "Wrong password"; hyprlock shows the pill on every monitor.
 - The shell's lock object lives as long as the shell: a lock destroyed while locked leaves the
   session locked for good (fail closed), and Quickshell refuses a second lock in that process. If
   the lock is refused, or the compositor does not confirm it within `secureTimeoutMs`, the shell
