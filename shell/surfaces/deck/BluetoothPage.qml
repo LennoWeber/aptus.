@@ -46,6 +46,9 @@ DeckPage {
             if (it) _menu(row.address, it.mapToItem(root, it.width / 2, it.height).x, it.mapToItem(root, 0, it.height).y);
             return true;
         }
+        const view = P.pairingView(Bt.pairing, row.address);
+        if (isEnter(event) && view && (view.phase === "confirm" || view.phase === "authorize")) { Bt.confirmPairing(true); return true; }
+        if (isEnter(event) && view && view.phase !== "failed") return true;     // pairing: wait
         if (isEnter(event)) { _rowClicked(row.address); return true; }
         return false;
     }

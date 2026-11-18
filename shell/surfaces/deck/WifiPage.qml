@@ -47,6 +47,17 @@ DeckPage {
             _collapse();
             return true;
         }
+        // the expanded current network: ← → over its buttons, Enter presses (share: Enter is Done)
+        if (expanded && expanded.id === focusId && (expanded.mode === "details" || expanded.mode === "share")) {
+            const row = rowItem(focusId);
+            let net = null;
+            for (let i = 0; row && i < row.children.length; i++) if (row.children[i] instanceof NetworkRow) net = row.children[i] as NetworkRow;
+            if (net && (event.key === Qt.Key_Left || event.key === Qt.Key_Right) && expanded.mode === "details") {
+                net.buttonFocus = Math.max(0, Math.min(2, net.buttonFocus + (event.key === Qt.Key_Right ? 1 : -1)));
+                return true;
+            }
+            if (net && isEnter(event) && (net.buttonFocus >= 0 || expanded.mode === "share")) { net.pressButton(); return true; }
+        }
         const vpn = vpnRows.find(v => v.id === focusId);
         if (vpn && (isEnter(event) || event.key === Qt.Key_Space)) { _vpnToggled(vpn.name, !vpn.active); return true; }
         if (isEnter(event) && focusId !== "" && focusId !== "switch") { _rowClicked(focusId); return true; }

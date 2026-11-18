@@ -23,6 +23,9 @@ Item {
     property bool keyboardFocus: false
     // The password field shows its text (the eye).
     property bool reveal: false
+    // The keyboard's button in the details view (← → move, Enter presses; -1 none): 0 Share,
+    // 1 Disconnect, 2 Forget.
+    property int buttonFocus: -1
 
     signal activated()
     signal connectRequested(string ssid, string password)
@@ -47,6 +50,14 @@ Item {
         root.collapseRequested();
         return true;
     }
+    // Enter on the focused button of the details view (the share view: Done).
+    function pressButton(): void {
+        if (mode === "share") { collapseRequested(); return; }
+        if (mode !== "details") return;
+        if (buttonFocus === 0) shareRequested();
+        else if (buttonFocus === 1) disconnectRequested();
+        else if (buttonFocus === 2) forgetButton.press();
+    }
     function _connect(): void {
         if (_connecting) return;
         if (mode === "hidden") {
@@ -60,6 +71,7 @@ Item {
     onModeChanged: {
         _confirmForget = false;
         reveal = false;
+        buttonFocus = -1;
         if (mode === "password" || mode === "hidden") Qt.callLater(focusField);
         if (mode === "") { password.text = ""; hiddenName.text = ""; hiddenPassword.text = ""; }
     }
@@ -121,17 +133,20 @@ Item {
             }
             Row {
                 spacing: Tokens.gapDrawerItem
-                Button { glyph: "qr_code_2"; text: "Share"; onClicked: root.shareRequested() }
-                Button { glyph: "link_off"; text: "Disconnect"; onClicked: root.disconnectRequested() }
+                Button { glyph: "qr_code_2"; text: "Share"; keyboardFocus: root.buttonFocus === 0; onClicked: root.shareRequested() }
+                Button { glyph: "link_off"; text: "Disconnect"; keyboardFocus: root.buttonFocus === 1; onClicked: root.disconnectRequested() }
                 Button {
-                    variant: "risk"
-                    glyph: "delete"
-                    text: root._confirmForget ? "Press again to forget" : "Forget"
-                    onClicked: {
+                    id: forgetButton
+                    function press(): void {
                         if (!root._confirmForget) { root._confirmForget = true; forgetTimer.restart(); return; }
                         root._confirmForget = false;
                         root.forgetRequested();
                     }
+                    variant: "risk"
+                    keyboardFocus: root.buttonFocus === 2
+                    glyph: "delete"
+                    text: root._confirmForget ? "Press again to forget" : "Forget"
+                    onClicked: press()
                 }
             }
         }

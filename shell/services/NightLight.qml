@@ -31,7 +31,8 @@ Singleton {
     // Store nightLight.temperature (clamped) and turn the light on with it (Spotlight's
     // "Night light 3500"; the Display page's slider: the sends are throttled).
     function setTemperature(kelvin: int): void {
-        const k = NL.clampTemperature(kelvin, Tokens.surfaces.deck.temperatureStep);
+        if (!_t) return;
+        const k = NL.clampTemperature(kelvin, _t.temperatureStep);
         if (Config.get("nightLight.temperature") !== k) Config.set("nightLight.temperature", k);
         if (!active) override = NL.overrideFor(true, plan);
         _update();
@@ -54,6 +55,7 @@ Singleton {
     }
     // The plan, the sun times and the light brought up to date (the tick, a setting).
     function _update(): void {
+        if (!_t) return;
         const now = new Date();
         const loc = Config.loaded ? Config.get("weather.location") : null;
         const t = Sun.times(now, loc);
@@ -117,18 +119,21 @@ Singleton {
     // The latest temperature waiting for the throttle or the running hyprctl (-1 none).
     property int _pending: -1
     property bool _busy: false
+    // The Deck's tokens (null until Tokens has read tokens.json: NightLight starts with the shell).
+    readonly property var _t: Tokens.surfaces.deck || null
+    on_TChanged: _update()
     function _settings(): var {
         return { schedule: _schedule, temperature: _setting(), from: String(Config.get("nightLight.from") || "20:00"),
                  to: String(Config.get("nightLight.to") || "07:00") };
     }
-    function _setting(): int { return NL.clampTemperature(Number(Config.get("nightLight.temperature")) || 4000, Tokens.surfaces.deck.temperatureStep); }
+    function _setting(): int { return NL.clampTemperature(Config.get("nightLight.temperature"), _t.temperatureStep); }
     function _readSchedule(): void {
         const s = String(Config.get("nightLight.schedule") || "off");
         _schedule = ["off", "sunset", "custom"].indexOf(s) >= 0 ? s : "off";
     }
 
     Timer { id: tick; onTriggered: root._update() }
-    Timer { id: throttle; interval: Tokens.surfaces.deck.writeThrottleMs; onTriggered: if (root._pending >= 0 && !root._busy) root._flush() }
+    Timer { id: throttle; interval: root._t ? root._t.writeThrottleMs : 1; onTriggered: if (root._pending >= 0 && !root._busy) root._flush() }
     // hyprsunset can start after the shell (aptus-sunset) or restart: asked again every minute
     // until it answers.
     Timer { interval: 60000; repeat: true; running: !root.available; onTriggered: root.refresh() }

@@ -321,6 +321,10 @@ Drawer {
         if (_progress === 0) _shownHeight = targetHeight;
         _pendingSection = args && args.section ? D.sectionTarget(args.section, rows) : null;
         root.forceActiveFocus();
+        // hyprsunset may have started after the shell (aptus-sunset): ask again now
+        if (!NightLight.available) NightLight.refresh();
+        // the profiles daemon may have stopped or started since (deck.md §11)
+        Power.refreshDaemon();
         if (Motion.reduced) {
             _progress = 1;
             _shownHeight = targetHeight;
