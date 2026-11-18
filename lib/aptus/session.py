@@ -117,6 +117,40 @@ def start_guard(paths: Paths, env: Mapping[str, str]) -> bool:
     return True
 
 
+SUNSET_UNIT = "aptus-sunset"   # hyprsunset for the night light (surfaces/deck.md §10)
+
+
+def start_sunset(paths: Paths, env: Mapping[str, str]) -> bool:
+    """Step 6 (S5), after apply and only while the guard runs (the caller checks): hyprsunset
+    for the Night light as `systemd-run --user --unit=aptus-sunset --collect
+    --property=BindsTo=aptus-guard.service --property=After=aptus-guard.service
+    --setenv=WAYLAND_DISPLAY=… --setenv=HYPRLAND_INSTANCE_SIGNATURE=… <hyprsunset> -i`: bound
+    to the guard, it ends with the session; `-i` starts at identity (without it hyprsunset sets
+    6000 K). The shell's NightLight talks to it through `hyprctl hyprsunset`. True when
+    systemd-run started it; False without hyprsunset or the session's environment. Not called
+    from start() yet: held back until Lenno's round trip, like S4's clipd (PHASES.md S5)."""
+    log = logging.getLogger("aptus.session")
+    wayland = env.get("WAYLAND_DISPLAY", "")
+    signature = env.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    if not wayland or not signature:
+        log.warning("no aptus-sunset: WAYLAND_DISPLAY or HYPRLAND_INSTANCE_SIGNATURE is not set")
+        return False
+    exe = system.tool(paths, "hyprsunset")
+    if exe is None:
+        log.info("no aptus-sunset: hyprsunset is not installed")
+        return False
+    r = system.run(paths, ["systemd-run", "--user", f"--unit={SUNSET_UNIT}", "--collect", "--quiet",
+                           f"--property=BindsTo={guard.UNIT}.service",
+                           f"--property=After={guard.UNIT}.service",
+                           f"--setenv=WAYLAND_DISPLAY={wayland}",
+                           f"--setenv=HYPRLAND_INSTANCE_SIGNATURE={signature}", exe, "-i"])
+    if not r.ok:
+        log.warning("aptus-sunset did not start: %s", r.stderr.strip() or (
+            "not available" if r.skipped else f"systemd-run exit {r.code}"))
+        return False
+    return True
+
+
 def lease_step(paths: Paths, env: Mapping[str, str], manifest: Manifest, gen: Generation,
                report: StartReport) -> apply.Taken | None:
     """Step 4: the Own targets a leased key requires (apply.apply_required), then ops.take with
