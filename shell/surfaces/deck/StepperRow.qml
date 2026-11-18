@@ -21,13 +21,13 @@ Item {
     readonly property var _steps: Array.from(steps || [])
     property bool keyboardFocus: false
 
-    signal changed(int value)
+    signal stepped(int to)
 
-    // − (direction −1) or + (+1): the neighbouring step, emitted through `changed`.
+    // − (direction −1) or + (+1): the neighbouring step, emitted through `stepped`.
     function step(direction: int): void {
         if (_steps.length === 0) return;
         const next = P.stepIdle(_steps, value, direction);
-        if (next !== value) changed(next);
+        if (next !== value) stepped(next);
     }
     function _can(direction: int): bool { return _steps.length > 0 && P.stepIdle(_steps, value, direction) !== value; }
 

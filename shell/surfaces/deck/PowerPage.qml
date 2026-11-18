@@ -117,7 +117,7 @@ DeckPage {
             valueText: modelData.text
             steps: modelData.steps
             keyboardFocus: root.keyboardNav && root.focusId === modelData.key
-            onChanged: value => root._idleChanged(modelData.key, value)
+            onStepped: to => root._idleChanged(modelData.key, to)
         }
     }
     SectionTitle { text: "When the lid closes" }
