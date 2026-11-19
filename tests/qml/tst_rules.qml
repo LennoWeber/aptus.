@@ -222,6 +222,16 @@ TestCase {
         r = t(t(r, "spotlight"), "today")
         compare(r.monitors.A.notch, "today")
     }
+    function test_deck_open_without_page_shows_main() {
+        var r = o(fresh(), "deck", { page: "network" })
+        compare(r.monitors.A.deckPages, ["main", "network"])
+        r = o(r, "deck", { page: "sound" })                 // another page replaces it
+        compare(r.monitors.A.deckPages, ["main", "sound"])
+        r = o(r, "deck", { section: "dnd" })                // a section: back to the top
+        compare(r.monitors.A.deckPages, ["main"]); compare(r.monitors.A.deckArgs, { section: "dnd" })
+        r = o(r, "deck")
+        compare(r.monitors.A.deckPages, ["main"]); verify(r.monitors.A.deck)
+    }
     function test_interactive_and_top() {
         var r = fresh()
         verify(!r.monitors.A.interactive); compare(r.monitors.A.top, "")

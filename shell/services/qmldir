@@ -29,3 +29,4 @@ singleton Calc 1.0 Calc.qml
 singleton Lease 1.0 Lease.qml
 singleton Switcher 1.0 Switcher.qml
 singleton Progress 1.0 Progress.qml
+singleton Ddc 1.0 Ddc.qml

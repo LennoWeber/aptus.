@@ -67,6 +67,8 @@ Singleton {
         active.loopState = s === MprisLoopState.None ? MprisLoopState.Playlist : s === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None;
         _touch(active);
     }
+    // Make a player the active one (the Deck's pager, `[` / `]`; S5): the controls above act on it.
+    function choose(player: var): void { if (player && players.indexOf(player) >= 0) _touch(player); }
     // "Hide until it changes": remember the active player's current track.
     function hideUntilChanged(): void { hiddenTrack = trackKey; }
     // XF86AudioPlay with no player at all (notch.md §5).

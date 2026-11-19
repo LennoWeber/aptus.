@@ -118,7 +118,8 @@ the shell's first frame shows the frame colour, not black.
 2. `MonitorShell` per screen creates its layers (§4) hidden.
 3. Services start lazily on first use, except `Hypr`, `Notifications` (must own the bus name
    before apps send), `Shortcuts`, `Ipc`, `Idle`, `Session` (lock state), `Wallpaper`,
-   `Brightness` (its backlight scan runs at start, so the first brightness key finds the device).
+   `Brightness` (its backlight scan runs at start, so the first brightness key finds the device),
+   `NightLight` (a schedule must act without the Deck ever opening; S5).
 4. If `~/.local/state/aptus/locked` exists: lock immediately (crash restore), no intro.
 5. Otherwise, the first start of a Hyprland session (the flag `intro.<HYPRLAND_INSTANCE_SIGNATURE>`
    in `$XDG_RUNTIME_DIR/aptus/` is missing) plays M-01; restarts don't.
@@ -154,7 +155,7 @@ MonitorState {
   notch:     "rest" | "spotlight" | "switcher" | "today" | "session" | "polkit"
              | "gallery" | "jot" | "keys" | "keysPeek" | "focusPicker" | "card:<activity>"
   passive:   queue of { id, kind: toast|osd|event, payload, priority, key, born, waited, replying, rev }
-  deck:      { open: bool, pages: [ "main", "wifi", … ] }
+  deck:      { open: bool, pages: [ "main", "network", … ] }
   overview:  bool
   menu:      null | { anchorX, anchorY, model, owner, onTriggered(row) }   (MenuHost closes the
              menu, then calls onTriggered; an owner that toggles its menu checks `owner` on press)
@@ -225,12 +226,13 @@ code −1 and no output, and the program's late exit is ignored.
 | `Switcher` | Alt+Tab MRU order, threshold, commit | `Hypr` | events |
 | `Progress` | progress activities (downloads, copies) from notification hints | `Notifications` | events |
 | `Apps` | desktop entries, icons, running-app lookup | `DesktopEntries` | on change |
-| `Audio` | sinks, sources, streams, volumes, mute | `Quickshell.Services.Pipewire` | events |
+| `Audio` | sinks, sources, streams, volumes, mute, device profiles | `Quickshell.Services.Pipewire`; profiles from `pw-dump`, set with `wpctl set-profile` (S5) | events |
 | `Brightness` | eDP-1 backlight, keyboard LED if present | `/sys/class/backlight/*` and `/sys/class/leds/*::kbd_backlight` (`$APTUS_SYSFS` instead of `/sys`; under `APTUS_TEST` only inside the test HOME; sysfs has no inotify, so the files are read at start and after every own write), `brightnessctl` to write (under `APTUS_TEST` only a test tree's `aptus_test…` devices) | after writes |
 | `NightLight` | temperature, schedule, sun times | `hyprsunset` via `hyprctl hyprsunset`; sunrise/sunset computed locally from `weather.location` (NOAA formula) | minute tick while scheduled |
-| `Network` | devices, Wi-Fi list, connect, VPN | `Quickshell.Networking` (P-13), `nmcli` | events |
-| `Bt` | adapter, devices, pairing | `Quickshell.Bluetooth` | events |
-| `Power` | battery, power profile | `Quickshell.Services.UPower`, `powerprofilesctl` | events |
+| `Network` | devices, Wi-Fi list, connect, VPN | `Quickshell.Networking` (P-13) for state, scan and connect; `nmcli` for IP and rate, the saved password (QR), forget, hidden networks (the secret on stdin), VPNs | events |
+| `Bt` | adapter, devices, pairing | `Quickshell.Bluetooth`; pairing through a `bluetoothctl` child as the BlueZ agent (Quickshell registers none; S5) | events |
+| `Power` | battery, power profile | `Quickshell.Services.UPower` and its `PowerProfiles`; the daemon's presence by `busctl … NameHasOwner` (both bus names); the cycle count from sysfs | events |
+| `Ddc` | external monitors' brightness | `ddcutil detect --brief`, `getvcp`/`setvcp 10` (optional; when the Display page opens) | on open |
 | `Media` | players, the active player rule | `Quickshell.Services.Mpris` | events |
 | `Notifications` | server, toasts, history, held queue, interruption policy | `Quickshell.Services.Notifications` | events |
 | `Clipboard` | history, pins, paste-back | `cliphist -db-path …`, `wl-copy`, `wtype` | on open + `aptus-clipd` signal file |

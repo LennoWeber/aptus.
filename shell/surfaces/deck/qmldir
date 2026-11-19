@@ -1,2 +1,21 @@
 module qs.surfaces.deck
 Deck 1.0 Deck.qml
+DeckMain 1.0 DeckMain.qml
+DeckSlider 1.0 DeckSlider.qml
+DeckMedia 1.0 DeckMedia.qml
+DeckPowerRow 1.0 DeckPowerRow.qml
+DeckFooter 1.0 DeckFooter.qml
+DeckPage 1.0 DeckPage.qml
+PulseWash 1.0 PulseWash.qml
+WifiPage 1.0 WifiPage.qml
+NetworkRow 1.0 NetworkRow.qml
+QrCode 1.0 QrCode.qml
+BluetoothPage 1.0 BluetoothPage.qml
+DeviceRow 1.0 DeviceRow.qml
+SoundPage 1.0 SoundPage.qml
+AudioDeviceRow 1.0 AudioDeviceRow.qml
+StreamRow 1.0 StreamRow.qml
+DisplayPage 1.0 DisplayPage.qml
+PowerPage 1.0 PowerPage.qml
+StepperRow 1.0 StepperRow.qml
+singleton DeckState 1.0 DeckState.qml

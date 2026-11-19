@@ -227,8 +227,10 @@ function doOpen(c, req) {
     if (s === "deck") {
         if (isInteractiveMode(m.notch) || pinnedCard(m)) closeNotchOn(c, m)
         if (m.overview) closeOverviewOn(c, m)
-        if (!m.deck) { m.deck = true; m.deckPages = args.page ? ["main", args.page] : ["main"] }
-        else if (args.page) m.deckPages = ["main", args.page]
+        // an open without a page shows the top of the Deck (bar.md: a status item's section, or
+        // the pill's padding, while a page is shown); with one, that page above the main view
+        m.deck = true
+        m.deckPages = args.page ? ["main", args.page] : ["main"]
         m.deckArgs = args; m.hero = "deck"
         return effect(c, "opened", "deck", name)
     }

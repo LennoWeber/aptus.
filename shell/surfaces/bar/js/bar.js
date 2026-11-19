@@ -119,10 +119,12 @@ function trayLayout(items, max, hidden, order) {
     if (sorted.length <= max) return { shown: sorted, overflow: [] }
     return { shown: sorted.slice(0, max), overflow: sorted.slice(max) }
 }
-// The Deck args for a status item (deck.openPages: a page instead of the section).
+// The Deck args for a status item (deck.openPages: a page instead of the section, for the
+// sections that have one; dnd and privacy always open the main view at their section).
+var DECK_PAGES = { network: true, bluetooth: true, sound: true, power: true }
 function deckArgs(section, openPages) {
     invariant(typeof section === "string" && section !== "", "no Deck section")
-    return openPages ? { page: section } : { section: section }
+    return openPages && DECK_PAGES[section] === true ? { page: section } : { section: section }
 }
 // "2 · zen, kitty" (number or name, then the apps).
 function workspaceTooltip(record, appNames) {

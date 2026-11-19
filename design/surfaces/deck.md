@@ -13,7 +13,7 @@ area has a page for the details.
                                                                        ╰──┤
                                                    ╭───────────────────────┤ ← cove where it meets the bar
                                                    │ ┌──────┐┌──────┐┌──────┐┌──────┐│
-                                                   │ │ ᯤ    ││ ✱    ││ ◐    ││ ⏾    ││  toggle tiles 88 × 64
+                                                   │ │ ᯤ    ││ ✱    ││ ◐    ││ ⏾    ││  toggle tiles 86 × 64
                                                    │ │Wi-Fi ›│BT   › │Dark  ││DND  ›││  (row 1)
                                                    │ │Home  ││WH-1000│On    ││Off   ││
                                                    │ └──────┘└──────┘└──────┘└──────┘│
@@ -44,18 +44,19 @@ area has a page for the details.
 
 | Tile | Glyph | State line | Click | Chevron (›) / right click |
 |---|---|---|---|---|
-| Wi-Fi | strength glyph | network name / "Off" / "Not connected" | toggle radio | Wi-Fi page |
-| Bluetooth | `bluetooth` | device name, "On", "Off" | toggle adapter | Bluetooth page |
+| Wi-Fi | strength glyph | network name / "Off" / "Not connected" / "Blocked" (§11) | toggle radio | Wi-Fi page |
+| Bluetooth | `bluetooth` | device name, "On", "Off", "Blocked" (rfkill) | toggle adapter | Bluetooth page |
 | Dark | `dark_mode` | "On", "Off", "Auto · on" | toggle light/dark (`auto` → explicit) | Appearance in settings |
 | Do not disturb | `do_not_disturb_on` | "Off", "Until 18:00" | toggle (until turned off) | menu: 1 h, until tomorrow 08:00, until off |
 | Night light | `nightlight` | "Off", "4000 K", "Auto · from 17:06" | toggle | Display page |
 | Keep awake | `coffee` | "Off", "On" | toggle idle inhibitor (session-scoped) | — |
-| Focus | `center_focus_strong` | "Off", "18 min left" | start 50 min / stop | duration menu |
+| Focus | `center_focus_strong` | "Off", "18 min left" | start `focus.default` (50 min) / stop | duration menu |
 | Power | profile glyph | "Balanced" | cycle saver → balanced → performance | Power page |
 
 Tile labels are the short forms of the diagram above (Wi-Fi, BT, Dark, DND, Night, Awake, Focus,
-Power): beside the chevron a label has 52 px. Order is fixed by default; `deck.tiles` reorders or
-hides them (8 slots, two rows).
+Power): beside the chevron a label has 50 px. The tiles are 86 wide here, not the 88 of 03 §9: four
+88 px tiles and three 8 px gaps do not fit the 368 px inner width (found in S5; `deck.tileWidth`).
+Order is fixed by default; `deck.tiles` reorders or hides them (8 slots, two rows).
 
 ## 4. Sliders
 
@@ -66,7 +67,8 @@ hides them (8 slots, two rows).
 | Brightness | 1–100 | by level | value | Display page |
 
 Keyboard: `↑ ↓` move between rows; `← →` change by 5 (`Shift`: 1); `Home`/`End` min/max; `M` mutes
-the focused audio slider.
+the focused audio slider, as `Space`/`Enter` do (a click on its glyph); `Shift+Enter` opens its page
+(the chevron).
 
 ## 5. Media card
 
@@ -144,12 +146,13 @@ matching tile or slider gets a 600 ms `hover` wash pulse once the content has se
 | Area | Source |
 |---|---|
 | Wi-Fi, VPN | `Quickshell.Networking` for devices, state, scan results and connecting (probe P-13); `nmcli` for forget, QR (password via `nmcli -s -g 802-11-wireless-security.psk connection show`), VPN up/down when the module lacks it |
-| Bluetooth | `Quickshell.Bluetooth` |
-| Sound | `Quickshell.Services.Pipewire` (sinks, sources, streams, `PwObjectTracker` for volumes) |
+| Bluetooth | `Quickshell.Bluetooth`; pairing through `bluetoothctl` as the BlueZ agent (`agent KeyboardDisplay`, `default-agent`, `pair <address>`; its prompts read and answered from the row: confirm, PIN, passkey), then trust and connect. Quickshell's `pair()` registers no agent, so a device that asks for a passkey would fail (found in S5) |
+| Sound | `Quickshell.Services.Pipewire` (sinks, sources, streams, `PwObjectTracker` for volumes); device profiles from `pw-dump`, set with `wpctl set-profile` |
 | Brightness | `brightnessctl` (backlight `intel_backlight`), read via `/sys/class/backlight/intel_backlight` with `FileView` watch |
 | Keyboard light | `brightnessctl` on the first `*::kbd_backlight` LED; this ThinkPad currently exposes none (`/sys/class/leds`), so the OSD kind and keys stay inert until one appears |
 | Night light | `hyprsunset` IPC (`hyprctl hyprsunset temperature N` / `identity`) |
-| Battery, profile | `Quickshell.Services.UPower` (`UPower.displayDevice`, `PowerProfiles`) |
+| Battery, profile | `Quickshell.Services.UPower` (`UPower.displayDevice`, `PowerProfiles`); whether the profiles daemon runs: `busctl` `NameHasOwner` on both of its bus names, asked again when the Deck opens; the cycle count from `/sys/class/power_supply/BAT0/cycle_count` |
+| External brightness | `ddcutil` (optional): `detect --brief` when the Display page opens, `getvcp 10` / `setvcp 10 N` per bus, one write at a time |
 | Keep awake | `IdleInhibitor` (Quickshell.Wayland) on a hidden shell surface, plus a logind `idle` inhibitor (`systemd-inhibit --what=idle`) |
 
 ## 11. Edge cases
@@ -158,6 +161,9 @@ matching tile or slider gets a 600 ms `hover` wash pulse once the content has se
 - No Bluetooth adapter: the tile and page disappear.
 - PipeWire restarts: sliders show "—" until the nodes come back (≤ 2 s), no error toast.
 - tuned-ppd not running: the Power tile shows "Unavailable" and is disabled.
+- hyprsunset not answering (aptus-sunset not started): the Night light tile and the Display page's
+  switch and warmth are disabled with "hyprsunset is not running"; asked again when the Deck opens
+  and every minute.
 - Opening the Deck while Spotlight is open: Spotlight closes (exit) while the Deck opens (hero).
 
 ## 12. Settings

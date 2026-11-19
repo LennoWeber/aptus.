@@ -30,7 +30,7 @@ QtObject {
     // "hidden", entry } (entry: a passive entry, or for "card" the pinned activity id).
     property var passiveTop: ({ kind: "rest", entry: null })
 
-    // The Deck and its page stack, owned by SurfaceManager: open("deck", { page }) pushes, back() pops (["main"] or ["main", "wifi"], …).
+    // The Deck and its page stack, owned by SurfaceManager: open("deck", { page }) pushes, back() pops (["main"] or ["main", "network"], …).
     property bool deck: false
     property var deckPages: ["main"]
     property var deckArgs: ({})

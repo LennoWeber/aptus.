@@ -21,7 +21,6 @@ Scope {
     // never takes the keyboard with nothing on screen (IPC still opens them, for tests). Each stage
     // removes its own line.
     readonly property var notBuilt: [
-        "deck",                                 // S5
         "session",                              // S6
         "today", "jot", "keys", "keysPeek",     // S8
         "gallery", "settings"                   // S10

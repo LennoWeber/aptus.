@@ -99,7 +99,9 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         visible: root.valueText !== ""
         // wide enough for three figures, so the track does not move as the value changes
-        width: visible ? Math.max(implicitWidth, widest.advanceWidth) : 0
+        // (measured, not its own implicitWidth: reading that in its width binding relayouts the
+        // text and reports a binding loop)
+        width: visible ? Math.ceil(Math.max(shown.advanceWidth, widest.advanceWidth)) : 0
         horizontalAlignment: Text.AlignRight
         text: root.valueText
         type: "body"
@@ -110,6 +112,11 @@ Item {
             id: widest
             font: trail.font
             text: "000"
+        }
+        TextMetrics {
+            id: shown
+            font: trail.font
+            text: trail.text
         }
     }
     Item {

@@ -4,9 +4,11 @@ pragma ComponentBehavior: Bound
 // Owner: S3 (S5 extends for the Deck).
 import QtQuick
 import Quickshell
-import Quickshell.Services.Pipewire
 import qs.core
+import "backends"
+import "doubles"
 import "js/levels.js" as L
+import "js/sound.js" as SO
 
 Singleton {
     id: root
@@ -23,21 +25,31 @@ Singleton {
     readonly property bool available: ready
     // description of the default source (the mic OSD)
     readonly property string sourceName: _b ? _b.sourceName : ""
-    // The backend, chosen once: PipeWire, or under APTUS_TEST the in-memory double (both have
-    // the fields above and the three setters).
-    readonly property var _b: testDouble ? fake : backend.item
-    // Under APTUS_TEST: an in-memory double instead of PipeWire (the real graph is never touched).
+    // The backend, chosen once: AudioBackend (PipeWire), or under APTUS_TEST AudioDouble (S3's
+    // in-memory double without its file); both have AudioBackend.qml's interface.
+    readonly property var _b: testDouble ? double.item : backend.item
+    // Under APTUS_TEST: the double instead of PipeWire (the real graph is never touched).
     readonly property bool testDouble: Paths.test
     // The sink and source names of the last volume / mic OSD (the next OSD after a change names
     // the new device, notch.md §8).
     property string _osdSink: ""
     property string _osdSource: ""
 
-    // [{ id, name, description, isDefault, volume, muted }] (S5 fills the lists)
-    property var sinks: []
-    property var sources: []
-    // application streams: [{ id, app, icon, volume, muted }]
-    property var streams: []
+    // Device records (services/js/sound.js): outputs and inputs (Spotlight reads id, description)
+    readonly property var sinks: _b ? _b.sinks : []
+    readonly property var sources: _b ? _b.sources : []
+    // Stream records (sound.js): application streams playing or recording now
+    readonly property var streams: _b ? _b.streams : []
+
+    // ── S5: the Deck's sliders and Sound page (surfaces/deck.md §4, §8, §11) ──
+    // default source volume 0..1 (the Deck's microphone slider)
+    readonly property real micVolume: _b ? _b.micVolume : 0
+    // the default devices' node ids (-1 none)
+    readonly property int defaultSinkId: _b ? _b.defaultSinkId : -1
+    readonly property int defaultSourceId: _b ? _b.defaultSourceId : -1
+    // A device's profiles, read when its menu opens (sound.js profile): device id → [profile].
+    // (Not `profiles`: Power.profiles are the power profiles.)
+    property var deviceProfiles: ({})
 
     // The volume's maximum in percent: osd.volumeBoostMax with audio.allowBoost, else osd.volumeMax.
     readonly property int _maxPercent: Config.get("audio.allowBoost") ? Tokens.surfaces.osd.volumeBoostMax
@@ -64,9 +76,40 @@ Singleton {
         if (_refused("setMicMuted")) return;
         if (_b) _b.setMicMuted(m);
     }
-    function setDefaultSink(id: int): void { if (_refused("setDefaultSink")) return; Log.info("service.audio", "setDefaultSink: not available yet"); }
-    function setDefaultSource(id: int): void { if (_refused("setDefaultSource")) return; Log.info("service.audio", "setDefaultSource: not available yet"); }
-    function setStreamVolume(id: int, volume: real): void { if (_refused("setStreamVolume")) return; Log.info("service.audio", "setStreamVolume: not available yet"); }
+    function setDefaultSink(id: int): void { if (!_refused("setDefaultSink") && _b) _b.setDefaultSink(id); }
+    function setDefaultSource(id: int): void { if (!_refused("setDefaultSource") && _b) _b.setDefaultSource(id); }
+    function setStreamVolume(id: int, volume: real): void {
+        if (!_refused("setStreamVolume") && _b) _b.setNodeVolume(id, Math.max(0, Math.min(_maxPercent / 100, volume)));
+    }
+
+    // ── S5 ──
+    function setMicVolume(v: real): void { if (!_refused("setMicVolume") && _b) _b.setMicVolume(Math.max(0, Math.min(1, v))); }
+    // A device's or a stream's own volume and mute (the Sound page).
+    function setDeviceVolume(id: int, v: real): void {
+        if (!_refused("setDeviceVolume") && _b) _b.setNodeVolume(id, Math.max(0, Math.min(_maxPercent / 100, v)));
+    }
+    function setDeviceMuted(id: int, m: bool): void { if (!_refused("setDeviceMuted") && _b) _b.setNodeMuted(id, m); }
+    function setStreamMuted(id: int, m: bool): void { if (!_refused("setStreamMuted") && _b) _b.setNodeMuted(id, m); }
+    // Read a device's profiles (pw-dump: the fake under APTUS_TEST) into `deviceProfiles`; then
+    // `done(profiles)`.
+    function loadDeviceProfiles(deviceId: int, done: var): void {
+        Apps.tool("pw-dump", [], (out, err, code) => {
+            const list = code === 0 ? SO.profilesOf(out, deviceId) : [];
+            if (code === 127) Log.info("service.audio", "pw-dump is not installed");
+            const p = Object.assign({}, deviceProfiles);
+            p[deviceId] = list;
+            deviceProfiles = p;
+            if (done) done(list);
+        });
+    }
+    // Switch a device's profile (wpctl set-profile; the fake under APTUS_TEST).
+    function setDeviceProfile(deviceId: int, index: int): void {
+        if (_refused("setDeviceProfile")) return;
+        Apps.tool("wpctl", SO.profileArgs(deviceId, index), (out, err, code) => {
+            if (code !== 0) Log.info("service.audio", "set-profile " + deviceId + " " + index + ": exit " + code);
+            loadDeviceProfiles(deviceId, null);
+        });
+    }
 
     // Post the OSD of a kind ("volume" | "mic") on the active monitor, unless the Deck is open
     // there (its slider moves instead, notch.md §8; levels.js deckReplaces).
@@ -91,8 +134,9 @@ Singleton {
     // every write goes to the double, and the PipeWire backend must not exist: a write while it
     // does is refused and logged.
     function _refused(what: string): bool {
-        if (!Paths.test || !backend.item) return false;
-        Log.error("service.audio", what + " refused in a test (PipeWire backend loaded)");
+        if (!Paths.test) return false;
+        if (_b && _b.isDouble === true && !backend.item) return false;
+        Log.error("service.audio", what + " refused in a test (no double, or the PipeWire backend loaded)");
         return true;
     }
     // The backend appearing under APTUS_TEST is a broken invariant on its own (the LazyLoader is
@@ -102,36 +146,15 @@ Singleton {
         function onItemChanged(): void { if (Paths.test && backend.item) Log.error("service.audio", "PipeWire backend loaded in a test"); }
     }
 
-    // The in-memory double (tests): the real graph is never touched.
-    QtObject {
-        id: fake
-        readonly property bool ready: true
-        property real volume: 0.5
-        property bool muted: false
-        property bool micMuted: false
-        property string sinkName: "Test speakers"
-        property string sourceName: "Test microphone"
-        function setVolume(v: real): void { volume = v; }
-        function setMuted(m: bool): void { muted = m; }
-        function setMicMuted(m: bool): void { micMuted = m; }
-    }
-    // The PipeWire backend, never loaded under the test.
+    // The PipeWire backend, never loaded under the test; the double only there.
     LazyLoader {
         id: backend
         active: !root.testDouble
-        component: QtObject {
-            readonly property var sink: Pipewire.defaultAudioSink
-            readonly property var source: Pipewire.defaultAudioSource
-            readonly property bool ready: Pipewire.ready && !!sink && !!sink.audio
-            readonly property real volume: sink && sink.audio ? sink.audio.volume : 0
-            readonly property bool muted: sink && sink.audio ? sink.audio.muted : false
-            readonly property bool micMuted: source && source.audio ? source.audio.muted : false
-            readonly property string sinkName: sink ? (sink.description || sink.nickname || sink.name) : ""
-            readonly property string sourceName: source ? (source.description || source.nickname || source.name) : ""
-            function setVolume(v: real): void { if (sink && sink.audio) sink.audio.volume = v; }
-            function setMuted(m: bool): void { if (sink && sink.audio) sink.audio.muted = m; }
-            function setMicMuted(m: bool): void { if (source && source.audio) source.audio.muted = m; }
-            property PwObjectTracker tracker: PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
-        }
+        component: AudioBackend {}
+    }
+    LazyLoader {
+        id: double
+        active: root.testDouble
+        component: AudioDouble {}
     }
 }

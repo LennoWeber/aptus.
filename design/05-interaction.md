@@ -55,7 +55,8 @@ Keyboard focus:
 
 Every surface closes with:
 
-1. **Esc**, one level at a time: a menu → its surface; a Deck page → the Deck; a Today day view → Today
+1. **Esc**, one level at a time: a menu → its surface; a Deck page's expanded row (a password, a
+   rename, a PIN, a pairing) → the page; a Deck page → the Deck; a Today day view → Today
    overview; a Spotlight scope → plain Spotlight; then the surface itself.
 2. **A click outside it.** Implemented with an *away catcher* region on the monitor's shell layer
    (the input mask covers the whole monitor except the open surface while an interactive surface is
