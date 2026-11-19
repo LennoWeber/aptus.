@@ -583,9 +583,9 @@ Singleton {
         case "act": _act(effect.action); break;
         case "failed": {
             const what = { logout: "Log out", reboot: "Restart", poweroff: "Shut down" }[effect.action] || effect.action;
-            // the lease is already released: the desktop runs on without aptus's theme slots
+            // the lease is still held (the release before the action is held back): the guard releases at exit
             _endToast = SurfaceManager.post("toast", N.systemToast(what + " failed",
-                                                                    "systemctl refused · the theme is released: log out and in again · aptus logs",
+                                                                    "systemctl refused · aptus logs",
                                                                     "error", true, 0), 2, "", "session-end");
             break;
         }
@@ -630,12 +630,11 @@ Singleton {
         if (_anySurfaceOpen()) surfacesSettle.stop();
         else surfacesSettle.restart();
     }
-    // Tell the guard to release the lease now (`aptus-session stop`: the guard releases on
-    // SIGTERM, its bound units stop; without a guard a direct release); its answer is the end event
-    // "released". The action follows either way: a failed release is left to the guard's exit.
+    // Tell the guard to release the lease now; its answer is the end event "released". Without
+    // the guard step (held back at merge) the guard releases at Hyprland's exit, as it always would.
     function _release(): void {
-        releaseRun.command = [_aptusTool("aptus-session"), "stop"];
-        releaseRun.start();
+        Log.info("service.session", "end: the guard releases the lease at exit");
+        Qt.callLater(() => root._applyEnd({ kind: "released", ok: true }));
     }
     // Run an action: "logout" (Hyprland exit), "reboot" / "poweroff" / "suspend" (systemctl).
     function _act(action: string): void {
@@ -860,14 +859,6 @@ Singleton {
     Timer { id: endTimer; onTriggered: root._applyEnd({ kind: "timeout" }) }
     Timer { id: surfacesSettle; interval: Tokens.raw.motion ? Tokens.raw.motion.maxShellMs : 420
             onTriggered: if (root.end.phase === "surfaces" && !root._anySurfaceOpen()) root._applyEnd({ kind: "surfacesClosed" }) }
-    Run {
-        id: releaseRun
-        onFinished: (stdout, stderr, code) => {
-            if (code !== 0) Log.warn("service.session", "aptus-session stop: exit " + code + " " + stderr.trim());
-            else Log.info("service.session", "end: the lease is released");
-            root._applyEnd({ kind: "released", ok: code === 0 });
-        }
-    }
     Run {
         id: actRun
         property string action: ""
