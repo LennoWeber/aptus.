@@ -4022,3 +4022,119 @@ got its bodies):
 | 13 | no postcondition markers on the idle constructors | rejected: implemented with the bodies and covered by the tests (`lockIdle` compared field by field) |
 | 14 | `_applyEnd`'s marker wrong after the release ran | taken: a throw from "releasing" on still acts (the lease is gone) |
 
+
+### Phase 7 · implementation (2026-11-17 … 2026-11-19)
+
+**What** (commits `6cb0021` … `c6668e5`; the session was interrupted twice, at 22:11 on 11-18 and
+by a usage limit; work resumed from the commits each time):
+- `session.js` bodies (lock, PAM lines, idle timers, logind lines, sheet, end) with their result
+  checks; `tst_sessionlogic` (24 tests, 70 refusals).
+- `Session` (PAM through `hyprlock`, a test stack under `APTUS_TEST`; fprintd; the hyprlock
+  fallback; logind's lid and `PrepareForSleep` with the sleep delay inhibitor; the `aptus-lid`
+  unit through `aptus lid`; the graceful end; the polkit agent, a double under `APTUS_TEST`),
+  `Idle` (four IdleMonitors, the dim, Keep awake), `Lock` (one permanent `WlSessionLock`, freeze
+  windows, veils, dim overlays; the content in its own file with a built-in pill behind it), the
+  sheet, the card, the polkit prompt.
+- Shared commits: `rules.js` (the OSD while locked over an open mode), `Hypr.qml` (capsLock),
+  `tokens.json` (twice), `Notch.qml` + `MonitorShell.qml` (the M-27 scrim), `Ipc.qml` (session and
+  idle summaries), `Shortcuts.qml` (Super+X built), `lib/aptus/lid` + `cli.py` (isolation),
+  `supervise.py` (the fallback hyprlock test-safe, the marker cleared after it), `Session.qml`'s
+  release step (isolation), the hyprlock template.
+- e2e: `s6env.py` (fakes for gdbus, systemctl, loginctl, systemd-run, systemd-inhibit,
+  fprintd-list/-verify, hyprlock, pgrep, aptus, aptus-session; the test PAM stack; session.json)
+  and `test_s6_{lock,idle,lid,sheet,end,polkit,keys,shots}.py`.
+- Probes recorded in `design/probes.md`: P-12 pass 10/10 (relock 1.26–1.36 s), P-18 pass with the
+  test stack, P-19 pass with the double, P-14 and P-22 nested halves pass; the real halves are
+  Lenno's (exact steps there). Also the phase-5 findings (IdleInhibitor ignored on a layer
+  surface; IdleMonitor timeouts set while disabled; a destroyed lock stays locked).
+
+**Found nested and fixed** (each in its commit message): the marker not rewritten after its
+removal (FileView skips an unchanged text); the start check racing the marker's FileView (read
+synchronously); lock content and token reads before tokens.json loaded; the card without a bulge
+size, its `replying` set before the Notch listened and cleared by the progress toast's leaving
+layer; a polkit request at the shell's start refused once and left waiting; IdleMonitor ignoring a
+timeout changed while enabled; `hl.monitor` is no dispatcher and re-enabling needs
+`disabled = false`; WlSessionLock signals no `locked` change when we release it ourselves (a
+binding on it kept `true`).
+
+**Spec gaps found and applied** (phase 7 did not need new structures beyond these, listed as the
+phase rule asks): `02-isolation` §7 step 6, the shell runs `aptus lid start|stop` (not
+`aptus-session`), `lid.status` prints `held`; tokens `fallbackSettleMs`, `fallbackRetryMs`,
+`busyPulseOpacity` (not planned) and the planned `bottomInset`/`messageGap`/polkit heights not
+needed (existing spacing tokens); `Notch.scrimShown` instead of `scrim`; Lock's `_report`,
+`_check`, `_follow`, `_lockStateChanged` instead of the planned per-kind handlers;
+`supervise.hyprlock_command`/`clear_marker_after`; testConfig `refuseLock`, `brokenContent`,
+`captureMaxWaitMs`, `fakes`; Session `ownLockHeld`, `_requestPending`, `_hyprlockStarted`,
+`_externalHyprlock`, `_internalDark`; `S6World.calls`/`polkit`; `session.py` keeps no lid step.
+
+**Checked.**
+- `tests/run`: unit 600 passed, QML 441 passed, qmllint 187 files 0 warnings.
+- S6 e2e after the review fixes: `test_s6_lock` 10 passed (50 cycles, P-12 10/10, wrong
+  password and faillock, OSD while locked, fingerprint beside PAM and hidden, built-in pill,
+  refused lock → hyprlock), the other S6 files 39 passed (idle 7, lid 5, keys 7, end 5, sheet 7,
+  polkit 8).
+- Full e2e run before the review fixes (11-18, on mains): 168 passed, 4 failed. Rule 11, each file
+  alone: `test_s6_idle::test_locked_screen_off` was a race in the test (it read the watched timers
+  right after writing them; fixed, the file then passed twice); `test_s3_budgets` passed alone
+  (232 MB, 0.05 % CPU, 1.5 wakeups/s; 264 MB in the full run after the earlier files);
+  `test_s4_spotlight::test_typing_while_it_opens_is_not_lost` and `…resting_pointer…` are
+  flaky on the base too (`cfcc597`: 2 of 4 runs of the typing test failed there), not S6's.
+  The final full run after the fixes: below.
+- Look: `tests/e2e/shots/s6-*.png` (1920 × 1080, dark and light: lock main and second monitor,
+  wrong password, sheet with countdown, still-open card, polkit prompt; the hyprlock fallback)
+  compared with session.md: clock at 38 %, pill at 62 %, the second monitor without the pill,
+  the PAM line in crit, the countdown ring and its hint line, the card's three buttons, the
+  prompt with action id and Details, the scrim behind sheet and prompt. The card names an app
+  without a desktop entry by its class (the test kitty's `aptus.e2e.s6.editordark`).
+- Memory (nested, one monitor, `VmRSS` of the shell): at rest 232 MB on `cfcc597` and 232 MB with
+  S6 (no S6 window exists at rest). The first lock adds 27–31 MB that stay (265–272 MB after 10
+  cycles, within ±4 MB after 20: a plateau, no leak); a `gc()` after the unlock did not change
+  it (tried, reverted). Open item below.
+- `hyprctl configerrors` empty and no shell-log line above info except the known portal line and
+  the refused-lock test's own warnings (every S6 module's `test_zz_shell_log_is_clean`).
+
+**Open items.** (1) RSS after the first lock is above the 260 MB at-rest budget by 5–12 MB (the
+lock surfaces' compiled QML, the blur and the image buffers Qt keeps); the budget question S4
+raised applies here too. (2) The S6 halves of P-14, P-18, P-19, P-22 need Lenno (probes.md).
+(3) Once in this work a nested lock never got `secure` within 3 s (no reproduction in 108 more
+cycles with diagnostics); the fallback now handles it (the late `secure`, or hyprlock refused
+while ours holds, ends in "locked" with our pill).
+
+### Review of phase 7 (fresh subagent, diff `97fab68..HEAD` without PHASES.md and images)
+
+The reviewer ran `tests/run` (green) and read the diff adversarially; it ran nothing nested.
+Fixes in `c6668e5` (and the tokens in `c935d76`).
+
+| # | Finding | Decision |
+|---|---|---|
+| 1 | must: the fallback treats hyprlock's exit 0 as an unlock even when our own lock holds (hyprlock refused) | taken: fallbackExit carries `held`; with it, or on a late `secure`, the phase goes to "locked" with our pill; an exit 0 before `fallbackSettleMs` is a crash; timer fallbacks no longer 0 |
+| 2 | must: after three tries the fallback gives up | taken: retried every `fallbackRetryMs` for as long as it lasts |
+| 3 | `pgrep -x hyprlock` matches any user's | taken: `pgrep -u <user>`; another session of the same user is not told apart (rare; noted) |
+| 4 | sleep let go before the fallback is confirmed | taken: only after `secure`, or hyprlock has run `fallbackSettleMs` |
+| 5 | a lock request while unlocking is dropped | taken: it follows the release, instant |
+| 6 | unlocking and veil have no watchdog | taken: contentGone / veilDone forced `secureTimeoutMs` after the fades (PAM already said yes) |
+| 7 | the marker's rm can race the next write | taken: written again when the rm ends during a lock |
+| 8 | one throwing effect skips the rest | taken: each effect in its own try |
+| 9 | empty `$USER`; a visible PAM prompt gets the password | taken: `$LOGNAME` fallback; a visible prompt stops the attempt |
+| 10 | fprintd-verify judged by its exit code | taken: also "verify-match" (the fake prints it) |
+| 11 | plain hyprlock may read a grace period | taken in Session (`--grace 0`); `supervise.py` and the bind's `\|\| hyprlock` are S1/S2 files: open item for the main session |
+| 12 | Lock does not follow a phase set before it exists | taken |
+| 13 | the keys test could start the real hyprlock | taken: its lock command falls through only to the fake |
+| 14 | the real refusal path untested | partly: lockStep tests for `held` and the late `secure`; a nested compositor always confirms, so the e2e keeps the `refuseLock` hook |
+| 15 | P-12's docstring claims more than it checks | taken: it says what is checked |
+| 16 | the docked lid locks (contradicting P-14's steps); the start value locks | taken: docked no lock, the start value never locks (session.md §3) |
+| 17 | a lock during the end leaves it blocked without a card | taken: a lock cancels an end before its release |
+| 18 | the card re-posts on every window change | taken: only when the set changes |
+| 19 | "surfaces" has no timeout | taken: the close timeout, then the windows are asked |
+| 20 | a failed action after the release says nothing about the lease | taken: the toast says the theme is released and to log out and in |
+| 21 | logout's "acting" has no timeout | rejected: Hyprland's exit ends the shell; nothing could act on it |
+| 22 | the pill is not cleared after a PAM error; Enter during "locking" dropped | rejected: an error is not a wrong password (retrying the same text is right); the pill takes input only from "locked" (by design) |
+| 23 | the polkit prompt ignores `iconName` | taken: the app's icon when the theme has it |
+| 24 | the toast names `aptus doctor`, which does not list other agents | rejected for S6: `lib/aptus/doctor` is S2's; open item |
+| 25 | faillock's rewrite matches English only | rejected: no `pam_faillock` on this machine; the raw text is shown otherwise |
+| 26 | the lid lock depends on logind's PropertiesChanged | noted: P-14 step 2 checks it on hardware; a `switch:` bind is the fallback if it fails |
+| 27 | literals | taken: busy pulse (token), the countdown (catalogue); rejected: `\|\|` defaults before tokens load, the minute timer's 20 ms slack, the hyprlock template's sizes (the renderer exposes no token values; the comment names their tokens) |
+| 28 | dead code | taken: `loggingOut`, `LockPill.length`; `canLock`/`canPower` stay (Ipc's contract) |
+| 29 | phase-7 deviations unreported | taken: listed in the phase-7 log above |
+| 30 | two shared commits touch more than their titles | noted: the extra files belong to the same change (spec, goldens, screenshots); listed in the final report |
+| 31 | holding back `2da8918` breaks `test_s6_end` | rejected: the test accepts both (it checks the order only when `aptus-session` was called) |
