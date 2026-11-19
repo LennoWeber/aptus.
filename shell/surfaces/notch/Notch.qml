@@ -103,6 +103,9 @@ Item {
     // The current (not leaving) layer and its content item, or null.
     property NotchLayer _currentLayer: null
     readonly property var _currentContent: _currentLayer ? _currentLayer.content : null
+    // The current mode asks for the scrim behind the notch (polkit, the session sheet; M-27):
+    // MonitorShell draws it under the frame.
+    readonly property bool scrimShown: _currentContent !== null && _currentContent.scrim === true && _currentContent.active === true
 
     // The bar band's height now (slides with the intro and `hide`).
     readonly property real _barNow: Tokens.barHeight * introProgress * (1 - hide)

@@ -110,8 +110,14 @@ def test_crash_limit_locks_when_marker(monkeypatch: pytest.MonkeyPatch) -> None:
     notes: list[tuple] = []
     real_popen = subprocess.Popen
 
+    # under APTUS_TEST only the test bin's hyprlock (S6: never the real one from a test)
+    fake = p.test_bin / "hyprlock"
+    fake.parent.mkdir(parents=True)
+    fake.write_text("#!/bin/sh\nexit 0\n")
+    fake.chmod(0o755)
+
     def fake_popen(cmd, *a, **kw):             # type: ignore[no-untyped-def]
-        if cmd[0] == "hyprlock":
+        if cmd[0] == str(fake):
             popen.append(list(cmd))
             return None
         return real_popen(cmd, *a, **kw)
@@ -124,8 +130,43 @@ def test_crash_limit_locks_when_marker(monkeypatch: pytest.MonkeyPatch) -> None:
     script = ('echo run >> "$LOG"; if [ "$(wc -l < "$LOG")" -le 3 ]; then exit 1; fi; exit 0')
     lines = run_script(script)
     assert len(lines) == 4
-    assert popen == [["hyprlock"]]              # no aptus hyprlock.conf yet: plain hyprlock
+    assert popen == [[str(fake)]]              # no aptus hyprlock.conf yet: plain hyprlock
     assert len(notes) == 1 and "keeps crashing" in notes[0][0]
+
+
+def test_hyprlock_command_under_test() -> None:
+    p = get()
+    assert supervise.hyprlock_command(p) is None          # no fake: no hyprlock at all
+    fake = p.test_bin / "hyprlock"
+    fake.parent.mkdir(parents=True)
+    fake.write_text("#!/bin/sh\nexit 0\n")
+    fake.chmod(0o755)
+    assert supervise.hyprlock_command(p) == [str(fake)]
+    p.hyprlock_conf.parent.mkdir(parents=True, exist_ok=True)
+    p.hyprlock_conf.write_text("")
+    assert supervise.hyprlock_command(p) == [str(fake), "-c", str(p.hyprlock_conf)]
+
+
+def test_crash_limit_without_fake_starts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    p = get()
+    started: list = []
+    monkeypatch.setattr(hypr, "notify", lambda *a, **kw: None)
+    real_popen = subprocess.Popen
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, *a, **kw: started.append(cmd) or real_popen(cmd, *a, **kw))
+    p.locked_marker.parent.mkdir(parents=True)
+    p.locked_marker.touch()
+    assert supervise.on_crash_limit(p) is None
+    assert started == []
+
+
+@pytest.mark.parametrize(("code", "shell", "kept"), [(0, False, False), (1, False, True), (0, True, True)])
+def test_marker_after_hyprlock(code: int, shell: bool, kept: bool) -> None:
+    p = get()
+    p.locked_marker.parent.mkdir(parents=True)
+    p.locked_marker.touch()
+    proc = subprocess.Popen(["/bin/sh", "-c", f"exit {code}"])
+    supervise.clear_marker_after(p, proc, lambda: shell).join(5)
+    assert p.locked_marker.exists() == kept
 
 
 def test_crash_limit_without_marker_only_notifies(monkeypatch: pytest.MonkeyPatch) -> None:

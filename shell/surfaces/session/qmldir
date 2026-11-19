@@ -1,3 +1,4 @@
 module qs.surfaces.session
 SessionSheet 1.0 SessionSheet.qml
+SessionTile 1.0 SessionTile.qml
 StillOpenCard 1.0 StillOpenCard.qml

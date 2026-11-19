@@ -153,7 +153,7 @@ matching tile or slider gets a 600 ms `hover` wash pulse once the content has se
 | Night light | `hyprsunset` IPC (`hyprctl hyprsunset temperature N` / `identity`) |
 | Battery, profile | `Quickshell.Services.UPower` (`UPower.displayDevice`, `PowerProfiles`); whether the profiles daemon runs: `busctl` `NameHasOwner` on both of its bus names, asked again when the Deck opens; the cycle count from `/sys/class/power_supply/BAT0/cycle_count` |
 | External brightness | `ddcutil` (optional): `detect --brief` when the Display page opens, `getvcp 10` / `setvcp 10 N` per bus, one write at a time |
-| Keep awake | `IdleInhibitor` (Quickshell.Wayland) on a hidden shell surface, plus a logind `idle` inhibitor (`systemd-inhibit --what=idle`) |
+| Keep awake | `Idle.setKeepAwake`: the idle timers stop, plus a logind `idle` inhibitor (`systemd-inhibit --what=idle`); Hyprland 0.57.1 ignores an `IdleInhibitor` on a shell layer surface (S6 probe) |
 
 ## 11. Edge cases
 

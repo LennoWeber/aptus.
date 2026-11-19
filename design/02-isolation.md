@@ -325,8 +325,10 @@ Hyprland (started by the greeter via start-hyprland)
      5b. scope mirrors, Own files, reload hooks of the generation (also scope-only)
      6. systemd-run --user --unit=aptus-clipd  --property=BindsTo=aptus-guard.service …
         systemd-run --user --unit=aptus-sunset --property=BindsTo=aptus-guard.service hyprsunset …
-        systemd-run --user --unit=aptus-lid   --property=BindsTo=aptus-guard.service \
-                    systemd-inhibit --what=handle-lid-switch --mode=block …   (only with power.lidAction = lock)
+        (aptus-lid, BindsTo=aptus-guard.service, systemd-inhibit --what=handle-lid-switch
+        --mode=block …, only with power.lidAction = lock: started by the shell through
+        `aptus lid start` at its start and on every change of the setting, stopped by
+        `aptus lid stop`; no guard → systemd-run refuses it and logind's own policy applies)
      7. exec aptus-supervise qs -p <repo>/shell    (restarts the shell on crash, see 07)
 
 aptus-guard (transient user service, Type=notify, outside Hyprland's process tree)

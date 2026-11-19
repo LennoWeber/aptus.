@@ -67,6 +67,17 @@ TestCase {
         r = p(r, "osd", { kind: "volume", value: 40 }, 0, 1000, "volume")
         compare(r.monitors.A.passiveTop.kind, "osd")
     }
+    // S6: Spotlight stays open under the lock; the media keys' OSD is still taken (the lock surface
+    // draws it from the passive list), events stay refused.
+    function test_locked_osd_over_an_open_mode() {
+        var r = o(fresh(), "spotlight")
+        r = R.setLocked(r.monitors, r.global, true, 1)
+        compare(r.monitors.A.notch, "spotlight")
+        r = p(r, "osd", { kind: "volume", value: 40 }, 0, 1000, "volume")
+        compare(kinds(r), "")
+        compare(r.monitors.A.passive.length, 1)
+        compare(kinds(p(r, "event", {})), "refused:event")
+    }
     function test_polkit_queues() {
         var r = o(fresh(), "polkit", { id: 7 })
         compare(r.global.polkitMonitor, "A")

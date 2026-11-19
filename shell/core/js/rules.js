@@ -358,7 +358,8 @@ function post(monitors, global, kind, payload, priority, monitor, key, now) {
     var id = 0
     var refused = !m || PASSIVE_KINDS.indexOf(kind) < 0
         || (g.locked && LOCKED_ALLOWED_PASSIVE.indexOf(kind) < 0)
-        || (kind !== "toast" && blocksPassive(m))    // OSD suppressed, events dropped (not by the Deck, 05 §2)
+        || (kind !== "toast" && blocksPassive(m)     // OSD suppressed, events dropped (not by the Deck, 05 §2)
+            && !(g.locked && kind === "osd"))        // S6: while locked the OSD renders on the lock surface
     if (refused) effect(c, "refused", kind, name)
     else {
         if (key) for (var i = 0; i < m.passive.length; i++) {
