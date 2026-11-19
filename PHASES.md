@@ -4079,7 +4079,15 @@ needed (existing spacing tokens); `Notch.scrimShown` instead of `scrim`; Lock's 
   (232 MB, 0.05 % CPU, 1.5 wakeups/s; 264 MB in the full run after the earlier files);
   `test_s4_spotlight::test_typing_while_it_opens_is_not_lost` and `…resting_pointer…` are
   flaky on the base too (`cfcc597`: 2 of 4 runs of the typing test failed there), not S6's.
-  The final full run after the fixes: below.
+  The final full run after the fixes (`cc026ce`, 11-19 03:04, on mains, load ≈ 2.5 with the
+  parallel stage's agent): 161 passed, 5 failed, 6 errors, every S6 test passed. Rule 11, alone:
+  `test_s2.py` 6 passed (its power-off test had timed out in the full run; the only quickshell
+  coredump of the run, 03:07, is that test's compositor going away); `test_s3_budgets` +
+  `test_s3_zlog` 3 passed (the full run's 263 MB and an MPRIS `Position` warning from the fake
+  player did not recur); all `test_s7_*` together 19 passed (the full run's switcher errors were
+  "no aptus shell is running" in the shared session; `test_s7_zbudgets`' overview first-frame
+  check fails when run without the S7 files before it, the order dependence logged at the wave-3
+  merge).
 - Look: `tests/e2e/shots/s6-*.png` (1920 × 1080, dark and light: lock main and second monitor,
   wrong password, sheet with countdown, still-open card, polkit prompt; the hyprlock fallback)
   compared with session.md: clock at 38 %, pill at 62 %, the second monitor without the pill,
