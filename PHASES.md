@@ -4155,3 +4155,61 @@ the services and surface; the phase-7 log confirms each):
    and `test_more_refusals` (unknown section, 34-byte SSID, unknown agent event, prototype keys and
    the other listed cases). The `_refused` e2e test (a shell whose real signature equals its own:
    "refused" logged, no hyprctl call at the fake) — **phase 7**.
+
+### Phase 7 · implementation (2026-11-17 … 2026-11-18)
+
+**Done** (b8f42a0 … the last S5 commit; an agent was interrupted at 22:11 on 11-18 with the main
+view's e2e tests uncommitted; the resumed agent judged them sound and committed them as 59ea6c8):
+- Libraries (b8f42a0, 405ec84): deck.js, pages.js, qr.js (byte mode, level M, versions 1–10,
+  all masks; the test decodes the matrix back), network.js, bluetooth.js (the agent dialogue as a
+  state machine), sound.js, nightlight.js, power.js, ddc.js; their tst_* files.
+- Services (3aee9bd): Network, Bt, Audio, Power, NightLight, Ddc over their backends (the
+  Quickshell modules, never loaded under APTUS_TEST) and file doubles (`HardwareFile`: synchronous
+  reads and writes, `present`, never creates a file); every write starts with the allowlist
+  `_refused`; tools through `Apps.tool` (sh: a missing tool exits 127 with one info line);
+  `Media.choose(player)` for the pager (one function added to S3's Media.qml).
+- The Deck (febece2): Deck (M-16 choreography, bulge `topRight`, height on spring.gentle, the
+  open args' section pulse, the perf line), DeckMain, tiles, sliders, media card, power row,
+  footer, DeckPage (M-17), the five pages, NetworkRow (password, hidden, details, share as a QR
+  code, enterprise), DeviceRow (passkey confirm, PIN, rename), StepperRow, DeckState.
+- Shared (each its own commit, listed in the final report): Shortcuts (Super+C), Ipc (Deck state,
+  service summaries without secrets), rules.js (`deckSerial`; an open without a page shows the
+  top), bar.js (`deck.openPages` only where a page exists), shell.qml (NightLight eager),
+  session.py (`start_sunset`, not called from `start()` yet), Slider.qml, 07/05 docs.
+- e2e (59ea6c8, c8864a1, bc7e80b and after): s5env (a test bin of fakes that record their argv:
+  nmcli, bluetoothctl playing the agent prompts, pw-dump, wpctl, ddcutil, busctl,
+  nm-connection-editor, nmtui; a hyprctl wrapper that refuses every signature but the nested one);
+  test_s5_deck (main view, ways in and out, keys, the bar's four status items by real clicks,
+  §11 cases), test_s5_pages (24 flows), test_s5_shots (16 shots, the bulge sampled while it grows),
+  test_s5_zbudgets; each module ends with the clean-log check.
+
+**Found by the e2e tests and fixed:**
+1. The page delegates bound `record: … ? entry.record : device.record` (itself): undefined on a
+   title row, so DeviceRow threw and the Nearby rows never got a height. Each delegate keeps the
+   last record (`held`).
+2. TextInput emits `accepted`, then ignores the Return key; the connect disables the field, so the
+   key went on to the page as a row click and collapsed the password row at once. Every Deck field
+   takes Enter in its `keyFilter` (NetworkRow, DeviceRow, the Display page's time fields).
+3. Qt keeps active focus on a TextInput whose row hides: the next Esc went into the hidden field.
+   The rows hand the keyboard back (`_releaseKeyboard`), and the Deck takes it back when it fell to
+   a focus scope above it (a disabled field: DrawerSlot's Loader). A failed attempt refocuses the
+   field ("keeps the field", §8).
+4. The height dropped a target that changed before the open animation's first frame (Bluetooth's
+   Nearby rows arrive as discovery starts): the Deck stayed short and never became ready.
+5. Enter on an expanded enterprise row did nothing (it only collapsed): it opens the settings now.
+   Esc in a night-light time field returns to the page.
+6. Opening `{ page: "bluetooth" }` without an adapter showed the page (§11: it disappears): the
+   main view now, logged at info.
+7. Shell-log warnings: a binding loop in BtDouble (discovery a turn after the adapter change),
+   StepperRow's steps arriving as a sequence (Array.from), NetworkRow's blank record lacking
+   `label`, a details delegate without a parent, and Slider's value label reading its own
+   implicitWidth in its width (shared fix: a TextMetrics).
+8. From the screenshots: the idle steppers' labels sat against their buttons (left now); the
+   fixture's PipeWire nodes lacked `node.name`, so HDMI showed a speaker (real nodes carry it).
+9. StepperRow's signal is `stepped(int to)` (phase-3 review, item 9).
+
+**Not done as planned, with the reason:** the phase-6 review's `_refused` e2e test (a shell whose
+own signature is the "real" one) cannot be set up: the harness refuses such a session by design.
+NightLight's check is `nightlight.js refused(signature, real, test)` with a QML test of every case;
+the e2e test asserts that every recorded hyprsunset call names the nested instance, and the
+test bin's hyprctl wrapper refuses any other.

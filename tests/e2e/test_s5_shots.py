@@ -3,6 +3,7 @@ Deck's main view with a media card, each page, the Wi-Fi password row and a Blue
 confirm. Compared by eye with surfaces/deck.md §2 and §8."""
 from __future__ import annotations
 
+import subprocess
 import time
 from pathlib import Path
 
@@ -63,6 +64,55 @@ def test_screenshots_dark_and_light(s5: Nested) -> None:
         s5.msg("theme", "mode", "dark")
     assert len(made) == 16
     print("S5 shots:", *(str(p) for p in made))
+
+
+def _ppm(n: Nested) -> tuple[int, int, bytes]:
+    """One grim frame of the headless output as raw RGB (ppm: fast to take and to read)."""
+    data = subprocess.run(["grim", "-t", "ppm", "-o", OUT, "-"], env=s7win.nested_env(n), check=True,
+                          capture_output=True, timeout=10).stdout
+    head, rest = data.split(b"\n", 3)[:3], data.split(b"\n", 3)[3]
+    w, h = map(int, head[1].split())
+    return w, h, rest
+
+
+def _bulge_bottom(frame: tuple[int, int, bytes], x: int, colour: bytes) -> int:
+    """How far down from the bar the frame's colour runs at column x (the bulge's height there)."""
+    w, h, px = frame
+    y = Tokens_BAR
+    while y < h and px[(y * w + x) * 3:(y * w + x) * 3 + 3] == colour:
+        y += 1
+    return y - Tokens_BAR
+
+
+Tokens_BAR = 40                                               # below the bar (32) and the frame edge (6)
+
+
+def test_the_bulge_grows_and_shrinks_with_the_frame(s5: Nested) -> None:
+    """M-16: the Deck's body is the frame's bulge (drawn by the frame, not a window of its own): it
+    grows down from the bar while the Deck opens and is gone after it closes."""
+    with s7win.headless(s5, OUT):
+        s5.hyprctl("dismissnotify")
+        s7win.settle(0.8)
+        x = 1920 - 14                                         # inside the padding, right of the tiles
+        open_deck(s5)
+        s7win.settle(0.5)
+        full = _ppm(s5)
+        colour = full[2][(Tokens_BAR * full[0] + x) * 3:(Tokens_BAR * full[0] + x) * 3 + 3]
+        final = _bulge_bottom(full, x, colour)
+        assert final >= deck(s5)["targetHeight"] - 40, (final, deck(s5)["targetHeight"])
+        close_deck(s5)
+        s7win.settle(0.5)
+        assert _bulge_bottom(_ppm(s5), x, colour) < 20, "no bulge after the exit"
+        assert s5.msg("surface", "open", "deck", "{}") == "ok"
+        heights = []
+        for _ in range(8):
+            heights.append(_bulge_bottom(_ppm(s5), x, colour))
+            if heights[-1] >= final - 2:
+                break
+        print("S5 bulge while opening:", heights, "final", final)
+        assert any(0 < v < final - 20 for v in heights), heights       # seen part-grown
+        assert heights == sorted(heights), heights                     # never shrinking on the way
+        close_deck(s5)
 
 
 def test_zz_shell_log_is_clean(s5: Nested) -> None:
