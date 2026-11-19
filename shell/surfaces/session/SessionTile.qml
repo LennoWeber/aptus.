@@ -19,7 +19,7 @@ Item {
     // The countdown's progress 0 → 1 (armed only).
     property real progress: 0
     // The countdown's length in seconds (sessionRing.countdown).
-    property real seconds: 3
+    property real seconds: Motion.catalogueMs("sessionRing.countdown", false) / 1000
 
     // A click on the tile.
     signal activated()

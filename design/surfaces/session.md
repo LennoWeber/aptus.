@@ -69,6 +69,14 @@ simply skips the fade.
   session locked for good (fail closed), and Quickshell refuses a second lock in that process. If
   the lock is refused, or the compositor does not confirm it within `secureTimeoutMs`, the shell
   starts the same hyprlock (unless one already runs) and counts as locked until it exits 0.
+  Our own request stays in place meanwhile: if the compositor confirms it after all, or hyprlock
+  exits while our lock still holds (hyprlock was refused), the shell's own pill takes over; an
+  exit 0 sooner than `fallbackSettleMs` counts as a crash. hyprlock is restarted at once three
+  times, then every `fallbackRetryMs` for as long as the fallback lasts; a PrepareForSleep lets
+  its delay inhibitor go only once the lock is confirmed (secure, or hyprlock has run
+  `fallbackSettleMs`). A lock requested while unlocking follows the release at once; the unlock
+  never waits longer than `secureTimeoutMs` past its fades for a report that does not come
+  (authentication already succeeded). hyprlock always runs with `--grace 0`.
 - Recording stops and saves before the lock surface appears.
 
 ## 2. Idle
@@ -94,7 +102,7 @@ session never inhibits. aptus never suspends on idle (`power.allowSuspend` defau
 
 | Value | Behaviour |
 |---|---|
-| `lock` (default) | aptus holds a logind `handle-lid-switch` *block* inhibitor for the life of the session (a transient unit bound to the guard, so it ends with Hyprland and never affects Umbriel). Lid closed: lock, eDP-1 `dpms off`. With an external monitor connected, eDP-1 is disabled instead (`power.lidDocked: disable-internal`) and re-enabled when the lid opens. |
+| `lock` (default) | aptus holds a logind `handle-lid-switch` *block* inhibitor for the life of the session (a transient unit bound to the guard, so it ends with Hyprland and never affects Umbriel). Lid closed: lock, eDP-1 `dpms off`. With an external monitor connected the session goes on there: no lock, eDP-1 is disabled instead (`power.lidDocked: disable-internal`; `keep-on` leaves it) and re-enabled when the lid opens. A lid already closed when the shell starts is not a lock (a restart while locked relocks through the marker). |
 | `suspend` | no lid inhibitor; logind's own policy applies. aptus holds a `sleep` *delay* inhibitor and locks on logind's `PrepareForSleep` before releasing it, so the machine always wakes locked. |
 
 The `sleep` delay inhibitor is held in both modes (a suspend can also come from elsewhere, for

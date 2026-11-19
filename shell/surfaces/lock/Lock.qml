@@ -109,13 +109,18 @@ Scope {
             _asked = false;
             sessionLock.locked = false;
         } else if (phase === "unlocked") _asked = false;
+        _held();
     }
+    // Session.ownLockHeld follows our request (set here: WlSessionLock signals no change when we
+    // release it ourselves, S6 phase 7, so a binding would keep `true`).
+    function _held(): void { Session.ownLockHeld = _asked && sessionLock.locked; }
     // We asked for the lock (and did not release it).
     property bool _asked: false
     function _lockStateChanged(): void {
         Log.info("surface.lock", "session lock " + (sessionLock.locked ? "held" : "released"));
         if (!sessionLock.locked && _asked) {
             _asked = false;
+            _held();
             if (S.holdsLock(Session.lockPhase)) {
                 Log.error("surface.lock", "the session lock was refused or lost in " + Session.lockPhase);
                 Session.lockEvent({ kind: "refused" });
@@ -127,6 +132,8 @@ Scope {
         target: Session
         function onLockPhaseChanged(): void { root._phaseChanged(); }
     }
+    // A phase set before this Scope existed is followed at once.
+    Component.onCompleted: _phaseChanged()
     Connections {
         target: Quickshell
         function onScreensChanged(): void {
@@ -146,7 +153,10 @@ Scope {
     WlSessionLock {
         id: sessionLock
         onLockStateChanged: root._lockStateChanged()
-        onSecureStateChanged: if (secure && Session.lockPhase === "locking") Session.lockEvent({ kind: "secure" })
+        // "secure" also in fallback: our lock was confirmed after the timeout (Session leaves the
+        // fallback for its own pill)
+        onSecureStateChanged: if (secure && (Session.lockPhase === "locking" || Session.lockPhase === "fallback"))
+            Session.lockEvent({ kind: "secure" })
         WlSessionLockSurface {
             id: lockSurface
             color: Tokens.ground

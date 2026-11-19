@@ -8,6 +8,7 @@ pragma ComponentBehavior: Bound
 // cancels the flow (Session._polkitClosed).
 // Owner: S6. The flow is Session.polkitFlow (Quickshell's AuthFlow, or the test double's).
 import QtQuick
+import Quickshell
 import qs.core
 import qs.components
 import qs.services
@@ -36,6 +37,9 @@ NotchMode {
     readonly property string _actionId: flow ? String(flow.actionId || "") : ""
     readonly property string _message: flow ? String(flow.message || "") : ""
     readonly property string _supplementary: flow ? String(flow.supplementaryMessage || "") : ""
+    // The requesting app's icon (AuthFlow.iconName) when the icon theme has it, else the shield.
+    readonly property string _icon: flow ? String(flow.iconName || "") : ""
+    readonly property bool _hasIcon: _icon !== "" && Quickshell.iconPath(_icon, true) !== ""
 
     scrim: true
     bulgeWidth: Tokens.surfaces.polkit.width
@@ -90,14 +94,24 @@ NotchMode {
         Row {
             width: parent.width
             spacing: Tokens.gapRowIcon
-            Glyph {
-                id: shield
-                name: "shield"
-                size: Tokens.glyphToast
-                colour: Tokens.accent
+            Item {
+                id: iconBox
+                width: Tokens.glyphToast
+                height: Tokens.glyphToast
+                Glyph {
+                    visible: !root._hasIcon
+                    name: "shield"
+                    size: Tokens.glyphToast
+                    colour: Tokens.accent
+                }
+                AppIcon {
+                    visible: root._hasIcon
+                    icon: root._hasIcon ? root._icon : ""
+                    size: Tokens.glyphToast
+                }
             }
             Label {
-                width: parent.width - shield.width - parent.spacing
+                width: parent.width - iconBox.width - parent.spacing
                 type: "title"
                 wrapMode: Text.WordWrap
                 maximumLineCount: 3

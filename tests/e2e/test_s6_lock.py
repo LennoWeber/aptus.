@@ -154,7 +154,9 @@ def test_refused_lock_falls_back_to_hyprlock(w: S6World) -> None:
         w.nested.wait_for(lambda: w.session()["fallbackTries"] == 2, 5)
         w.nested.wait_for(w.hyprlock_running, 5)
         assert w.session()["locked"]
-        # hyprlock unlocked
+        # hyprlock unlocked (after a moment: an exit 0 sooner than fallbackSettleMs never held
+        # the session and counts as a crash)
+        time.sleep(0.8)
         w.hyprlock_exit(0)
         w.wait_phase("unlocked", 5)
         assert not marker(w)
@@ -166,7 +168,9 @@ def test_refused_lock_falls_back_to_hyprlock(w: S6World) -> None:
 
 def test_p12_shell_killed_while_locked_relocks(w: S6World) -> None:
     """P-12: the nested shell is killed while locked; the supervisor restarts it, it finds the
-    marker and locks again at once (instant), 10 times; the session never unlocks meanwhile.
+    marker and locks again at once (instant), 10 times. Meanwhile Hyprland keeps the session
+    locked (allow_session_lock_restore; the phase-5 probe saw it with grim): hyprctl has no lock
+    status, so this test checks the shell's side, the marker and the relock.
     The kills are 11 s apart: three crashes within 10 s would switch the supervisor to its slow
     retry (07 §10)."""
     w.lock()

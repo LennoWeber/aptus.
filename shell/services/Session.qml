@@ -71,6 +71,15 @@ Singleton {
     property bool _suspendAfterLock: false
     // An external hyprlock (the supervisor's) holds the fallback: polled until it is gone.
     property bool _externalHyprlock: false
+    // Our own WlSessionLock holds or requests the lock (Lock keeps it): a hyprlock exit then
+    // unlocks nothing (hyprlock was refused; our pill authenticates).
+    property bool ownLockHeld: false
+    // When our hyprlock started (ms): one that exits 0 sooner than secureTimeoutMs never held
+    // the session (refused, or it could not lock): it counts as a crash.
+    property real _hyprlockStarted: 0
+    // A request came while unlocking (lid, PrepareForSleep, idle, Super+L): it is made once the
+    // lock is released, instant (never dropped).
+    property bool _requestPending: false
 
     // ── Lid and sleep ──
     property bool lidClosed: false
@@ -91,8 +100,6 @@ Singleton {
 
     // ── The graceful end (session.js end state) ──
     property var end: S.endIdle()
-    // The end is running (from the start until the action or Cancel).
-    readonly property bool loggingOut: end.phase !== "idle"
     // The passive id of the end's toast or card (0 none).
     property int _endToast: 0
 
@@ -121,7 +128,7 @@ Singleton {
     readonly property bool _external: !Paths.test || !!testConfig.fakes
     property bool _watching: false
     readonly property string _testDir: Paths.home + "/.aptus-test"
-    readonly property string _user: String(Quickshell.env("USER") || "")
+    readonly property string _user: String(Quickshell.env("USER") || Quickshell.env("LOGNAME") || "")
     // The user PAM checks (the pill's placeholder "Password for <user>").
     readonly property string userName: _user
 
@@ -167,6 +174,11 @@ Singleton {
     // A throwing step is logged and the state stays (fail closed: a broken step never unlocks);
     // a throwing request while not locked starts the hyprlock fallback directly.
     function _applyLock(event: var): void {
+        if (event.kind === "request" && lockPhase === "unlocking") {
+            Log.info("service.session", "lock requested while unlocking: it follows the release");
+            _requestPending = true;
+            return;
+        }
         let r;
         try {
             r = S.lockStep(lockState, event);
@@ -182,7 +194,11 @@ Singleton {
         }
         const before = lockPhase;
         lockState = r.state;
-        for (const f of r.effects) _runLockEffect(f);
+        // each effect on its own: one that throws (a recording that will not stop) must not skip
+        // the marker or the timers after it
+        for (const f of r.effects) {
+            try { _runLockEffect(f); } catch (e) { Log.error("service.session", "lock effect " + f.kind + ": " + e); }
+        }
         if (before !== lockPhase) _lockPhaseChanged(before);
     }
     function _runLockEffect(effect: var): void {
@@ -197,7 +213,10 @@ Singleton {
         case "startAuth": _startAuth(); break;
         case "stopAuth": _stopAuth(); break;
         case "armHandover": handoverTimer.restart(); break;
-        case "fallback": _startFallback(); break;
+        case "fallback":
+            if (effect.delayed) fallbackRetry.restart();
+            else _startFallback();
+            break;
         default: Log.error("service.session", "unknown lock effect " + effect.kind);
         }
     }
@@ -205,9 +224,28 @@ Singleton {
     // waiting polkit prompt, the leftovers of the unlock.
     function _lockPhaseChanged(before: string): void {
         Log.info("service.session", "lock: " + before + " → " + lockPhase);
-        if (lockPhase === "locked" || lockPhase === "fallback") {
-            if (_sleepPending) { _sleepPending = false; sleepInhibitor = false; }
-            _suspendWhenLocked();
+        // only a confirmed lock lets sleep go: in fallback, once hyprlock has run a moment
+        if (lockPhase === "locked") _confirmedLocked();
+        if (lockPhase !== "fallback") { fallbackSettle.stop(); fallbackRetry.stop(); }
+        // the unlock never waits for a report that does not come: the watchdogs
+        if (lockPhase === "unlocking") {
+            unlockWatchdog.interval = (_lockTokens.unlockContentFadeMs || 0) + (_lockTokens.veilHandoverMaxMs || 0)
+                                      + (_lockTokens.secureTimeoutMs || 3000);
+            unlockWatchdog.restart();
+        } else unlockWatchdog.stop();
+        if (lockPhase === "veil") {
+            veilWatchdog.interval = (_lockTokens.veilEndMs || 0) - (_lockTokens.veilStartMs || 0) + (_lockTokens.secureTimeoutMs || 3000);
+            veilWatchdog.restart();
+        } else veilWatchdog.stop();
+        if (_requestPending && (lockPhase === "veil" || lockPhase === "unlocked")) {
+            _requestPending = false;
+            Qt.callLater(() => root._applyLock({ kind: "request", instant: true }));
+        }
+        // a lock in the middle of an end cancels it (the card cannot show while locked); from the
+        // release on it goes ahead
+        if (locked && end.phase !== "idle" && end.phase !== "releasing" && end.phase !== "acting") {
+            Log.info("service.session", "end: cancelled by the lock");
+            _applyEnd({ kind: "cancel" });
         }
         if (!locked) {
             _pending = "";
@@ -219,8 +257,14 @@ Singleton {
             if (_polkitWaiting) Qt.callLater(_openPolkit);
         }
     }
+    // The lock is confirmed (secure, or hyprlock has held the fallback for a moment): a pending
+    // PrepareForSleep lets its delay inhibitor go, a pending suspend runs.
+    function _confirmedLocked(): void {
+        if (_sleepPending) { _sleepPending = false; sleepInhibitor = false; }
+        _suspendWhenLocked();
+    }
     function _suspendWhenLocked(): void {
-        if (!_suspendAfterLock || (lockPhase !== "locked" && lockPhase !== "fallback")) return;
+        if (!_suspendAfterLock || (lockPhase !== "locked" && !(lockPhase === "fallback" && _fallbackHeld()))) return;
         _suspendAfterLock = false;
         _act("suspend");
     }
@@ -300,6 +344,17 @@ Singleton {
             authMessage = s.text;
             authError = s.error;
         }
+        if (pam.responseRequired && pam.responseVisible) {
+            // a visible prompt asks for something else than the password (a login name): never
+            // answer it with the password; this attempt fails (fail closed)
+            Log.warn("service.session", "PAM asked for a visible answer: the attempt is stopped");
+            _pending = "";
+            pam.abort();
+            authBusy = false;
+            authMessage = "Authentication failed";
+            authError = true;
+            return;
+        }
         if (pam.responseRequired) {
             if (_pending !== "") {
                 const p = _pending;
@@ -319,25 +374,29 @@ Singleton {
             verifyRun.start();
         }
     }
-    // fprintd-verify ended: code 0 is a match (unlock), anything else retries up to
-    // surfaces.lock.fingerprintTries.
-    function _fingerVerified(code: int): void {
+    // fprintd-verify ended: code 0 with fprintd's "verify-match" is a match (unlock), anything
+    // else retries up to surfaces.lock.fingerprintTries.
+    function _fingerVerified(stdout: string, code: int): void {
         if (lockPhase !== "locked" || code === -1) return;
-        if (code === 0) { _applyLock({ kind: "authOk" }); return; }
+        if (code === 0 && /verify-match/.test(stdout)) { _applyLock({ kind: "authOk" }); return; }
         _fingerTries++;
         if (_fingerTries < root._lockTokens.fingerprintTries) verifyRun.start();
     }
     // Start hyprlock (aptus's hyprlock.conf when it exists, else plain) for a refused lock, after
-    // `pgrep -x hyprlock` said none runs (one that runs, e.g. the supervisor's, is waited for).
+    // `pgrep -u <user> -x hyprlock` said none of ours runs (one that runs, e.g. the supervisor's,
+    // is waited for).
     function _startFallback(): void {
         Log.warn("service.session", "the session lock failed: hyprlock takes over");
-        pgrepRun.command = [tool("pgrep"), "-x", "hyprlock"];
+        pgrepRun.command = [tool("pgrep"), "-u", _user, "-x", "hyprlock"];
         pgrepRun.start();
     }
     function _fallbackCheck(stdout: string, code: int): void {
         if (lockPhase !== "fallback") return;
         if (code === 0) {
-            if (!_externalHyprlock) Log.info("service.session", "a hyprlock runs already: waiting for it");
+            if (!_externalHyprlock) {
+                Log.info("service.session", "a hyprlock runs already: waiting for it");
+                fallbackSettle.restart();
+            }
             _externalHyprlock = true;
             hyprlockPoll.restart();
             return;
@@ -345,12 +404,28 @@ Singleton {
         if (_externalHyprlock) {
             // it is gone, unlocked or not: unknown, so our own hyprlock asks again (fail closed)
             _externalHyprlock = false;
-            _applyLock({ kind: "fallbackExit", code: 1 });
+            _applyLock({ kind: "fallbackExit", code: 1, held: ownLockHeld });
             return;
         }
-        hyprlockRun.command = ["sh", "-c", 'if [ -f "$1" ]; then exec "$0" -c "$1"; else exec "$0"; fi',
+        // --grace 0: never a grace period, even from the user's own hyprlock.conf
+        hyprlockRun.command = ["sh", "-c", 'if [ -f "$1" ]; then exec "$0" --grace 0 -c "$1"; else exec "$0" --grace 0; fi',
                                tool("hyprlock"), Paths.hyprlockConf];
+        _hyprlockStarted = Date.now();
         hyprlockRun.start();
+        fallbackSettle.restart();
+    }
+    // hyprlock holds the fallback: the supervisor's runs, or ours has run fallbackSettleMs.
+    function _fallbackHeld(): bool {
+        if (lockPhase !== "fallback") return false;
+        return _externalHyprlock || (hyprlockRun.running && Date.now() - _hyprlockStarted >= (_lockTokens.fallbackSettleMs || 0));
+    }
+    // Our hyprlock ended. An exit 0 sooner than fallbackSettleMs never held the session (it was
+    // refused, or could not lock): a crash, so it is started again.
+    function _hyprlockExited(code: int): void {
+        const ran = Date.now() - _hyprlockStarted;
+        Log.info("service.session", "hyprlock exited " + code + " after " + ran + " ms");
+        const c = code === 0 && ran < (_lockTokens.fallbackSettleMs || 0) ? 1 : code;
+        _applyLock({ kind: "fallbackExit", code: c, held: ownLockHeld });
     }
 
     // ── Lid and sleep ──
@@ -359,20 +434,26 @@ Singleton {
         let e = null;
         try { e = S.logindEvent(line); } catch (err) { Log.warn("service.session", "logind line: " + err); }
         if (!e) return;
-        if (e.kind === "lid") _lid(e.closed);
+        if (e.kind === "lid") _lid(e.closed, false);
         else _sleep(e.start);
     }
-    // The lid closed (true) or opened.
-    function _lid(closed: bool): void {
+    // The lid closed (true) or opened. Docked (an external monitor) the session goes on on the
+    // external one: no lock, eDP-1 disabled (power.lidDocked: disable-internal) or left as it is
+    // (keep-on). `initial`: the value logind had at the shell's start (never a lock: a restart
+    // while locked relocks through the marker).
+    function _lid(closed: bool, initial: bool): void {
         if (closed === lidClosed) return;
         lidClosed = closed;
-        Log.info("service.session", "lid " + (closed ? "closed" : "opened"));
+        Log.info("service.session", "lid " + (closed ? "closed" : "opened") + (initial ? " (at the start)" : ""));
         if (closed) {
             if (Config.get("power.lidAction") !== "lock") return;     // logind suspends; PrepareForSleep locks
-            lock();
             const docked = Hypr.monitors.some(m => m.name !== root.internalMonitor());
-            if (docked && Config.get("power.lidDocked") === "disable-internal") _internal(false);
-            else dpms(false, internalMonitor());
+            if (docked) {
+                if (Config.get("power.lidDocked") === "disable-internal") _internal(false);
+                return;
+            }
+            if (!initial) lock();
+            dpms(false, internalMonitor());
         } else {
             _internalDark = false;
             if (internalDisabled) _internal(true);
@@ -386,7 +467,7 @@ Singleton {
         if (start) {
             _sleepPending = true;
             _applyLock({ kind: "request", instant: true });
-            if (lockPhase === "locked" || lockPhase === "fallback") { _sleepPending = false; sleepInhibitor = false; }
+            if (lockPhase === "locked" || _fallbackHeld()) { _sleepPending = false; sleepInhibitor = false; }
         } else {
             _sleepPending = false;
             sleepInhibitor = true;
@@ -502,8 +583,10 @@ Singleton {
         case "act": _act(effect.action); break;
         case "failed": {
             const what = { logout: "Log out", reboot: "Restart", poweroff: "Shut down" }[effect.action] || effect.action;
-            _endToast = SurfaceManager.post("toast", N.systemToast(what + " failed", "systemctl refused; see aptus logs", "error",
-                                                                    true, 0), 2, "", "session-end");
+            // the lease is already released: the desktop runs on without aptus's theme slots
+            _endToast = SurfaceManager.post("toast", N.systemToast(what + " failed",
+                                                                    "systemctl refused · the theme is released: log out and in again · aptus logs",
+                                                                    "error", true, 0), 2, "", "session-end");
             break;
         }
         default: Log.error("service.session", "unknown end effect " + effect.kind);
@@ -687,18 +770,44 @@ Singleton {
         onLoaded: root._stackHasFprintd = /^\s*auth\s+(\[[^\]]*\]|\S+)\s+pam_fprintd\.so/m.test(text())
     }
     Run { id: fingersRun; onFinished: (stdout, stderr, code) => root._fingersListed(stdout, code) }
-    Run { id: verifyRun; onFinished: (stdout, stderr, code) => root._fingerVerified(code) }
+    Run { id: verifyRun; onFinished: (stdout, stderr, code) => root._fingerVerified(stdout, code) }
     Run { id: pgrepRun; onFinished: (stdout, stderr, code) => root._fallbackCheck(stdout, code) }
     Run {
         id: hyprlockRun
-        onFinished: (stdout, stderr, code) => {
-            Log.info("service.session", "hyprlock exited " + code);
-            root._applyLock({ kind: "fallbackExit", code: code });
-        }
+        onFinished: (stdout, stderr, code) => root._hyprlockExited(code)
     }
     Timer { id: hyprlockPoll; interval: 1000; onTriggered: pgrepRun.start() }
+    // hyprlock has had fallbackSettleMs: the fallback counts as confirmed (sleep may go).
+    Timer {
+        id: fallbackSettle
+        interval: root._lockTokens.fallbackSettleMs || 0
+        onTriggered: if (root._fallbackHeld()) root._confirmedLocked()
+    }
+    // FALLBACK_TRIES are used up: hyprlock is tried again after fallbackRetryMs, for as long as
+    // the fallback lasts.
+    Timer {
+        id: fallbackRetry
+        interval: root._lockTokens.fallbackRetryMs || 2000
+        onTriggered: if (root.lockPhase === "fallback") root._startFallback()
+    }
+    // The unlock never hangs on a report that does not come: contentGone, then veilDone, forced
+    // (PAM or the finger already said yes).
+    Timer {
+        id: unlockWatchdog
+        onTriggered: if (root.lockPhase === "unlocking") {
+            Log.warn("service.session", "unlock: a lock surface never finished its fade");
+            root._applyLock({ kind: "contentGone" });
+        }
+    }
+    Timer {
+        id: veilWatchdog
+        onTriggered: if (root.lockPhase === "veil") {
+            Log.warn("service.session", "unlock: the veil never finished its fade");
+            root._applyLock({ kind: "veilDone" });
+        }
+    }
     Timer { id: captureTimer; onTriggered: root._applyLock({ kind: "captureTimeout" }) }
-    Timer { id: secureTimer; interval: root._lockTokens.secureTimeoutMs || 0; onTriggered: root._applyLock({ kind: "secureTimeout" }) }
+    Timer { id: secureTimer; interval: root._lockTokens.secureTimeoutMs || 3000; onTriggered: root._applyLock({ kind: "secureTimeout" }) }
     Timer { id: handoverTimer; interval: root._lockTokens.veilHandoverMaxMs || 0; onTriggered: root._applyLock({ kind: "handoverTimeout" }) }
 
     // The locked marker: read once at the start (blockLoading), written at every lock.
@@ -710,7 +819,8 @@ Singleton {
         onLoaded: if (!root._markerChecked) { root._markerChecked = true; root._markerAtStart = true; }
         onLoadFailed: root._markerChecked = true
     }
-    Run { id: markerRemove }
+    // A lock that came while rm ran gets its marker again (the removal must not win the race).
+    Run { id: markerRemove; onFinished: if (root.locked) root._marker(true) }
 
     // logind: the lid and PrepareForSleep (gdbus monitor, restarted when it ends), LidClosed at start.
     Process {
@@ -726,7 +836,7 @@ Singleton {
                   "--method", "org.freedesktop.DBus.Properties.Get", "org.freedesktop.login1.Manager", "LidClosed"]
         onFinished: (stdout, stderr, code) => {
             const closed = code === 0 ? S.lidFromGet(stdout) : null;
-            if (closed === true) root._lid(true);
+            if (closed === true) root._lid(true, true);
         }
     }
     // The sleep delay inhibitor: held while `sleepInhibitor`.

@@ -28,8 +28,6 @@ Item {
         return a * Math.sin(_shakeT * 2 * Math.PI * n) * (1 - _shakeT);
     }
     property real _shakeT: 0
-    // The typed text (tests read the length through Session, never the text).
-    readonly property int length: input.length
 
     // Enter with the typed password.
     signal submitted(string password)
@@ -127,7 +125,7 @@ Item {
     SequentialAnimation {
         id: pulse
         NumberAnimation {
-            target: glyph; property: "opacity"; to: 0.4; duration: Motion.ms("fade", false)
+            target: glyph; property: "opacity"; to: Tokens.surfaces.lock.busyPulseOpacity; duration: Motion.ms("fade", false)
             easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard
         }
         NumberAnimation {

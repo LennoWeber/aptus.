@@ -71,11 +71,10 @@ def test_lid_closed_locks_and_darkens_the_internal(w: S6World) -> None:
 def test_docked_lid_disables_the_internal(w: S6World) -> None:
     with headless(w.nested, "HEADLESS-S6"):
         w.lid(True)
-        w.wait_phase("locked", 5)
         w.nested.wait_for(lambda: w.session()["internalDisabled"] and monitor(w, INTERNAL) is None, 5)
+        assert w.phase() == "unlocked"          # docked: the session goes on on the external one
         w.lid(False)
         w.nested.wait_for(lambda: not w.session()["internalDisabled"] and monitor(w, INTERNAL) is not None, 8)
-        w.unlock()
     assert monitor(w, INTERNAL) is not None and internal_dpms(w)
 
 

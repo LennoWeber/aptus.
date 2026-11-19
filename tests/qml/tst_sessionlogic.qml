@@ -110,12 +110,15 @@ TestCase {
         // no `secure` in time
         r = lockRun(lock("locking"), ["secureTimeout"]);
         compare(r.state.phase, "fallback");
-        // hyprlock crashes: restarted up to three times, then the phase stays
+        // hyprlock crashes: restarted at once up to three times, then after a pause, never given up
         r = lockRun(lock("fallback"), [{ kind: "fallbackExit", code: 1 }, { kind: "fallbackExit", code: -1 },
                                        { kind: "fallbackExit", code: 2 }]);
         compare(r.state.phase, "fallback");
         compare(r.state.fallbackTries, 3);
-        compare(r.fx, ["fallback", "fallback"]);
+        compare(r.fx, ["fallback", "fallback", "fallback"]);
+        const late = S.lockStep(r.state, { kind: "fallbackExit", code: 127 });
+        compare(late.state.phase, "fallback");
+        compare(late.effects, [{ kind: "fallback", delayed: true }]);
         // only an exit 0 unlocks (and removes the marker)
         r = lockRun(r.state, [{ kind: "fallbackExit", code: 0 }]);
         compare(r.state.phase, "unlocked");
@@ -125,6 +128,25 @@ TestCase {
         verify(S.holdsLock("fallback"));
         verify(!S.holdsLock("capturing"));
         verify(!S.holdsLock("veil"));
+    }
+    function test_lock_fallback_with_our_lock_held() {
+        // review (phase 7): the secure timeout leaves our request in place; hyprlock is refused
+        // and exits 0 or not: it unlocks nothing, our pill authenticates
+        for (const code of [0, 1, 127]) {
+            const r = lockRun(lock("locking"), ["secureTimeout", { kind: "fallbackExit", code: code, held: true }]);
+            compare(r.state.phase, "locked", "exit " + code);
+            compare(r.state.fallbackTries, 0);
+            compare(r.fx, ["fallback", "startAuth"], "exit " + code);
+        }
+        // our lock is confirmed after the timeout: locked, PAM starts
+        const late = lockRun(lock("locking"), ["secureTimeout", "secure"]);
+        compare(late.state.phase, "locked");
+        compare(late.fx, ["fallback", "startAuth"]);
+        // a later hyprlock exit in "locked" changes nothing
+        compare(S.lockStep(late.state, { kind: "fallbackExit", code: 0 }).state.phase, "locked");
+        // without our lock an exit 0 unlocks; `held` must be a boolean
+        compare(S.lockStep(lock("fallback"), { kind: "fallbackExit", code: 0, held: false }).state.phase, "unlocked");
+        verify(refuses(() => S.lockStep(lock("fallback"), { kind: "fallbackExit", code: 0, held: 1 })));
     }
     function test_lock_handover() {
         // the veil is late: dropped without a fade after the handover timer
@@ -262,7 +284,7 @@ TestCase {
         const w = [win("0x1", "Zen"), win("0x2", "Kitty")];
         let r = endRun(S.endIdle(), [{ kind: "start", action: "reboot", windows: w, surfacesOpen: true }]);
         compare(r.state.phase, "surfaces");
-        compare(kinds(r.fx), ["closeSurfaces"]);
+        compare(kinds(r.fx), ["closeSurfaces", "armTimeout"]);
         r = endRun(r.state, [{ kind: "surfacesClosed" }]);
         compare(r.state.phase, "closing");
         compare(kinds(r.fx), ["closeWindow", "closeWindow", "progress", "armTimeout"]);
@@ -304,6 +326,9 @@ TestCase {
         compare(d.state.remaining.length, 2);
         compare(d.state.asked, ["0x1", "0x2"]);
         compare(kinds(d.fx), ["card"]);
+        // the same windows again (a title changed): the card stays as it is (review, phase 7)
+        const t = endRun(d.state, [{ kind: "windows", windows: [Object.assign({}, dialog, { title: "new" }), w[0]] }]);
+        compare(t.fx.length, 0);
         // Show: idle, focus the first
         const s = endRun(r.state, [{ kind: "show" }]);
         compare(s.state.phase, "idle");
@@ -336,6 +361,11 @@ TestCase {
         const sf = endRun(S.endIdle(), [{ kind: "start", action: "poweroff", windows: [win("0x1")], surfacesOpen: true },
                                         { kind: "windows", windows: [] }, { kind: "surfacesClosed" }]);
         compare(sf.state.phase, "releasing");
+        // a surface that never reports closed: the close timeout asks the windows anyway
+        const stuck = endRun(S.endIdle(), [{ kind: "start", action: "logout", windows: [win("0x1")], surfacesOpen: true },
+                                           { kind: "timeout" }]);
+        compare(stuck.state.phase, "closing");
+        compare(kinds(stuck.fx), ["closeSurfaces", "armTimeout", "closeWindow", "progress", "armTimeout"]);
     }
     function test_end_texts() {
         compare(S.closingText(1), "Closing 1 window…");

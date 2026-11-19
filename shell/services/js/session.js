@@ -32,9 +32,9 @@
 //     contentGone: bool     unlocking: every lock surface finished its fade,
 //     veilReady: bool       unlocking: every veil window swapped its first frame,
 //     veilFade: bool        veil only: fade (true) or drop at once (the handover took too long),
-//     fallbackTries: int    hyprlock starts in this fallback (it is restarted while it crashes, up
-//                           to FALLBACK_TRIES; then the phase stays and an error is logged: the
-//                           compositor keeps whatever lock it holds, nothing unlocks) }
+//     fallbackTries: int    hyprlock starts in this fallback (it is restarted at once while it
+//                           crashes, up to FALLBACK_TRIES; after that it is restarted after a
+//                           delay, for as long as the fallback lasts: never given up) }
 // Outside the phase a flag belongs to it rests (lockIdle's values): contentGone and veilReady
 // false outside "unlocking", veilFade true outside "veil", fallbackTries 0 outside "fallback",
 // instant false while "unlocked" or "capturing"; every step leaves the flags it does not use at rest.
@@ -55,12 +55,17 @@
 //                              veilReady,
 //           "veilDone"         the veil's fade ended (or it was dropped),
 //           "fallbackExit"     hyprlock exited: code (0: it unlocked; anything else: it crashed or
-//                              could not start, the session may still be locked by it),
-//     instant?: bool, code?: int }
+//                              could not start, the session may still be locked by it), held
+//                              (our own WlSessionLock still holds or requests the lock: then
+//                              hyprlock never held it, and its exit unlocks nothing),
+//     instant?: bool, code?: int, held?: bool }
 // A request while already capturing, locking, locked, unlocking or in fallback changes nothing (a
 // request in "veil" starts a new lock); "authOk" counts only while "locked" (a late PAM answer
 // after the unlock is ignored); "refused" in "veil" is the release we asked for, in "unlocking"
-// (PAM already said yes) it skips to the veil, in "fallback" it changes nothing.
+// (PAM already said yes) it skips to the veil, in "fallback" it changes nothing. "secure" in
+// "fallback" (our lock was confirmed after all) goes to "locked": our pill authenticates. A
+// fallbackExit with `held` goes to "locked" too (our lock is up; hyprlock was refused), whatever
+// its code; without `held`, code 0 unlocks.
 //
 // A step's result: { state, effects: [effect] }, an effect being
 //   { kind: "stopRecording" }   a running recording stops before the lock surface appears
@@ -72,7 +77,8 @@
 //   { kind: "startAuth" }       start PAM (and fprintd-verify when it applies),
 //   { kind: "stopAuth" }        abort PAM, stop fprintd-verify, forget a typed password,
 //   { kind: "armHandover" }     start the handover timer (veilHandoverMaxMs),
-//   { kind: "fallback" }        start hyprlock (unless one already runs: then wait for its exit)
+//   { kind: "fallback", delayed? } start hyprlock (unless one already runs: then wait for its
+//                               exit); delayed: after a pause (FALLBACK_TRIES are used up)
 // Lock.qml follows `phase` itself (freeze windows while capturing; WlSessionLock.locked from
 // locking through unlocking; veils in unlocking and veil), aggregates its per-monitor reports
 // (captured, contentGone, veilReady, veilDone) into one event each, and drops the frozen images
@@ -227,7 +233,11 @@ function _lockStep(s, e) {
     }
     if (k === "captured" || k === "captureTimeout")
         return p === "capturing" ? to("locking", {}, [{ kind: "armSecure" }]) : same
-    if (k === "secure") return p === "locking" ? to("locked", {}, [{ kind: "startAuth" }]) : same
+    if (k === "secure") {
+        if (p === "locking") return to("locked", {}, [{ kind: "startAuth" }])
+        if (p === "fallback") return to("locked", { fallbackTries: 0 }, [{ kind: "startAuth" }])
+        return same
+    }
     if (k === "secureTimeout")
         return p === "locking" ? to("fallback", { fallbackTries: 1 }, [{ kind: "fallback" }]) : same
     if (k === "refused") {
@@ -252,9 +262,10 @@ function _lockStep(s, e) {
     if (k === "veilDone") return p === "veil" ? { state: lockIdle(), effects: [] } : same
     if (k === "fallbackExit") {
         if (p !== "fallback") return same
+        if (e.held) return to("locked", { fallbackTries: 0 }, [{ kind: "startAuth" }])
         if (e.code === 0) return { state: lockIdle(), effects: [{ kind: "marker", on: false }] }
         if (s.fallbackTries < FALLBACK_TRIES) return to("fallback", { fallbackTries: s.fallbackTries + 1 }, [{ kind: "fallback" }])
-        return same
+        return to("fallback", {}, [{ kind: "fallback", delayed: true }])
     }
     return same
 }
@@ -474,10 +485,12 @@ function _endStep(s, e) {
         if (p !== "idle") return same
         if (e.surfacesOpen)
             return { state: { phase: "surfaces", action: e.action, asked: [], remaining: e.windows.slice() },
-                     effects: [{ kind: "closeSurfaces" }] }
+                     effects: [{ kind: "closeSurfaces" }, { kind: "armTimeout" }] }
         return _closeAll(e.action, e.windows)
     }
     if (k === "surfacesClosed") return p === "surfaces" ? _closeAll(s.action, s.remaining) : same
+    // a surface that never reports closed holds the end no longer than the close timeout
+    if (k === "timeout" && p === "surfaces") return _closeAll(s.action, s.remaining)
     if (k === "windows") {
         var n = copyEnd(s)
         n.remaining = e.windows.slice()
@@ -488,7 +501,9 @@ function _endStep(s, e) {
             var fx = p === "blocked" ? [] : [{ kind: "disarm" }]
             return { state: n, effects: fx.concat([{ kind: "dismiss" }, { kind: "release" }]) }
         }
-        if (p === "blocked") return { state: n, effects: [{ kind: "card", remaining: n.remaining }] }
+        // the card again only when the set of windows changed (a title change keeps it as it is)
+        if (p === "blocked")
+            return { state: n, effects: sameAddresses(s.remaining, n.remaining) ? [] : [{ kind: "card", remaining: n.remaining }] }
         return { state: n, effects: [{ kind: "progress", count: n.remaining.length }] }
     }
     if (k === "timeout") {
@@ -525,6 +540,14 @@ function _endStep(s, e) {
         return { state: endIdle(), effects: [{ kind: "failed", action: s.action }] }
     }
     return same
+}
+// The two window lists hold the same addresses (in any order).
+function sameAddresses(a, b) {
+    if (a.length !== b.length) return false
+    var set = {}
+    for (var i = 0; i < a.length; i++) set[a[i].address] = true
+    for (var j = 0; j < b.length; j++) if (!set[b[j].address]) return false
+    return true
 }
 // "Closing 7 windows…" ("Closing 1 window…").
 function closingText(count) {
@@ -576,7 +599,10 @@ function checkLockState(s) {
 function checkLockEvent(e) {
     invariant(e && typeof e === "object" && LOCK_EVENTS.indexOf(e.kind) >= 0, "unknown lock event " + (e && e.kind))
     if (e.kind === "request") invariant(e.instant === undefined || isBool(e.instant), "request with instant " + e.instant)
-    if (e.kind === "fallbackExit") invariant(isInt(e.code), "fallbackExit without a code")
+    if (e.kind === "fallbackExit") {
+        invariant(isInt(e.code), "fallbackExit without a code")
+        invariant(e.held === undefined || isBool(e.held), "fallbackExit with held " + e.held)
+    }
 }
 
 // A step's effects: known kinds of `kinds` with their fields.
@@ -586,6 +612,7 @@ function checkEffects(effects, kinds) {
         var f = effects[i]
         invariant(f && kinds.indexOf(f.kind) >= 0, "unknown effect " + (f && f.kind))
         if (f.kind === "marker") invariant(isBool(f.on), "marker without on")
+        if (f.kind === "fallback") invariant(f.delayed === undefined || isBool(f.delayed), "fallback with delayed " + f.delayed)
         if (f.kind === "closeWindow" || f.kind === "killWindow" || f.kind === "focus")
             invariant(typeof f.address === "string" && f.address !== "", f.kind + " without an address")
         if (f.kind === "progress") invariant(isInt(f.count) && f.count >= 1, "progress for " + f.count)

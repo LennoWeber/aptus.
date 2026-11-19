@@ -59,15 +59,18 @@ def binds(n: Nested) -> dict[str, dict]:
 
 
 def lock_command(n: Nested) -> str:
-    """The lock binds' command, as hypr/binds.lua builds it with the nested HOME."""
+    """The lock binds' command as hypr/binds.lua builds it with the nested HOME
+    (tests/unit/test_binds_lua.py checks the text), with the test bin's fake hyprlock in place of
+    the real one: if the shell did not answer, the fallback must never reach the real PAM service."""
     home = str(n.home)
-    return (f"{home}/.local/bin/aptus msg session lock || hyprlock -c "
-            f"{home}/.local/state/aptus/hyprlock.conf || hyprlock")
+    fake = f"{home}/.aptus-test/bin/hyprlock"
+    return (f"{home}/.local/bin/aptus msg session lock || {fake} -c "
+            f"{home}/.local/state/aptus/hyprlock.conf || {fake}")
 
 
 def real_hyprlocks(n: Nested) -> list[int]:
-    """Real hyprlock processes of the nested session (the bind's `||` fallback ran: the shell did
-    not answer). Never type a password while one runs: it would reach the real account's PAM."""
+    """Real hyprlock processes of the nested session (none should ever run: the command above
+    uses the fake). Never type a password while one runs: it would reach the real account's PAM."""
     found = []
     for pid in harness.test_processes(n.home):
         try:
@@ -86,7 +89,8 @@ def locked_by_the_shell(w: S6World) -> None:
     stray = real_hyprlocks(w.nested)
     for pid in stray:
         os.kill(pid, signal.SIGTERM)
-    assert not stray, "the lock bind fell through to hyprlock"
+    assert not stray, "a real hyprlock runs in the nested session"
+    assert not w.hyprlock_running(), "the lock bind fell through to hyprlock"
 
 
 def passive(w: S6World, kind: str, key: str | None = None) -> dict | None:

@@ -93,6 +93,7 @@ while not os.path.exists(f):
     time.sleep(0.05)
 code = int(open(f).read().strip() or "1")
 os.remove(f)
+print("Verify result: verify-match (done)" if code == 0 else "Verify result: verify-no-match")
 """,
     "hyprlock": """
 import time
