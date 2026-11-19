@@ -67,6 +67,8 @@ def test_a_page_id_opens_the_page_and_esc_steps_back_then_closes(s5: Nested) -> 
 def test_an_unknown_page_shows_the_main_view(s5: Nested) -> None:
     d = open_deck(s5, {"page": "bogus"})
     assert d["view"] == "main"
+    s5.key("Escape")                                                  # closes, not a pop of the hidden page
+    s5.wait_for(lambda: not monitor(s5)["deck"], 3)
     assert 'unknown page "bogus"' in (s5.home / "aptus-shell.log").read_text(errors="replace")
     # the warning is expected here: drop it from the log the clean-log tests read
     log = s5.home / "aptus-shell.log"
@@ -126,11 +128,13 @@ def test_rfkill_hard_block_disables_the_wifi_tile(s5: Nested) -> None:
     doc["wifiHardwareEnabled"] = False
     doc["wifiEnabled"] = False
     write(s5, "network", doc)
-    d = open_deck(s5)
+    open_deck(s5)
     s5.wait_for(lambda: tile(deck(s5), "wifi")["disabled"] and tile(deck(s5), "wifi")["stateText"] == "Blocked", 3)
     keys(s5, "Down", "space")                                 # a disabled tile does nothing
     time.sleep(0.4)
-    assert read(s5, "network")["wifiEnabled"] is False and d["view"] == "main"
+    assert read(s5, "network")["wifiEnabled"] is False and deck(s5)["view"] == "main"
+    # the tile itself stops it: the service (which refuses too, with an info line) is never asked
+    assert "setWifiEnabled: blocked" not in (s5.home / "aptus-shell.log").read_text(errors="replace")
 
 
 def test_no_bluetooth_adapter_drops_the_tile(s5: Nested) -> None:

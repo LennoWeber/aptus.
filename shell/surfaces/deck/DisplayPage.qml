@@ -46,6 +46,8 @@ DeckPage {
         }
         const ext = externals.find(d => d.id === focusId);
         if (ext && dir !== 0) { Ddc.setBrightness(ext.bus, ext.value + dir * (fine ? 1 : _step)); return true; }
+        // the switch and the warmth act only with hyprsunset there, as for the mouse (disabled rows)
+        if ((focusId === "temperature" || focusId === "nightlight") && !NightLight.available) return focusId === "nightlight" ? (k === Qt.Key_Space || isEnter(event)) : dir !== 0;
         if (focusId === "temperature" && dir !== 0) {
             NightLight.setTemperature(_kelvin + dir * Tokens.surfaces.deck.temperatureStep * (fine ? 1 : 5));
             return true;

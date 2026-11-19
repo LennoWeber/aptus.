@@ -7,6 +7,7 @@ hyprsunset) and Power (profile, idle steppers, lid). Nothing here reaches the la
 from __future__ import annotations
 
 import json
+import shutil
 import time
 from collections.abc import Iterator
 
@@ -96,7 +97,10 @@ def test_wifi_details_share_and_forget(s5: Nested) -> None:
     s5.wait_for(lambda: any("device" in c and "show" in c for c in calls(s5, "nmcli")), 3)
     keys(s5, "Right", "Return")                               # Share
     s5.wait_for(lambda: page(s5)["mode"] == "share", 3)
-    s5.wait_for(lambda: any(c[1:3] == ["-s", "-g"] for c in calls(s5, "nmcli")), 3)
+    s5.wait_for(lambda: any(c[1:5] == ["-s", "--escape", "no", "-g"] for c in calls(s5, "nmcli")), 3)
+    time.sleep(0.3)
+    assert "home:secret" not in (s5.home / "aptus-shell.log").read_text(errors="replace"), "no secret in the log"
+    assert "home:secret" not in json.dumps(s5.state()), "no secret in shell state"
     keys(s5, "Return")                                        # Done
     s5.wait_for(lambda: page(s5)["expanded"] == "", 3)
     keys(s5, "Return")
@@ -296,8 +300,9 @@ def test_display_ddc_and_night_light(s5: Nested) -> None:
     focus_page_row(s5, "ddc:7")
     keys(s5, "Right")
     s5.wait_for(lambda: read(s5, "ddc")["displays"][0]["brightness"] == 65, 3)
-    if not service(s5, "nightlight")["available"]:
+    if shutil.which("hyprsunset") is None:
         pytest.skip("hyprsunset is not installed")
+    s5.wait_for(lambda: service(s5, "nightlight")["available"], 5)   # a regression fails, never skips
     focus_page_row(s5, "nightlight")
     keys(s5, "space")
     s5.wait_for(lambda: service(s5, "nightlight")["active"], 3)
@@ -322,11 +327,23 @@ def test_display_ddc_and_night_light(s5: Nested) -> None:
     s5.wait_for(lambda: deck(s5)["view"] == "main", 3)
 
 
-def test_display_without_ddcutil_shows_no_externals(s5: Nested) -> None:
+def test_display_with_no_ddc_display_shows_no_externals(s5: Nested) -> None:
     write(s5, "ddc", {"displays": []})
     open_deck(s5, {"page": "display"}, view="display")
     s5.wait_for(lambda: not page(s5)["detecting"], 5)
     assert page(s5)["externals"] == []
+
+
+def test_display_without_ddcutil_shows_no_externals(s5: Nested) -> None:
+    fake = s5.home / ".aptus-test" / "bin" / "ddcutil"
+    fake.rename(fake.with_name("ddcutil.away"))
+    try:
+        open_deck(s5, {"page": "display"}, view="display")
+        s5.wait_for(lambda: not page(s5)["detecting"], 5)
+        assert page(s5)["externals"] == []
+        s5.wait_for(lambda: "ddcutil is not installed" in (s5.home / "aptus-shell.log").read_text(errors="replace"), 3)
+    finally:
+        fake.with_name("ddcutil.away").rename(fake)
 
 
 # ── Power ──────────────────────────────────────────────────────────────────────────────────────

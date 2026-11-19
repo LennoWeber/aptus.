@@ -87,12 +87,24 @@ Singleton {
         if (pairing && pairing.phase !== "done" && pairing.phase !== "failed") { Log.info("service.bt", "pair: one pairing at a time"); return; }
         if (_refused("pair")) return;
         pairing = { address: address, phase: "starting", passkey: "", error: "" };
-        _agentBuffer = "";
         _answered = "";
+        pairTimer.restart();
+        // the last agent may still be ending (a "quit" after a failure, Try again at once): it
+        // goes first, and its exit starts the new one (review: its exit would fail this pairing)
+        if (agent.running) {
+            _startPending = true;
+            _agentWrite("quit");
+            return;
+        }
+        _startAgent();
+    }
+    function _startAgent(): void {
+        _agentBuffer = "";
         agent.command = Apps.toolCommand("bluetoothctl", []);
         agent.running = true;
-        pairTimer.restart();
     }
+    // A pairing waits for the previous agent's exit (pair()).
+    property bool _startPending: false
     // The passkey confirm's or the authorization's answer.
     function confirmPairing(yes: bool): void {
         if (!pairing || (pairing.phase !== "confirm" && pairing.phase !== "authorize")) return;
@@ -152,6 +164,11 @@ Singleton {
     }
     function _agentExited(code: int): void {
         _agentBuffer = "";
+        if (_startPending) {
+            _startPending = false;
+            if (pairing && pairing.phase === "starting") _startAgent();
+            return;
+        }
         if (!pairing) return;
         if (pairing.phase === "done") { pairing = null; return; }
         if (pairing.phase !== "failed")

@@ -50,7 +50,7 @@ NETWORK = {
         {"ssid": "Campus", "strength": 35, "security": "enterprise", "known": False, "connected": False, "state": "disconnected"},
         {"ssid": "Neighbour 5G", "strength": 18, "security": "psk", "known": False, "connected": False, "state": "disconnected"},
     ],
-    "passwords": {"Cafe Lumen": "espresso42", "Home": "home-secret"},
+    "passwords": {"Cafe Lumen": "espresso42", "Home": "home:secret"},
     "outcomes": {},
     "connectMs": 600,
     "ip": "192.168.178.23/24", "rate": "866 Mbit/s",
@@ -152,7 +152,7 @@ elif "device" in args and "show" in args:
 elif "wifi" in args and "list" in args:
     for n in net["networks"]:
         out.append("%s:%s:%s\n" % ("*" if n.get("connected") else " ", esc(n["ssid"]), net.get("rate", "") if n.get("connected") else "130 Mbit/s"))
-elif args[:2] == ["-s", "-g"]:
+elif args[:1] == ["-s"] and "-g" in args:
     ssid = args[-1]
     n = next((x for x in net["networks"] if x["ssid"] == ssid), None)
     if n is None:
@@ -160,7 +160,10 @@ elif args[:2] == ["-s", "-g"]:
     else:
         mgmt = {"psk": "wpa-psk", "sae": "sae", "open": "", "owe": "owe", "wep": "none", "enterprise": "wpa-eap"}[n["security"]]
         pw = net.get("passwords", {}).get(ssid, "")
-        out.append("\n".join([ssid, "no", mgmt, pw if mgmt in ("wpa-psk", "sae") else "", pw if mgmt == "none" else ""]) + "\n")
+        vals = [ssid, "no", mgmt, pw if mgmt in ("wpa-psk", "sae") else "", pw if mgmt == "none" else ""]
+        if "--escape" not in args:                         # nmcli -g escapes ":" and "\\" unless told not to
+            vals = [esc(v) for v in vals]
+        out.append("\n".join(vals) + "\n")
 elif "--active" in args:
     if cur:
         out.append("%s:802-11-wireless\n" % esc(cur["ssid"]))

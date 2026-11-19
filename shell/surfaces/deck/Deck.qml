@@ -172,6 +172,9 @@ Drawer {
             return true;
         }
         const k = event.key, shift = (event.modifiers & Qt.ShiftModifier) !== 0;
+        // the main view over a page that does not show (an unknown id, no adapter): Esc closes, as
+        // it does on the main view, instead of popping the invisible page
+        if (k === Qt.Key_Escape && pages.length > 1) { SurfaceManager.close("deck", monitorName); return true; }
         const at = D.indexOfRow(rows, focusAt.row), row = at >= 0 ? rows[at] : null;
         const nav = k === Qt.Key_Up ? "up" : k === Qt.Key_Down ? "down" : k === Qt.Key_Tab ? "next" : k === Qt.Key_Backtab ? "previous" : "";
         if (nav !== "") { _focus(D.move(rows, focusAt, nav)); return true; }
@@ -216,7 +219,7 @@ Drawer {
         case "dnd": Dnd.toggle(); break;
         case "nightlight": NightLight.setActive(!NightLight.active); break;
         case "awake": Idle.setKeepAwake(!Idle.keepAwake); break;
-        case "focus": if (Focus.running) Focus.stop(); else Focus.start(Number(Config.get("focus.default")) || 0, ""); break;
+        case "focus": if (Focus.running) Focus.stop(); else Focus.start(Number(Config.get("focus.default")) || 50, ""); break;
         case "power": Power.cycleProfile(); break;
         }
     }

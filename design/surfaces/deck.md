@@ -44,13 +44,13 @@ area has a page for the details.
 
 | Tile | Glyph | State line | Click | Chevron (›) / right click |
 |---|---|---|---|---|
-| Wi-Fi | strength glyph | network name / "Off" / "Not connected" | toggle radio | Wi-Fi page |
-| Bluetooth | `bluetooth` | device name, "On", "Off" | toggle adapter | Bluetooth page |
+| Wi-Fi | strength glyph | network name / "Off" / "Not connected" / "Blocked" (§11) | toggle radio | Wi-Fi page |
+| Bluetooth | `bluetooth` | device name, "On", "Off", "Blocked" (rfkill) | toggle adapter | Bluetooth page |
 | Dark | `dark_mode` | "On", "Off", "Auto · on" | toggle light/dark (`auto` → explicit) | Appearance in settings |
 | Do not disturb | `do_not_disturb_on` | "Off", "Until 18:00" | toggle (until turned off) | menu: 1 h, until tomorrow 08:00, until off |
 | Night light | `nightlight` | "Off", "4000 K", "Auto · from 17:06" | toggle | Display page |
 | Keep awake | `coffee` | "Off", "On" | toggle idle inhibitor (session-scoped) | — |
-| Focus | `center_focus_strong` | "Off", "18 min left" | start 50 min / stop | duration menu |
+| Focus | `center_focus_strong` | "Off", "18 min left" | start `focus.default` (50 min) / stop | duration menu |
 | Power | profile glyph | "Balanced" | cycle saver → balanced → performance | Power page |
 
 Tile labels are the short forms of the diagram above (Wi-Fi, BT, Dark, DND, Night, Awake, Focus,
@@ -67,7 +67,8 @@ Order is fixed by default; `deck.tiles` reorders or hides them (8 slots, two row
 | Brightness | 1–100 | by level | value | Display page |
 
 Keyboard: `↑ ↓` move between rows; `← →` change by 5 (`Shift`: 1); `Home`/`End` min/max; `M` mutes
-the focused audio slider.
+the focused audio slider, as `Space`/`Enter` do (a click on its glyph); `Shift+Enter` opens its page
+(the chevron).
 
 ## 5. Media card
 
@@ -160,6 +161,9 @@ matching tile or slider gets a 600 ms `hover` wash pulse once the content has se
 - No Bluetooth adapter: the tile and page disappear.
 - PipeWire restarts: sliders show "—" until the nodes come back (≤ 2 s), no error toast.
 - tuned-ppd not running: the Power tile shows "Unavailable" and is disabled.
+- hyprsunset not answering (aptus-sunset not started): the Night light tile and the Display page's
+  switch and warmth are disabled with "hyprsunset is not running"; asked again when the Deck opens
+  and every minute.
 - Opening the Deck while Spotlight is open: Spotlight closes (exit) while the Deck opens (hero).
 
 ## 12. Settings

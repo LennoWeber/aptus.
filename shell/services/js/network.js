@@ -190,7 +190,9 @@ function parseActiveWifi(text) {
 // What the QR code needs of a saved connection, one value per line (-s shows secrets).
 function shareArgs(connection) {
     invariant(typeof connection === "string" && connection !== "", "no connection name")
-    return ["-s", "-g", "802-11-wireless.ssid,802-11-wireless.hidden,802-11-wireless-security.key-mgmt,"
+    // --escape no: -g escapes ":" and "\\" otherwise, and a password "pa:ss" would reach the QR
+    // code as "pa\\:ss" (phase-7 review); one value per line, so nothing needs escaping
+    return ["-s", "--escape", "no", "-g", "802-11-wireless.ssid,802-11-wireless.hidden,802-11-wireless-security.key-mgmt,"
             + "802-11-wireless-security.psk,802-11-wireless-security.wep-key0", "connection", "show", "id", connection]
 }
 // { ssid, hidden, security: "WPA" | "WEP" | "nopass", password } for qr.js, or null when the

@@ -68,7 +68,7 @@ Singleton {
         // the next look: the plan's next change, at most a minute away (a sleep or a clock change)
         const next = plan.next ? plan.next.getTime() - now.getTime() + 500 : 60000;
         tick.interval = Math.max(1000, Math.min(60000, next));
-        tick.running = schedule !== "off" || override !== null;
+        tick.running = schedule !== "off" || (override !== null && override.until > 0);   // "until changed again" needs no tick
     }
     // Send a temperature (0 identity) when it differs from the last one sent; while a slider
     // drags at most every deck.writeThrottleMs, one hyprctl at a time, the latest value last.

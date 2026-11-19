@@ -78,7 +78,8 @@ TestCase {
         compare(N.rateArgs(), ["-t", "-f", "IN-USE,SSID,RATE", "device", "wifi", "list", "--rescan", "no"])
     }
     function test_share_reads_the_saved_secret() {
-        compare(N.shareArgs("Home").slice(0, 2), ["-s", "-g"])
+        compare(N.shareArgs("Home").slice(0, 5), ["-s", "--escape", "no", "-g", N.shareArgs("Home")[4]])
+        compare(N.parseShare("Home\nno\nwpa-psk\npa:ss\\w\n\n").password, "pa:ss\\w", "unescaped (--escape no)")
         compare(N.parseShare("Home\nno\nwpa-psk\nsecret pass\n\n"),
                 { ssid: "Home", hidden: false, security: "WPA", password: "secret pass" })
         compare(N.parseShare("Attic\nyes\nsae\nx\n\n").hidden, true)

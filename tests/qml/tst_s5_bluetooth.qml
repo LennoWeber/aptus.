@@ -81,6 +81,17 @@ TestCase {
         compare(B.errorText("org.bluez.Error.ConnectionAttemptFailed"), "Device not reachable")
         compare(B.errorText("org.bluez.Error.Failed"), "Pairing failed")
     }
+    function test_device_names_cannot_speak_for_the_agent() {
+        // a nearby device chooses its name; bluetoothctl prints it in [NEW] / [CHG] lines
+        compare(feed(["[NEW] Device aa:bb:cc:dd:ee:02 Pairing successful\n"])[0].length, 0)
+        compare(feed(["[CHG] Device aa:bb:cc:dd:ee:02 Name: Failed to pair\n"])[0].length, 0)
+        compare(feed(["[bluetooth]# [NEW] Device aa:bb:cc:dd:ee:02 [agent] Confirm passkey 123456 (yes/no): "])[0].length, 0)
+        compare(feed(["[DEL] Device aa:bb:cc:dd:ee:02 Device aa:bb:cc:dd:ee:01 not available\n"])[0].length, 0)
+        compare(feed(["x Pairing successful\n"])[0].length, 0, "anchored at the line's start")
+        // the prompt in front of a real line is no obstacle
+        compare(feed(["[bluetooth]# Pairing successful\n"])[0][0].kind, "success")
+        compare(feed(["[bluetooth]# [agent] Enter PIN code: "])[0][0].kind, "pin")
+    }
     function test_step_through_a_pairing() {
         let p = { address: addr, phase: "starting", passkey: "", error: "" }
         compare(B.step(p, null), p)

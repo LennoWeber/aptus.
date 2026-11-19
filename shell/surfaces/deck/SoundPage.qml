@@ -111,7 +111,10 @@ DeckPage {
             required property string rid
             objectName: "row:" + rid
             width: parent ? parent.width : 0
-            record: root.model.outputs.find(r => r.id === rid) || out.record
+            // the record by id, kept when it leaves (no self-referencing binding: undefined on removal)
+            readonly property var found: root.model.outputs.find(r => r.id === rid) || null
+            onFoundChanged: if (found) record = found
+            Component.onCompleted: if (found) record = found
             maxVolume: root._max
             step: root._step / 100
             keyboardFocus: root.keyboardNav && root.focusId === rid
@@ -130,7 +133,10 @@ DeckPage {
             required property string rid
             objectName: "row:" + rid
             width: parent ? parent.width : 0
-            record: root.model.inputs.find(r => r.id === rid) || input.record
+            // the record by id, kept when it leaves (no self-referencing binding: undefined on removal)
+            readonly property var found: root.model.inputs.find(r => r.id === rid) || null
+            onFoundChanged: if (found) record = found
+            Component.onCompleted: if (found) record = found
             step: root._step / 100
             keyboardFocus: root.keyboardNav && root.focusId === rid
             onSelected: root._select(record)
@@ -148,7 +154,10 @@ DeckPage {
             required property string rid
             objectName: "row:" + rid
             width: parent ? parent.width : 0
-            record: root.model.apps.find(r => r.id === rid) || stream.record
+            // the record by id, kept when it leaves (no self-referencing binding: undefined on removal)
+            readonly property var found: root.model.apps.find(r => r.id === rid) || null
+            onFoundChanged: if (found) record = found
+            Component.onCompleted: if (found) record = found
             step: root._step
             keyboardFocus: root.keyboardNav && root.focusId === rid
             onVolumeMoved: v => Audio.setStreamVolume(record.nodeId, v)

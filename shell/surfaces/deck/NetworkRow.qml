@@ -8,6 +8,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.core
 import qs.components
+import "../../services/js/network.js" as N
 
 Item {
     id: root
@@ -66,10 +67,12 @@ Item {
         else if (buttonFocus === 1) disconnectRequested();
         else if (buttonFocus === 2) forgetButton.press();
     }
+    // A hidden network's name: 1–32 bytes (an SSID's limit; network.js refuses longer ones).
+    readonly property bool _nameTooLong: N.utf8Length(hiddenName.text.trim()) > 32
     function _connect(): void {
         if (_connecting) return;
         if (mode === "hidden") {
-            if (hiddenName.text.trim() !== "") connectRequested(hiddenName.text.trim(), hiddenPassword.text);
+            if (hiddenName.text.trim() !== "" && !_nameTooLong) connectRequested(hiddenName.text.trim(), hiddenPassword.text);
         } else if (password.text !== "") {
             connectRequested(record.ssid, password.text);
         }
@@ -240,7 +243,8 @@ Item {
             Button {
                 variant: "primary"
                 text: root._connecting ? "Connecting…" : "Connect"
-                disabledReason: root._connecting ? "Connecting" : ""
+                disabledReason: root._connecting ? "Connecting"
+                              : root.mode === "hidden" && root._nameTooLong ? "A network name has at most 32 bytes" : ""
                 onClicked: root._connect()
             }
             Button { variant: "quiet"; text: "Cancel"; onClicked: root.collapseRequested() }

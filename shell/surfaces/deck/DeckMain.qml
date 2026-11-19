@@ -158,7 +158,10 @@ Item {
                         id: slider
                         required property string rid
                         width: parent ? parent.width : 0
-                        record: root.sliders.find(s => s.id === rid) || slider.record
+                        // the record by id, kept when it leaves (no self-referencing binding: undefined on removal)
+                        readonly property var found: root.sliders.find(s => s.id === rid) || null
+                        onFoundChanged: if (found) record = found
+                        Component.onCompleted: if (found) record = found
                         keyboardFocus: root.keyboardNav && root.focusAt.row === rid
                         pulsing: root.pulse.row === rid
                         onMoved: value => root.sliderMoved(rid, value)

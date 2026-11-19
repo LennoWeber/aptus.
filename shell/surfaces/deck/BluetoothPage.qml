@@ -154,14 +154,14 @@ DeckPage {
                 pairing: entry.record ? P.pairingView(Bt.pairing, entry.record.address) : null
                 renaming: entry.record !== null && root.renaming === entry.record.address
                 keyboardFocus: root.keyboardNav && root.focusId === entry.rid
-                onActivated: root._rowClicked(entry.record.address)
-                onMenuRequested: (x, y) => { const p = device.mapToItem(root, x, y); root._menu(entry.record.address, p.x, p.y); }
+                onActivated: root._rowClicked(device.record.address)
+                onMenuRequested: (x, y) => { const p = device.mapToItem(root, x, y); root._menu(device.record.address, p.x, p.y); }
                 onConfirmed: yes => {
                     if (yes) Bt.confirmPairing(true);
                     else root._cancel();
                 }
                 onPinEntered: pin => Bt.enterPin(pin)
-                onRenamed: name => { Bt.rename(entry.record.address, name); root.renaming = ""; }
+                onRenamed: name => { Bt.rename(device.record.address, name); root.renaming = ""; }
                 onRenameCancelled: root.renaming = ""
             }
         }

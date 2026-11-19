@@ -4213,3 +4213,88 @@ own signature is the "real" one) cannot be set up: the harness refuses such a se
 NightLight's check is `nightlight.js refused(signature, real, test)` with a QML test of every case;
 the e2e test asserts that every recorded hyprsunset call names the nested instance, and the
 test bin's hyprctl wrapper refuses any other.
+
+**Checked:**
+- `tests/run`: pytest 593 passed; qmltestrunner 506 passed (tst_s5_nightlight has the refusal
+  cases); qmllint 215 files, 0 warnings.
+- S5 e2e (nested, each module its own session): test_s5_deck 19, test_s5_pages 25,
+  test_s5_shots 3, test_s5_zbudgets 2 — all pass; every module's last test finds no warning or
+  error in the shell log and `hyprctl configerrors` empty.
+- Full e2e run (2026-11-18, laptop on mains, the S6 agent's nested sessions running alongside):
+  169 passed, 1 failed: `test_s7_switcher.py::test_the_strip_moves_and_commits_on_release`
+  (a badge left on the switcher). Rerun alone: 6/6 pass; nothing of S5 touches the switcher, so
+  it is S7's order/load-dependent case (rule 11), left to the main session. S3's idle check in that
+  run: cpu 0.07 %, 1.55 wakeups/s, RSS 259 MB (budget 260). S7's overview budget held.
+- M-16 from pixels: the frame's bulge sampled while the Deck opens: 0, 182, 308, 355, 376 of
+  377 px; none left after the exit; the Deck's DeckState entry is gone after the exit (unloaded).
+- Budgets (07 §12, test_s5_zbudgets, fresh session, warm opens): open → first frame 20–35 ms
+  (median 21–33 over runs), created → first frame 30–48 ms. That is one to two frames, not the
+  one frame Spotlight and the Overview have: the Deck is created per open (DrawerSlot) with its
+  tiles, sliders, media card and footer. 07 §12 names no Deck row; open item for the main session.
+  RSS: 234 MB at rest in the S5 session, 275 MB peak while the Deck and each page were open,
+  268 MB after (+32 MB kept: 20 MB heap — compiled components and scene graph —, 5 MB icon-font
+  pages, 2 MB JS heap; no growth over 15 more opens of one page). The shell's 260 MB rest budget
+  (already at its edge since S4) is exceeded after the Deck has been used once; open item.
+- Screenshots, 1920 × 1080 headless, dark and light, compared with deck.md §2 and §8
+  (`tests/e2e/shots/s5-{main,network,network-password,bluetooth,bluetooth-passkey,sound,display,power}-{dark,light}.png`):
+  width 400, coves at the bar and the right edge, the convex bottom-left corner, tiles 86 × 64 in
+  two rows, sliders with values and chevrons, media card, power row, footer; the pages' headers
+  with back chevron, title, quiet note and switch; the password row sunken with the eye; the six
+  digits with Confirm / Cancel. Two differences fixed (steppers' labels, HDMI glyph).
+
+### Review of phase 7 (fresh reviewer, diff 522f04e..453d8fc)
+
+The first reviewer stopped at the usage limit without a result; a fresh one reviewed the diff
+(9.3k lines, screenshots and PHASES.md left out). No high finding; no path from a test to real
+hardware, no secret in argv. Findings and what was done:
+
+- **M1 the bluetoothctl agent could be spoofed by a device name** — **fixed**: every pattern is
+  anchored at the line's start after readline's prompt, `[NEW]`/`[CHG]`/`[DEL]` lines are never
+  read; tst_s5_bluetooth `test_device_names_cannot_speak_for_the_agent`.
+- **M2 the QR payload kept nmcli's `-g` escapes** (`pa:ss` → `pa\:ss`) — **fixed**: `--escape no`;
+  the fake nmcli escapes unless told not to, the Home fixture's password has a colon, the e2e
+  share test asserts the call and that the secret is in neither the log nor `shell state`.
+- **M3 new and changed signatures not called out** — **logged** (below).
+- **M4 night light not wired in the real session** — **kept as an open item**: `start_sunset` is
+  held back with the isolation code until Lenno's S2 round trip (brief rule 10). The one-minute
+  availability probe while hyprsunset is missing is one hyprctl call; kept. deck.md §11 now says
+  what the tile shows then.
+- **M5 Try again right after a failure could be failed by the old agent's exit** — **fixed**:
+  `pair()` lets a running agent quit first and starts the new one from its exit.
+- L1 `_answered` swallowing a second PIN prompt — **rejected**: BlueZ fails a wrong PIN
+  (`AuthenticationFailed`) instead of asking again; the dedupe exists because bluetoothctl prints
+  the open question again after asynchronous lines. L2 the passkey in `shell state` — **rejected**:
+  it is on screen for the user anyway and the e2e tests assert it; the IPC socket is the user's.
+  L3 the hidden secret kept on a throw — **fixed** (`finally`). L4 an over-long hidden SSID threw
+  — **fixed**: Connect is disabled with "A network name has at most 32 bytes". L5 a scan that
+  drops the expanded network collapses it — **rejected**: the row itself is gone then;
+  NetworkManager keeps a network listed until it ages out. L6 handlers on a leaving row
+  dereferenced a null record — **fixed** (the row's held record). L7 self-referencing record
+  bindings left in DeckMain and SoundPage — **fixed** (the record assigned from the found one).
+  L8 Display page keys acting while hyprsunset is missing — **fixed**. L9 a push during a pop's
+  animation — **rejected**: M-17 restarts from the main view, the page that was leaving is out of
+  the transition either way; the second half **fixed**: Esc over a page that does not show (unknown
+  id, no adapter) closes the Deck as on the main view (e2e assert; popping it from `onPagesChanged`
+  was tried first and made a binding loop on `pages`). L10 interval literals —
+  **rejected**: clock and poll intervals, not motion; S3's MediaCard and services do the same.
+  L11 a tick with nothing to do (schedule off, override "until changed") — **fixed**. L12 tests —
+  **fixed**: rfkill asserts the live view and that the service was never asked; a missing ddcutil
+  (exit 127) has its own test beside "no DDC display"; the night-light test skips only without
+  hyprsunset; the share test as in M2. L13 deviations — **recorded** in deck.md §3, §4, §11
+  ("Blocked" state texts, Focus starts `focus.default` with 50 as the fallback in code now,
+  Space/Enter on a slider mutes, night light without hyprsunset).
+
+**M3, the signatures phase 7 added or changed** (phases 2–4 did not have them): Network
+`setScanning(owner, on)`, `shareInfo(done)` (was `sharePayload`), `clearAttempt`; Bt
+`setDiscovering(owner, on)`, `clearPairing`, `_startAgent`; Audio `loadDeviceProfiles` /
+`setDeviceProfile` (were `loadProfiles` / `setProfile`); Power and its backend/double `refresh`,
+`refreshDaemon`; HardwareFile `present`; NightLight via nightlight.js `refused`, `answers`,
+`dayAt`; network.js `shareArgs` (was `pskArgs`), `hiddenAddArgs`/`parseAdded`/`upArgs`/
+`deleteArgs`/`secretLine` (was `hiddenArgs`); bluetooth.js `startLines()` + `pairLine(address)`
+and the `ready` event; ddc.js `percentOf`/`valueOf`; bar.js `DECK_PAGES`; DeckPage `pageArgs`,
+`naturalHeight`, `rowItem`, `openMenuAt`, `stepOption`, `isEnter`, `isShift`; NetworkRow
+`buttonFocus`, `pressButton`, `_fieldKey`, `_releaseKeyboard`; DeviceRow `_releaseKeyboard`; Deck
+`_pageShown`, `_focusLost`, `_reclaimFocus`; StreamRow `step`; StepperRow `stepped(int to)`;
+`Apps.tool`/`toolCommand` and `Media.choose` (S3/S4 services, one function each). Removed:
+WifiPage `password`/`hiddenSsid`, BluetoothPage `newName`, DisplayPage `fromText`/`toText` (the
+fields hold their own text).

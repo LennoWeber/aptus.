@@ -245,9 +245,14 @@ Singleton {
         }
         onStarted: {
             if (secret === "") return;
-            write(N.secretLine(secret));
-            secret = "";
-            stdinEnabled = false;
+            try {
+                write(N.secretLine(secret));
+            } catch (e) {
+                Log.info("service.network", "hidden network: " + e.message);    // names no secret
+            } finally {
+                secret = "";            // never kept, and stdin closes (nmcli ends instead of waiting)
+                stdinEnabled = false;
+            }
         }
         stderr: StdioCollector { id: hiddenErr }
     }

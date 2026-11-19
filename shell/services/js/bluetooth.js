@@ -51,18 +51,24 @@ var ADAPTER_OF = { Enabled: "on", Disabled: "off", Enabling: "turning-on", Disab
 // answer written to its stdin, and a question followed by its answer is no new question.
 // bluetoothctl prints the current question again after every asynchronous line (an RSSI change
 // while discovering): such a repeat gives an equal pairing in step().
+// Every pattern is anchored at the line's start (after readline's "[bluetooth]# " prompt), and
+// device lines ([NEW], [CHG], [DEL]: they carry names a nearby device chooses) are never read, so
+// a device named "Pairing successful" cannot finish someone else's pairing (phase-7 review).
 var PROMPTS = [
-    { kind: "confirm", re: /\[agent\] Confirm passkey (\d{6}) \(yes\/no\):\s*$/ },
-    { kind: "authorize", re: /\[agent\] (?:Accept pairing|Authorize service \S+) \(yes\/no\):\s*$/ },
-    { kind: "pin", re: /\[agent\] Enter PIN code:\s*$/ },
-    { kind: "passkey", re: /\[agent\] Enter passkey \(number in 0-999999\):\s*$/ },
-    { kind: "display", re: /\[agent\] (?:Passkey: (\d{6})|PIN code: ([0-9A-Za-z]{1,16}))\s*$/ },
-    { kind: "ready", re: /Default agent request successful/ },
-    { kind: "attempting", re: /Attempting to pair with/ },
-    { kind: "success", re: /Pairing successful|is already paired, connecting instead/ },
-    { kind: "failed", re: /Failed to pair(?:: (.*))?\s*$|(No default controller available)/ },
-    { kind: "unavailable", re: /Device [0-9A-Fa-f:]{17} not available/ }
+    { kind: "confirm", re: /^\[agent\] Confirm passkey (\d{6}) \(yes\/no\):\s*$/ },
+    { kind: "authorize", re: /^\[agent\] (?:Accept pairing|Authorize service \S+) \(yes\/no\):\s*$/ },
+    { kind: "pin", re: /^\[agent\] Enter PIN code:\s*$/ },
+    { kind: "passkey", re: /^\[agent\] Enter passkey \(number in 0-999999\):\s*$/ },
+    { kind: "display", re: /^\[agent\] (?:Passkey: (\d{6})|PIN code: ([0-9A-Za-z]{1,16}))\s*$/ },
+    { kind: "ready", re: /^Default agent request successful\s*$/ },
+    { kind: "attempting", re: /^Attempting to pair with [0-9A-Fa-f:]{17}\s*$/ },
+    { kind: "success", re: /^Pairing successful\s*$|^Device [0-9A-Fa-f:]{17} is already paired, connecting instead/ },
+    { kind: "failed", re: /^Failed to pair(?:: (.*))?\s*$|^(No default controller available)\s*$/ },
+    { kind: "unavailable", re: /^Device [0-9A-Fa-f:]{17} not available\s*$/ }
 ]
+// readline's prompt in front of a line ("[bluetooth]# "; a bracket holds no "]").
+var PROMPT_PREFIX = /^(?:\[[^\]\n]*\]# ?)+/
+var DEVICE_LINE = /^\[(?:NEW|CHG|DEL)\]/
 
 // The pairing phases and agent event kinds (step's invariants), and a BlueZ address: an address
 // is the only text from outside that goes into bluetoothctl's commands, so it must be exactly six
@@ -121,8 +127,10 @@ function clean(text) {
 var OPEN_PROMPTS = ["confirm", "authorize", "pin", "passkey"]
 // The first event of one line, or null.
 function lineEvent(line) {
+    var s = String(line).replace(PROMPT_PREFIX, "")
+    if (DEVICE_LINE.test(s)) return null
     for (var i = 0; i < PROMPTS.length; i++) {
-        var m = PROMPTS[i].re.exec(line)
+        var m = PROMPTS[i].re.exec(s)
         if (!m) continue
         var kind = PROMPTS[i].kind
         return { kind: kind, passkey: kind === "confirm" ? m[1] : kind === "display" ? (m[1] || m[2]) : "",

@@ -224,9 +224,9 @@ DeckPage {
                 keyboardFocus: root.keyboardNav && root.focusId === entry.rid
                 onActivated: root._rowClicked(entry.rid)
                 onConnectRequested: (ssid, password) => root._connect(ssid, password)
-                onForgetRequested: { const s = entry.record.ssid; root._collapse(); Network.forget(s); }
+                onForgetRequested: { const s = network.record.ssid; root._collapse(); Network.forget(s); }
                 onShareRequested: root._share()
-                onDisconnectRequested: { const s = entry.record.ssid; root._collapse(); Network.disconnect(s); }
+                onDisconnectRequested: { const s = network.record.ssid; root._collapse(); Network.disconnect(s); }
                 onSettingsRequested: { Network.openSettings(); root._collapse(); }
                 onCollapseRequested: root._collapse()
             }
