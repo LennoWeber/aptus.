@@ -485,7 +485,8 @@ Singleton {
         lidRun.start();
     }
     // A monitor came or went while the lid is closed: docking disables eDP-1, undocking enables it
-    // again (dpms off: the lid is still closed).
+    // again (dpms off: the lid is still closed) and locks, as a lid closed with no external
+    // monitor does (a closed laptop is never left unlocked).
     function _monitorsChanged(): void {
         const name = internalMonitor();
         const internal = Hypr.monitors.some(m => m.name === name);
@@ -493,7 +494,11 @@ Singleton {
         if (!lidClosed || Config.get("power.lidAction") !== "lock") return;
         const others = Hypr.monitors.some(m => m.name !== name);
         if (others && !internalDisabled && internal && Config.get("power.lidDocked") === "disable-internal") _internal(false);
-        else if (!others && internalDisabled) { _internalDark = true; _internal(true); }
+        else if (!others) {
+            if (!locked) { Log.info("service.session", "undocked with the lid closed: locking"); lock(); }
+            if (internalDisabled) { _internalDark = true; _internal(true); }
+            else if (internal) dpms(false, name);
+        }
     }
     // dpms on/off for one monitor ("" all) through Hyprland (`hl.dsp.dpms({ action, monitor })`).
     function dpms(on: bool, monitor: string): void {
@@ -597,7 +602,9 @@ Singleton {
     // The windows to close: Hypr's windows, most recently focused first, without the shell's own,
     // as end windows.
     function _endWindows(): var {
-        return Hypr.windows.filter(w => w.address && w["class"] !== "aptus-settings")
+        // Hyprland's own utility windows (hyprland-donate-screen, -update-screen, -dialog …) hold
+        // no work, ignore a close request and end with Hyprland: they never block the end.
+        return Hypr.windows.filter(w => w.address && w["class"] !== "aptus-settings" && !String(w["class"] || "").startsWith("hyprland-"))
             .sort((a, b) => (a.focusHistoryId ?? 1e9) - (b.focusHistoryId ?? 1e9))
             .map(w => ({ address: w.address, "class": String(w["class"] || ""), title: String(w.title || ""),
                          name: Apps.nameFor(String(w["class"] || "")) || String(w["class"] || w.title || "A window") }));

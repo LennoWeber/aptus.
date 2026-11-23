@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import glob
+import json
 import logging
 import os
 import shutil
@@ -83,18 +84,36 @@ def hyprlock_command(paths: Paths) -> list[str] | None:
         if not (fake.is_file() and os.access(fake, os.X_OK)):
             return None
         exe = str(fake)
-    # The aptus hyprlock.conf exists only after the first theme render (S2).
-    return [exe, *(["-c", str(paths.hyprlock_conf)] if paths.hyprlock_conf.exists() else [])]
+    # The aptus hyprlock.conf exists only after the first theme render (S2). --grace 0: never a
+    # grace period, even from the user's own hyprlock.conf (as Session.qml's fallback).
+    return [exe, "--grace", "0", *(["-c", str(paths.hyprlock_conf)] if paths.hyprlock_conf.exists() else [])]
 
 
-def clear_marker_after(paths: Paths, proc: subprocess.Popen, shell_running: Callable[[], bool]) -> threading.Thread:
+def fallback_settle(paths: Paths) -> float:
+    """surfaces.lock.fallbackSettleMs of tokens.json in seconds (0.5 when unreadable): a hyprlock
+    that exits sooner never held the session (Session.qml uses the same token)."""
+    try:
+        return float(json.loads(paths.tokens.read_text())["surfaces"]["lock"]["fallbackSettleMs"]) / 1000
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0.5
+
+
+def clear_marker_after(paths: Paths, proc: subprocess.Popen, shell_running: Callable[[], bool],
+                       settle: float | None = None) -> threading.Thread:
     """Wait for the fallback hyprlock in a thread: when it exits 0 (it unlocked) while no shell
     runs, remove the locked marker, so the next shell start does not lock a session the user has
     just unlocked. A running shell saw the marker and holds its own lock: the marker stays, the
-    shell removes it at its own unlock (session.md §1 Robustness)."""
+    shell removes it at its own unlock (session.md §1 Robustness). An exit 0 sooner than `settle`
+    seconds (default: fallback_settle) is a hyprlock that was refused and never locked: the marker
+    stays, so the restarted shell relocks at once."""
+    limit = fallback_settle(paths) if settle is None else settle
+    started = time.monotonic()
+
     def wait() -> None:
         code = proc.wait()
-        if code == 0 and not shell_running():
+        if code == 0 and time.monotonic() - started < limit:
+            logging.getLogger("aptus.supervise").warning("hyprlock exited 0 at once (it never locked): the locked marker stays")
+        elif code == 0 and not shell_running():
             paths.locked_marker.unlink(missing_ok=True)
             logging.getLogger("aptus.supervise").info("hyprlock unlocked: the locked marker is removed")
     t = threading.Thread(target=wait, name="hyprlock-wait", daemon=True)

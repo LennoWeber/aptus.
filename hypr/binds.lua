@@ -5,8 +5,8 @@ local G = function(name) return hl.dsp.global("aptus:" .. name) end
 -- Locking never fails open: `aptus msg` exits non-zero when the shell is down, frozen (2 s
 -- timeout) or answers "error: …" (no lock screen yet); the aptus hyprlock.conf exists only after
 -- the first theme render, so plain hyprlock is the last fallback.
-local LOCK = home .. "/.local/bin/aptus msg session lock || hyprlock -c "
-          .. home .. "/.local/state/aptus/hyprlock.conf || hyprlock"
+local LOCK = home .. "/.local/bin/aptus msg session lock || hyprlock --grace 0 -c "
+          .. home .. "/.local/state/aptus/hyprlock.conf || hyprlock --grace 0"
 
 -- Overrides from Settings › Keys: { [id] = "SUPER + J" | false }
 local overrides = {}

@@ -85,8 +85,8 @@ def test_every_shortcut_bound(test_home: Path) -> None:
     lock = [b for b in binds if b["action"]["dsp"] == "hl.dsp.exec_cmd"]
     assert len(lock) == 2
     for b in lock:
-        assert b["action"]["arg"] == (f"{test_home}/.local/bin/aptus msg session lock || hyprlock -c "
-                                      f"{test_home}/.local/state/aptus/hyprlock.conf || hyprlock")
+        assert b["action"]["arg"] == (f"{test_home}/.local/bin/aptus msg session lock || hyprlock --grace 0 -c "
+                                      f"{test_home}/.local/state/aptus/hyprlock.conf || hyprlock --grace 0")
     # hardware keys work on the lock screen (09 §7: the shell is the locker)
     for b in binds:
         if b["chord"].split(" + ")[-1].startswith("XF86") and "Dictate" not in b["chord"] and "Emoji" not in b["chord"]:

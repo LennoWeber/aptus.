@@ -114,6 +114,16 @@ Singleton {
         const internal = Session.internalMonitor();
         for (const m of Hypr.monitors) if (m.name !== internal) Session.dpms(true, m.name);
     }
+    // A screen-off monitor changed. Idle: screens off. Not idle while enabled: input, screens on.
+    // Not idle because _apply disabled it (the lock switches to the locked stage while the screens
+    // are already off): only the flag clears, the screens stay off; Hyprland turns them on at the
+    // next input itself (key_press_enables_dpms, mouse_move_enables_dpms), and the locked stage
+    // can turn them off again.
+    function _screenOffChanged(m: IdleMonitor): void {
+        if (m.isIdle) _screenOff();
+        else if (m.enabled) _screenOn();
+        else screenOff = false;
+    }
     // `aptus msg shell state`'s idle part.
     function summary(): var {
         return { keepAwake: keepAwake, dimmed: dimmed, screenOff: screenOff, timers: timers,
@@ -141,14 +151,14 @@ Singleton {
         enabled: false
         timeout: 1
         respectInhibitors: true
-        onIsIdleChanged: isIdle ? root._screenOff() : root._screenOn()
+        onIsIdleChanged: root._screenOffChanged(screenOffMonitor)
     }
     IdleMonitor {
         id: lockedScreenOffMonitor
         enabled: false
         timeout: 1
         respectInhibitors: true
-        onIsIdleChanged: isIdle ? root._screenOff() : root._screenOn()
+        onIsIdleChanged: root._screenOffChanged(lockedScreenOffMonitor)
     }
     NumberAnimation {
         id: dimAnim

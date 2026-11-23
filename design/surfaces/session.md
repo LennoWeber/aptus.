@@ -108,7 +108,8 @@ session never inhibits. aptus never suspends on idle (`power.allowSuspend` defau
 The `sleep` delay inhibitor is held in both modes (a suspend can also come from elsewhere, for
 example a critical battery): on `PrepareForSleep` aptus locks at once (no capture, no intro) and lets
 the inhibitor go once the lock is confirmed. With the lid closed, connecting an external monitor
-disables eDP-1, and disconnecting the last one enables it again with `dpms off`.
+disables eDP-1, and disconnecting the last one enables it again with `dpms off` and locks, as
+closing the lid with no external monitor does (a closed laptop is never left unlocked).
 
 ## 4. Session sheet (`Super+X`)
 

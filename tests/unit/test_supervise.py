@@ -130,7 +130,7 @@ def test_crash_limit_locks_when_marker(monkeypatch: pytest.MonkeyPatch) -> None:
     script = ('echo run >> "$LOG"; if [ "$(wc -l < "$LOG")" -le 3 ]; then exit 1; fi; exit 0')
     lines = run_script(script)
     assert len(lines) == 4
-    assert popen == [[str(fake)]]              # no aptus hyprlock.conf yet: plain hyprlock
+    assert popen == [[str(fake), "--grace", "0"]]   # no aptus hyprlock.conf yet: plain hyprlock
     assert len(notes) == 1 and "keeps crashing" in notes[0][0]
 
 
@@ -141,10 +141,10 @@ def test_hyprlock_command_under_test() -> None:
     fake.parent.mkdir(parents=True)
     fake.write_text("#!/bin/sh\nexit 0\n")
     fake.chmod(0o755)
-    assert supervise.hyprlock_command(p) == [str(fake)]
+    assert supervise.hyprlock_command(p) == [str(fake), "--grace", "0"]
     p.hyprlock_conf.parent.mkdir(parents=True, exist_ok=True)
     p.hyprlock_conf.write_text("")
-    assert supervise.hyprlock_command(p) == [str(fake), "-c", str(p.hyprlock_conf)]
+    assert supervise.hyprlock_command(p) == [str(fake), "--grace", "0", "-c", str(p.hyprlock_conf)]
 
 
 def test_crash_limit_without_fake_starts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -159,14 +159,20 @@ def test_crash_limit_without_fake_starts_nothing(monkeypatch: pytest.MonkeyPatch
     assert started == []
 
 
-@pytest.mark.parametrize(("code", "shell", "kept"), [(0, False, False), (1, False, True), (0, True, True)])
-def test_marker_after_hyprlock(code: int, shell: bool, kept: bool) -> None:
+@pytest.mark.parametrize(("code", "shell", "settle", "kept"),
+                         [(0, False, 0, False), (1, False, 0, True), (0, True, 0, True),
+                          (0, False, 5, True)])          # exit 0 at once: refused, it never locked
+def test_marker_after_hyprlock(code: int, shell: bool, settle: float, kept: bool) -> None:
     p = get()
     p.locked_marker.parent.mkdir(parents=True)
     p.locked_marker.touch()
     proc = subprocess.Popen(["/bin/sh", "-c", f"exit {code}"])
-    supervise.clear_marker_after(p, proc, lambda: shell).join(5)
+    supervise.clear_marker_after(p, proc, lambda: shell, settle).join(5)
     assert p.locked_marker.exists() == kept
+
+
+def test_fallback_settle_from_tokens() -> None:
+    assert supervise.fallback_settle(get()) == 0.5          # tokens.json surfaces.lock.fallbackSettleMs
 
 
 def test_crash_limit_without_marker_only_notifies(monkeypatch: pytest.MonkeyPatch) -> None:

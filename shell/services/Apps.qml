@@ -135,9 +135,11 @@ Singleton {
     }
     // A tool run through `sh`, so that a missing one (a session without the test's fakes, a
     // machine without ddcutil) only exits 127, with no Process error in the log (S5): the command
-    // for a Process, and one run with done(stdout, stderr, code).
+    // for a Process, and one run with done(stdout, stderr, code). Every such tool's output is
+    // parsed, so it runs untranslated (LC_ALL=C.UTF-8: nmcli answers in German on this laptop),
+    // with UTF-8 kept for names.
     function toolCommand(name: string, args: var): var {
-        return ["sh", "-c", 'command -v "$0" >/dev/null 2>&1 || exit 127; exec "$0" "$@"', _tool(name)].concat(args);
+        return ["sh", "-c", 'command -v "$0" >/dev/null 2>&1 || exit 127; export LC_ALL=C.UTF-8; exec "$0" "$@"', _tool(name)].concat(args);
     }
     function tool(name: string, args: var, done: var): void { spawn(toolCommand(name, args), done); }
     // A program's path: under APTUS_TEST only from $HOME/.aptus-test/bin.
