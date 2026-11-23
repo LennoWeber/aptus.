@@ -17,6 +17,7 @@ Item {
     Component { id: slotComp; DrawerSlot { drawer: Component { Drawer { bulge.width: 120; function back(): bool { return true; } } } } }
     Component { id: nudgeComp; Nudge {} }
     Component { id: idModelComp; IdModel {} }
+    Component { id: shakeComp; Shake {} }
 
     Label { id: label; text: "Hello"; type: "title" }
     Glyph { id: glyph; name: "wifi"; on: true }
@@ -407,6 +408,16 @@ Item {
             n.fire();
             verify(n._last > at, "with minInterval 0 every fire runs");
             n.destroy();
+        }
+        function test_shake() {
+            // session.md §1: one shake out and back to 0 over lock.shakeMs
+            const s = shakeComp.createObject(top);
+            compare(s.offset, 0);
+            s.fire();
+            tryVerify(() => Math.abs(s.offset) > 0.5, 1000, "it moves");
+            tryCompare(s, "_t", 1, 2000, "and runs to its end");
+            verify(Math.abs(s.offset) < 1e-9, "at rest again");
+            s.destroy();
         }
         function test_id_model() {
             // wave-3 simplify: the rows follow the ids in order; a row that stays keeps its place

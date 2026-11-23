@@ -21,13 +21,8 @@ Item {
     property bool fingerprint: false
     // Session.wrongCount: a change shakes the pill and clears the field.
     property int wrongCount: 0
-    // The shake's offset in px (from _shakeT: ±catalogue lock.shake, shakeCount oscillations,
-    // dying out over shakeMs).
-    readonly property real _shake: {
-        const a = Motion.catalogueValue("lock.shake"), n = Motion.catalogueValue("lock.shakeCount");
-        return a * Math.sin(_shakeT * 2 * Math.PI * n) * (1 - _shakeT);
-    }
-    property real _shakeT: 0
+    // The wrong-password shake (components/Shake.qml).
+    readonly property Shake _shake: Shake {}
 
     // Enter with the typed password.
     signal submitted(string password)
@@ -45,7 +40,7 @@ Item {
 
     onWrongCountChanged: {
         clear();
-        if (!Motion.reduced) shake.restart();
+        _shake.fire();
     }
     onBusyChanged: if (busy && !Motion.reduced) pulse.restart()
 
@@ -53,7 +48,7 @@ Item {
         id: body
         width: root.width
         height: root.height
-        x: root._shake
+        x: root._shake.offset
         Rectangle {
             anchors.fill: parent
             radius: Tokens.surfaces.lock.pillRadius
@@ -114,14 +109,6 @@ Item {
         }
     }
 
-    NumberAnimation {
-        id: shake
-        target: root
-        property: "_shakeT"
-        from: 0
-        to: 1
-        duration: Motion.catalogueMs("lock.shakeMs", false)
-    }
     SequentialAnimation {
         id: pulse
         NumberAnimation {

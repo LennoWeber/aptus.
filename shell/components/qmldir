@@ -42,5 +42,6 @@ StandardColorAnimation 1.0 StandardColorAnimation.qml
 SnappySpring 1.0 SnappySpring.qml
 NotchSpring 1.0 NotchSpring.qml
 Nudge 1.0 Nudge.qml
+Shake 1.0 Shake.qml
 IdModel 1.0 IdModel.qml
 singleton ComponentShared 1.0 ComponentShared.qml
