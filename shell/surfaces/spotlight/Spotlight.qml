@@ -550,21 +550,23 @@ NotchMode {
         }
     }
 
-    // The 07 §12 open → first frame measurement: the first frame swapped after creation.
+    // The 07 §12 open → first frame measurement: the first frame swapped after the open.
+    FirstFrameLog {
+        id: firstFrame
+        window: root.Window.window
+        onSwapped: ms => {
+            SpotlightState.openToFrameMs = ms;
+            Log.info("spotlight", "open to first frame " + ms + " ms");
+        }
+    }
+    // Keystroke → the frame that shows its rows (connected while a keystroke waits for it).
     Connections {
-        id: frames
         target: root.Window.window
+        enabled: root._frameFor > 0
         function onFrameSwapped(): void {
-            const now = Date.now();
-            if (SpotlightState.openToFrameMs < 0 && root.openedAt > 0) {
-                SpotlightState.openToFrameMs = now - root.openedAt;
-                Log.info("spotlight", "open to first frame " + SpotlightState.openToFrameMs + " ms");
-            }
-            if (root._frameFor > 0) {
-                SpotlightState.keyToFrameMs = now - root._frameFor;
-                if (SpotlightState.keyToFrameMs > SpotlightState.keyToFrameMaxMs) SpotlightState.keyToFrameMaxMs = SpotlightState.keyToFrameMs;
-                root._frameFor = 0;
-            }
+            SpotlightState.keyToFrameMs = Date.now() - root._frameFor;
+            if (SpotlightState.keyToFrameMs > SpotlightState.keyToFrameMaxMs) SpotlightState.keyToFrameMaxMs = SpotlightState.keyToFrameMs;
+            root._frameFor = 0;
         }
     }
 
@@ -650,6 +652,7 @@ NotchMode {
         openedAt = args && args.t0 ? Number(args.t0) : Date.now();
         SpotlightState.collectCancel();
         SpotlightState.openToFrameMs = -1;
+        firstFrame.start(openedAt);
         SpotlightState.keyToRowsMaxMs = -1;
         SpotlightState.keyToFrameMaxMs = -1;
         SpotlightState.pointerX = -1;

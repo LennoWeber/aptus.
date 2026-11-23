@@ -57,6 +57,13 @@ Item {
     SignalSpy { id: trigSpy; signalName: "triggered" }
     SignalSpy { id: dismissSpy; signalName: "dismissed" }
     SignalSpy { id: editSpy; target: field; signalName: "edited" }
+    // FirstFrameLog against a window double that swaps frames on demand.
+    QtObject {
+        id: fakeWindow
+        signal frameSwapped()
+    }
+    FirstFrameLog { id: frameLog; window: fakeWindow }
+    SignalSpy { id: frameSpy; target: frameLog; signalName: "swapped" }
     SignalSpy { id: actSpy; target: list; signalName: "activatedAt" }
     SignalSpy { id: segSpy; target: seg; signalName: "selected" }
     SignalSpy { id: swSpy; target: sw; signalName: "toggled" }
@@ -90,6 +97,26 @@ Item {
         name: "components"
         when: windowShown
 
+        function test_first_frame_log_reports_once_per_start() {
+            frameSpy.clear();
+            fakeWindow.frameSwapped();
+            compare(frameSpy.count, 0, "nothing before start()");
+            verify(!frameLog._waiting);
+            frameLog.ready = false;
+            frameLog.start(Date.now() - 5);
+            fakeWindow.frameSwapped();
+            compare(frameSpy.count, 0, "not while not ready");
+            frameLog.ready = true;
+            fakeWindow.frameSwapped();
+            compare(frameSpy.count, 1);
+            verify(frameSpy.signalArguments[0][0] >= 5);
+            verify(!frameLog._waiting, "disconnected after the first frame");
+            fakeWindow.frameSwapped();
+            compare(frameSpy.count, 1);
+            frameLog.start(Date.now());
+            fakeWindow.frameSwapped();
+            compare(frameSpy.count, 2, "again after the next start()");
+        }
         function test_label_glyph() {
             verify(Tokens.raw.components !== undefined, "tokens loaded");
             compare(Tokens.button.height, 32);

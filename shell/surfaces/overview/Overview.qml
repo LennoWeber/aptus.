@@ -98,9 +98,8 @@ Drawer {
     property var _flyFrom: null
     // When the overview opened (ms; the perf log of 07 §12: first frame, thumbnails).
     property real _openedAt: 0
-    // When the item was created (the perf log), and whether the windows exist: they are made
-    // after the first frame, which their captures would delay past the 16.7 ms budget (P-09).
-    readonly property real _createdAt: Date.now()
+    // The windows exist: they are made after the first frame, which their captures would delay
+    // past the 16.7 ms budget (P-09).
     property bool _windowsMade: false
     // The monitor name the entry was published under (monitorName is "" by the time the
     // overview of a removed output is destroyed).
@@ -116,9 +115,7 @@ Drawer {
 
     readonly property var _t: Tokens.surfaces.overview
     readonly property ListModel _cardModel: ListModel {}
-    // The perf log's state: whether the first frame and the thumbnails were logged, how many
-    // thumbnails arrived since the open.
-    property bool _frameLogged: true
+    // The perf log's state: whether the thumbnails were logged, how many arrived since the open.
     property bool _thumbsLogged: true
     property var _thumbsArrived: ({})
     // Hypr.windows by address.
@@ -293,7 +290,7 @@ Drawer {
     // thumbnails follow.
     function _begin(): void {
         if (!open) return;
-        _frameLogged = false;
+        firstFrame.start(_openedAt);
         _thumbsLogged = false;
         _thumbsArrived = {};
         _focused =Hypr.activeWindow ? Hypr.activeWindow.address : (Hypr.focusOrder[0] || "");
@@ -446,15 +443,12 @@ Drawer {
             else root._tryFly();
         }
     }
-    // The perf log (07 §12): the first frame after the open.
-    Connections {
-        target: root.Window.window
-        function onFrameSwapped(): void {
-            if (root._frameLogged || root._openedAt === 0) return;
-            root._frameLogged = true;
-            Log.info("surface.overview", "perf: first frame " + (Date.now() - root._openedAt) + " ms (created → frame " + (Date.now() - root._createdAt) + " ms)");
-            root._windowsMade = true;
-        }
+    // The perf log (07 §12): the first frame after the open; the windows are made then.
+    FirstFrameLog {
+        id: firstFrame
+        window: root.Window.window
+        category: "surface.overview"
+        onSwapped: root._windowsMade = true
     }
 
     Item {
