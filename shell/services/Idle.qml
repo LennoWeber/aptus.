@@ -178,7 +178,7 @@ Singleton {
     Process {
         id: inhibitor
         running: root.keepAwake
-        command: [Session.tool("systemd-inhibit"), "--what=idle", "--mode=block", "--who=aptus", "--why=Keep awake",
+        command: [Apps.toolPath("systemd-inhibit"), "--what=idle", "--mode=block", "--who=aptus", "--why=Keep awake",
                   "sleep", "infinity"]
     }
 

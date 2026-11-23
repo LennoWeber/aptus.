@@ -18,6 +18,7 @@ Item {
     Component { id: nudgeComp; Nudge {} }
     Component { id: idModelComp; IdModel {} }
     Component { id: shakeComp; Shake {} }
+    Component { id: minuteComp; MinuteClock {} }
 
     Label { id: label; text: "Hello"; type: "title" }
     Glyph { id: glyph; name: "wifi"; on: true }
@@ -418,6 +419,17 @@ Item {
             tryCompare(s, "_t", 1, 2000, "and runs to its end");
             verify(Math.abs(s.offset) < 1e-9, "at rest again");
             s.destroy();
+        }
+        function test_minute_clock() {
+            // 04 §8: set when created, the timer armed for just after the next minute boundary
+            const before = Date.now();
+            const c = minuteComp.createObject(top);
+            verify(c.now.getTime() >= before - 1 && c.now.getTime() <= Date.now());
+            verify(c._timer.running);
+            const due = c.now.getTime() + c._timer.interval;
+            compare(new Date(due).getSeconds(), 0, "due on a minute boundary");
+            verify(new Date(due).getMilliseconds() >= 20 && new Date(due).getMilliseconds() < 40);
+            c.destroy();
         }
         function test_id_model() {
             // wave-3 simplify: the rows follow the ids in order; a row that stays keeps its place

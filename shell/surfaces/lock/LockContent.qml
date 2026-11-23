@@ -33,18 +33,10 @@ Item {
     property var _osdPayload: ({})
     on_OsdChanged: if (_osd) _osdPayload = _osd.payload
 
-    // The clock's texts, refreshed on the minute boundary.
-    property string _time: ""
-    property string _date: ""
-    function _refresh(): void {
-        const now = new Date();
-        _time = Format.time(now);
-        _date = Format.dateLong(now);
-        minute.interval = (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 20;
-        minute.restart();
-    }
-    Timer { id: minute; onTriggered: root._refresh() }
-    Component.onCompleted: _refresh()
+    // The clock's texts, refreshed on the minute boundary (MinuteClock).
+    readonly property MinuteClock _clock: MinuteClock {}
+    readonly property string _time: Format.time(_clock.now)
+    readonly property string _date: Format.dateLong(_clock.now)
 
     Connections {
         target: root.surface

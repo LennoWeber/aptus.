@@ -5,7 +5,7 @@ pragma ComponentBehavior: Bound
 // spotlight.md §5 Apps, §9 Launching). Records: services/js/apps.js.
 //
 // Programs: under APTUS_TEST every program these services start comes from
-// $HOME/.aptus-test/bin (`_tool`; a missing fake fails with "not found" and nothing real runs).
+// $HOME/.aptus-test/bin (`toolPath`; a missing fake fails with "not found" and nothing real runs).
 // Only `launch` wraps in a systemd scope (AJ.launchCommand); `exec` runs a command as given.
 import QtQuick
 import Quickshell
@@ -99,20 +99,20 @@ Singleton {
     // Open a URL in the default browser (xdg-open), or in a private window of it.
     function openUrl(url: string, privateWindow: bool): void {
         if (!privateWindow) {
-            exec(AJ.shQuote(_tool("xdg-open")) + " " + AJ.shQuote(url));
+            exec(AJ.shQuote(toolPath("xdg-open")) + " " + AJ.shQuote(url));
             return;
         }
         const go = () => {
             const app = byId[_browser];
             const flag = AJ.privateFlag(_browser);
             if (!app || flag === "") {
-                exec(AJ.shQuote(_tool("xdg-open")) + " " + AJ.shQuote(url));
+                exec(AJ.shQuote(toolPath("xdg-open")) + " " + AJ.shQuote(url));
                 return;
             }
             exec(_launch(app, "", []).cmd + " " + AJ.shQuote(flag) + " " + AJ.shQuote(url));
         };
         if (_browser !== "") { go(); return; }
-        spawn([_tool("xdg-settings"), "get", "default-web-browser"], out => {
+        spawn([toolPath("xdg-settings"), "get", "default-web-browser"], out => {
             _browser = out.trim().replace(/\.desktop$/, "");
             go();
         });
@@ -139,18 +139,20 @@ Singleton {
     // parsed, so it runs untranslated (LC_ALL=C.UTF-8: nmcli answers in German on this laptop),
     // with UTF-8 kept for names.
     function toolCommand(name: string, args: var): var {
-        return ["sh", "-c", 'command -v "$0" >/dev/null 2>&1 || exit 127; export LC_ALL=C.UTF-8; exec "$0" "$@"', _tool(name)].concat(args);
+        return ["sh", "-c", 'command -v "$0" >/dev/null 2>&1 || exit 127; export LC_ALL=C.UTF-8; exec "$0" "$@"', toolPath(name)].concat(args);
     }
     function tool(name: string, args: var, done: var): void { spawn(toolCommand(name, args), done); }
-    // A program's path: under APTUS_TEST only from $HOME/.aptus-test/bin.
-    function _tool(name: string): string { return Paths.test ? Paths.home + "/.aptus-test/bin/" + name : name; }
+    // A program's path: under APTUS_TEST only from $HOME/.aptus-test/bin (Session, Idle use it too).
+    function toolPath(name: string): string { return Paths.test ? Paths.home + "/.aptus-test/bin/" + name : name; }
+    // (the old name; Clipboard and Files still call it)
+    function _tool(name: string): string { return toolPath(name); }
     // The terminal program ("" = AJ.TERMINAL; the fake under APTUS_TEST).
-    function _terminal(): string { return Paths.test ? _tool(AJ.TERMINAL) : ""; }
+    function _terminal(): string { return Paths.test ? toolPath(AJ.TERMINAL) : ""; }
     // The Launch of an app record.
     function _launch(app: var, actionId: string, uris: var): var {
         const random = ("0000000" + Math.floor(Math.random() * 0x100000000).toString(16)).slice(-8);
         return AJ.launchCommand(app, actionId, uris, { scopes: Config.get("apps.launchInScopes") !== false, random: random,
-                                                       systemdRun: _tool("systemd-run"), terminal: _terminal() });
+                                                       systemdRun: toolPath("systemd-run"), terminal: _terminal() });
     }
     // Rebuild entries/byId from DesktopEntries (§10: on change, in the background).
     function _rebuild(): void {
