@@ -164,7 +164,8 @@ Singleton {
     // fake it (security review): trust and connect only once BlueZ itself reports the device as
     // paired; until then the pair timeout still runs and fails the pairing.
     property bool _trusted: false
-    onDevicesChanged: _finishPairing()
+    // (a turn later: connectDevice writes the double's file inside its own update, a binding loop)
+    onDevicesChanged: Qt.callLater(_finishPairing)
     function _finishPairing(): void {
         if (!pairing || pairing.phase !== "done" || _trusted) return;
         const d = devices.find(x => x.address === pairing.address);
