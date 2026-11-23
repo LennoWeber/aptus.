@@ -18,4 +18,5 @@ StreamRow 1.0 StreamRow.qml
 DisplayPage 1.0 DisplayPage.qml
 PowerPage 1.0 PowerPage.qml
 StepperRow 1.0 StepperRow.qml
+SectionTitle 1.0 SectionTitle.qml
 singleton DeckState 1.0 DeckState.qml

@@ -111,13 +111,11 @@ Item {
 
     SequentialAnimation {
         id: pulse
-        NumberAnimation {
+        StandardAnimation {
             target: glyph; property: "opacity"; to: Tokens.surfaces.lock.busyPulseOpacity; duration: Motion.ms("fade", false)
-            easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard
         }
-        NumberAnimation {
+        StandardAnimation {
             target: glyph; property: "opacity"; to: 1; duration: Motion.ms("fade", false)
-            easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard
         }
     }
 }

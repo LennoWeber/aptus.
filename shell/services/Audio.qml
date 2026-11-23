@@ -60,13 +60,15 @@ Singleton {
     property var deviceProfiles: ({})
 
     // The volume's maximum in percent: osd.volumeBoostMax with audio.allowBoost, else osd.volumeMax.
-    readonly property int _maxPercent: Config.get("audio.allowBoost") ? Tokens.surfaces.osd.volumeBoostMax
-                                                                     : Tokens.surfaces.osd.volumeMax
+    readonly property int maxPercent: Config.get("audio.allowBoost") ? Tokens.surfaces.osd.volumeBoostMax
+                                                                    : Tokens.surfaces.osd.volumeMax
+    // The volume step in percent (audio.step; the hardware keys, the Deck's slider and the Sound page).
+    readonly property int stepPercent: Number(Config.get("audio.step")) || 5
     // Volume step for the hardware keys: direction ±1, fine = 1 % instead of audio.step (shows the OSD).
     function stepVolume(direction: int, fine: bool): void {
         if (!ready) return;
-        const stepPct = fine ? 1 : (Config.get("audio.step") || 5);
-        const next = L.step(volume * 100, direction, stepPct, 0, _maxPercent);
+        const stepPct = fine ? 1 : stepPercent;
+        const next = L.step(volume * 100, direction, stepPct, 0, maxPercent);
         if (Math.abs(next - volume * 100) > 1e-6) setVolume(next / 100);     // above the maximum: unchanged
         _osd("volume");
     }
@@ -74,7 +76,7 @@ Singleton {
     function toggleMicMute(): void { if (!ready) return; setMicMuted(!micMuted); _osd("mic"); }
     function setVolume(v: real): void {
         if (_refused("setVolume")) return;
-        if (_b) _b.setVolume(Math.max(0, Math.min(_maxPercent / 100, v)));
+        if (_b) _b.setVolume(Math.max(0, Math.min(maxPercent / 100, v)));
     }
     function setMuted(m: bool): void {
         if (_refused("setMuted")) return;
@@ -87,14 +89,14 @@ Singleton {
     function setDefaultSink(id: int): void { if (!_refused("setDefaultSink") && _b) _b.setDefaultSink(id); }
     function setDefaultSource(id: int): void { if (!_refused("setDefaultSource") && _b) _b.setDefaultSource(id); }
     function setStreamVolume(id: int, volume: real): void {
-        if (!_refused("setStreamVolume") && _b) _b.setNodeVolume(id, Math.max(0, Math.min(_maxPercent / 100, volume)));
+        if (!_refused("setStreamVolume") && _b) _b.setNodeVolume(id, Math.max(0, Math.min(maxPercent / 100, volume)));
     }
 
     // ── S5 ──
     function setMicVolume(v: real): void { if (!_refused("setMicVolume") && _b) _b.setMicVolume(Math.max(0, Math.min(1, v))); }
     // A device's or a stream's own volume and mute (the Sound page).
     function setDeviceVolume(id: int, v: real): void {
-        if (!_refused("setDeviceVolume") && _b) _b.setNodeVolume(id, Math.max(0, Math.min(_maxPercent / 100, v)));
+        if (!_refused("setDeviceVolume") && _b) _b.setNodeVolume(id, Math.max(0, Math.min(maxPercent / 100, v)));
     }
     function setDeviceMuted(id: int, m: bool): void { if (!_refused("setDeviceMuted") && _b) _b.setNodeMuted(id, m); }
     function setStreamMuted(id: int, m: bool): void { if (!_refused("setStreamMuted") && _b) _b.setNodeMuted(id, m); }
@@ -133,7 +135,7 @@ Singleton {
         } else {
             const dev = sinkName !== _osdSink && _osdSink !== "" ? sinkName : "";
             _osdSink = sinkName;
-            payload = L.volumeOsd(volume, muted, _maxPercent, dev);
+            payload = L.volumeOsd(volume, muted, maxPercent, dev);
         }
         SurfaceManager.post("osd", payload, 0, mon, kind);
     }

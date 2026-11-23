@@ -350,11 +350,10 @@ Drawer {
             _progress = 1;
             _shownHeight = targetHeight;
             _contentRise = 0;
-            contentIn.start();
         } else {
             openAnim.start();
-            contentIn.start();
         }
+        contentIn.start();
     }
     function _end(): void {
         openAnim.stop();
@@ -424,8 +423,7 @@ Drawer {
     function _sliderInput(): var {
         return {
             volume: { ready: Audio.ready, value: Audio.volume, muted: Audio.muted,
-                      max: (Config.get("audio.allowBoost") ? Tokens.surfaces.osd.volumeBoostMax : Tokens.surfaces.osd.volumeMax) / 100,
-                      step: Number(Config.get("audio.step")) || 5 },
+                      max: Audio.maxPercent / 100, step: Audio.stepPercent },
             mic: { ready: Audio.ready && Audio.defaultSourceId >= 0, value: Audio.micVolume, muted: Audio.micMuted },
             brightness: { available: Brightness.hasBacklight, value: Brightness.brightness,
                           step: Number(Config.get("brightness.step")) || 5 }
@@ -464,13 +462,11 @@ Drawer {
     }
 
     // ── M-16 ──
-    ParallelAnimation {
+    NumberAnimation {
         id: openAnim
-        NumberAnimation {
-            target: root; property: "_progress"; to: 1
-            duration: Motion.ms("surface", false)
-            easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.enter
-        }
+        target: root; property: "_progress"; to: 1
+        duration: Motion.ms("surface", false)
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.enter
     }
     SequentialAnimation {
         id: contentIn
@@ -507,15 +503,13 @@ Drawer {
         }
     }
     // M-17
-    NumberAnimation {
+    StandardAnimation {
         id: pageAnim
         target: root
         property: "_pageProgress"
         from: 0
         to: 1
         duration: Motion.reduced ? Motion.reducedCrossfade : Motion.ms("page", root._direction < 0)
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Motion.standard
         onFinished: root._pageDone()
     }
     Behavior on _shownHeight {
@@ -547,6 +541,19 @@ Drawer {
             Log.info("surface.deck", "perf: first frame " + (Date.now() - root._openedAt) + " ms (created → frame "
                      + (Date.now() - root._createdAt) + " ms)");
         }
+    }
+
+    // A page's slot (two: the page coming in and the one leaving, M-17).
+    component PageSlot: Loader {
+        id: slot
+        property string pageId: ""
+        width: parent.width
+        active: pageId !== ""
+        visible: pageId !== "" && (pageId === root.view || pageId === root._leavingView)
+        x: root._xOf(pageId)
+        opacity: root._opacityOf(pageId)
+        sourceComponent: root._componentOf(pageId)
+        onLoaded: root._setUp(slot)
     }
 
     Component { id: wifiPage; WifiPage {} }
@@ -609,28 +616,8 @@ Drawer {
                 onPowerClicked: root._openPage("power", {})
                 onFooterClicked: (id, x, y) => root._footer(id, x, y)
             }
-            Loader {
-                id: slotA
-                property string pageId: ""
-                width: parent.width
-                active: pageId !== ""
-                visible: pageId !== "" && (pageId === root.view || pageId === root._leavingView)
-                x: root._xOf(pageId)
-                opacity: root._opacityOf(pageId)
-                sourceComponent: root._componentOf(pageId)
-                onLoaded: root._setUp(slotA)
-            }
-            Loader {
-                id: slotB
-                property string pageId: ""
-                width: parent.width
-                active: pageId !== ""
-                visible: pageId !== "" && (pageId === root.view || pageId === root._leavingView)
-                x: root._xOf(pageId)
-                opacity: root._opacityOf(pageId)
-                sourceComponent: root._componentOf(pageId)
-                onLoaded: root._setUp(slotB)
-            }
+            PageSlot { id: slotA }
+            PageSlot { id: slotB }
         }
     }
 }

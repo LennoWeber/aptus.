@@ -148,7 +148,7 @@ Item {
         opacity: root._osd !== null ? 1 : 0
         visible: opacity > 0
         Behavior on opacity {
-            NumberAnimation { duration: Motion.ms("fade", root._osd === null); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard }
+            StandardAnimation { duration: Motion.ms("fade", root._osd === null) }
         }
         Osd {
             id: osd

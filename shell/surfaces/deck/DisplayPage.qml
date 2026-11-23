@@ -83,14 +83,6 @@ DeckPage {
     }
     onActiveChanged: if (active) Ddc.detect()
 
-    component SectionTitle: Label {
-        x: Tokens.padRowH
-        height: implicitHeight + Tokens.s5
-        verticalAlignment: Text.AlignBottom
-        bottomPadding: Tokens.s2
-        type: "micro"
-        ink: "meta"
-    }
     component LabelledSlider: Item {
         id: ls
         property string label: ""

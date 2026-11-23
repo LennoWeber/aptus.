@@ -38,7 +38,9 @@ DeckPage {
     property string sharePayload: ""
     // Row ids in the list model (section titles "title:<id>", rows, VPN rows), stable across list
     // changes (delegates keep their state: a typed password, a drag).
-    readonly property IdModel rowModel: IdModel { ids: root._ids() }
+    readonly property IdModel rowModel: IdModel {
+        ids: P.sectionIds(root.sections).concat(root.vpnRows.length > 0 ? ["title:vpn"] : [], root.vpnRows.map(v => v.id))
+    }
 
     function pageKey(event: var): bool {
         if (event.key === Qt.Key_Escape) {
@@ -110,23 +112,7 @@ DeckPage {
         if (on) Network.connectVpn(name);
         else Network.disconnectVpn(name);
     }
-    function _row(id: string): var {
-        for (const s of sections) {
-            const r = s.rows.find(x => x.id === id);
-            if (r) return r;
-        }
-        return null;
-    }
-    function _ids(): var {
-        const ids = [];
-        for (const s of sections) {
-            if (s.title !== "") ids.push("title:" + s.id);
-            for (const r of s.rows) ids.push(r.id);
-        }
-        if (vpnRows.length > 0) ids.push("title:vpn");
-        for (const v of vpnRows) ids.push(v.id);
-        return ids;
-    }
+    function _row(id: string): var { return P.rowIn(sections, id); }
     function _title(id: string): string {
         if (id === "title:vpn") return "VPN";
         const s = sections.find(x => "title:" + x.id === id);
@@ -172,15 +158,10 @@ DeckPage {
             objectName: "row:" + rid
             width: parent ? parent.width : 0
             height: isTitle ? titleLabel.height : isVpn ? vpnRow.height : network.implicitHeight
-            Label {
+            SectionTitle {
                 id: titleLabel
                 visible: entry.isTitle
-                x: Tokens.padRowH
                 height: visible ? implicitHeight + Tokens.s5 : 0
-                verticalAlignment: Text.AlignBottom
-                bottomPadding: Tokens.s2
-                type: "micro"
-                ink: "meta"
                 text: root._title(entry.rid)
             }
             ListRow {

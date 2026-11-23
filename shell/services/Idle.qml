@@ -10,6 +10,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.core
+import qs.components
 import "js/session.js" as S
 
 Singleton {
@@ -160,21 +161,17 @@ Singleton {
         respectInhibitors: true
         onIsIdleChanged: root._screenOffChanged(lockedScreenOffMonitor)
     }
-    NumberAnimation {
+    StandardAnimation {
         id: dimAnim
         target: root
         property: "_level"
         duration: root._lockTokens.idleDimMs || 0
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Motion.standard
     }
-    NumberAnimation {
+    StandardAnimation {
         id: restoreAnim
         target: root
         property: "_level"
         duration: root._lockTokens.idleRestoreMs || 0
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Motion.standard
     }
 
     // The logind idle inhibitor while Keep awake is on.

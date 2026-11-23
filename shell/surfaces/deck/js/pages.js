@@ -284,6 +284,22 @@ function pageRows(hasSwitch, sections, tail) {
         for (var j = 0; j < sections[i].rows.length; j++) out.push({ id: sections[i].rows[j].id, kind: "row" })
     return out.concat(tail)
 }
+// The row of a section list with this id (null none).
+function rowIn(sections, id) {
+    for (var i = 0; i < sections.length; i++)
+        for (var j = 0; j < sections[i].rows.length; j++) if (sections[i].rows[j].id === id) return sections[i].rows[j]
+    return null
+}
+// A section list's delegate ids in order: "title:<section id>" before a titled section, then the
+// ids of its rows.
+function sectionIds(sections) {
+    var ids = []
+    for (var i = 0; i < sections.length; i++) {
+        if (sections[i].title !== "") ids.push("title:" + sections[i].id)
+        for (var j = 0; j < sections[i].rows.length; j++) ids.push(sections[i].rows[j].id)
+    }
+    return ids
+}
 // A page's focus moved by ↑ ↓ (direction ±1) over its rows; "" from nothing goes to the first.
 function moveFocus(rows, id, direction) {
     invariant(direction === 1 || direction === -1, "a step is ±1")

@@ -13,9 +13,10 @@ Item {
 
     // A pages.js device row.
     property var record: ({ id: "", nodeId: -1, title: "", glyph: "", current: false, hasProfiles: false, volume: 0, muted: false })
-    // The volume's maximum (1, or 1.5 with audio.allowBoost; outputs only) and its step (audio.step).
-    property real maxVolume: 1
-    property real step: 0.05
+    // The volume's maximum in percent (osd.volumeMax, Audio.maxPercent for outputs) and its step
+    // in percent (audio.step).
+    property int maxPercent: Tokens.surfaces.osd.volumeMax
+    property int step: 5
     property bool keyboardFocus: false
 
     // The radio: make it the default.
@@ -67,8 +68,8 @@ Item {
         height: Tokens.surfaces.deck.sliderHeight
         visible: root.record.current
         from: 0
-        to: Math.round(root.maxVolume * 100)
-        step: Math.round(root.step * 100)
+        to: root.maxPercent
+        step: root.step
         value: root._percent
         glyph: L.volumeGlyph(root.record.volume, root.record.muted).glyph
         valueText: String(root._percent)
