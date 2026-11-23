@@ -138,7 +138,7 @@ Item {
             width: sourceSize.width > 0 ? sourceSize.width * _cover : parent.width
             height: sourceSize.height > 0 ? sourceSize.height * _cover : parent.height
             anchors.centerIn: parent
-            captureSource: root._paused || root.item.hidden ? null : (Hypr.toplevel(root.item.address) || { wayland: null }).wayland
+            captureSource: root._paused || root.item.hidden ? null : Hypr.captureSource(root.item.address)
             live: false
             visible: root._hasThumb
             onStopped: root._restartCapture()

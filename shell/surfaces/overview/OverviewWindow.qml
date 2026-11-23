@@ -33,8 +33,6 @@ Item {
     property bool dragging: false
     // The thumbnails show (overview.thumbDelay after the open starts).
     property bool thumbShown: false
-    // The overview closes this window: no capture any more (Overview._closeWindow).
-    property bool closing: false
 
     // A click: go to the window. A middle click: close it (05 §4).
     signal clicked()
@@ -117,7 +115,7 @@ Item {
         ScreencopyView {
             id: view
             anchors.fill: parent
-            captureSource: root._paused || root.closing || root.window.hidden ? null : (Hypr.toplevel(root.rect.address) || { wayland: null }).wayland
+            captureSource: root._paused || root.window.hidden ? null : Hypr.captureSource(root.rect.address)
             live: root.live
             visible: root._hasThumb
             onStopped: root._restartCapture()

@@ -59,6 +59,8 @@ Singleton {
     readonly property var focusOrder: _focusOrder
     // Urgent workspaces already told about with a toast (once per urgency).
     property var _urgentToasted: ({})
+    // P-09: the windows the shell is closing, address → when (captureSource, _markClosing).
+    property var _closing: ({})
 
     // Run a dispatcher, given as the Lua expression Hyprland 0.57 takes ("hl.dsp.focus({ window = 'address:0x…' })").
     function dispatch(lua: string): void {
@@ -112,9 +114,16 @@ Singleton {
         return null;
     }
     // Window actions (Spotlight §5.1, Overview, menus); address "" = the active window.
-    function closeWindow(address: string): void { dispatch(`hl.dsp.window.close(${_target(address)})`); }
+    // A close or kill first ends the window's captures (_markClosing, P-09).
+    function closeWindow(address: string): void {
+        _markClosing(address);
+        dispatch(`hl.dsp.window.close(${_target(address)})`);
+    }
     // Force quit (risk): kill the window's process.
-    function killWindow(address: string): void { dispatch(`hl.dsp.window.kill(${_target(address)})`); }
+    function killWindow(address: string): void {
+        _markClosing(address);
+        dispatch(`hl.dsp.window.kill(${_target(address)})`);
+    }
     function toggleFloating(address: string): void { dispatch(`hl.dsp.window.float(${_target(address, "action = \"toggle\"")})`); }
     function toggleFullscreen(address: string): void { dispatch(`hl.dsp.window.fullscreen(${_target(address, "action = \"toggle\"")})`); }
     function moveToWorkspace(address: string, workspace: string): void {
@@ -161,13 +170,25 @@ Singleton {
     function moveToMonitor(address: string, monitor: string): void {
         dispatch(`hl.dsp.window.move(${_target(address, `monitor = ${JSON.stringify(monitor)}, follow = false`)})`);
     }
-    // S7: the HyprlandToplevel of a window address (ScreencopyView's captureSource is its
-    // `wayland`), or null.
+    // S7: the HyprlandToplevel of a window address, or null.
     function toplevel(address: string): var {
         const bare = String(address || "").replace(/^0x/, "");
         if (bare === "") return null;
         for (const t of Hyprland.toplevels.values) if (t.address === bare) return t;
         return null;
+    }
+    // What a ScreencopyView of a window captures (its toplevel's `wayland`): null for an unknown
+    // window and for one the shell is closing. Hyprland 0.57.1 never creates the frame of a
+    // capture request that arrives after its window went (no `failed` either), and Quickshell's
+    // later destroy of that frame is a fatal protocol error that ends the shell (wave-3 e2e,
+    // design/probes.md P-09). So closeWindow / killWindow mark the address first: every binding
+    // on this turns null in the same JS turn, before the close is dispatched, and no request for
+    // the window is sent after it. A window that stays (its app asks first) is captured again
+    // after surfaces.overview.closeGuardMs.
+    function captureSource(address: string): var {
+        if (!address || _closing[H.address(address)] !== undefined) return null;
+        const t = toplevel(address);
+        return t && t.wayland ? t.wayland : null;
     }
     // S7: refresh the toplevels once (the overview opening: `hyprctl clients`, overview.md §2 Data).
     function refreshWindows(): void { _refresh(["toplevels"]); }
@@ -242,10 +263,25 @@ Singleton {
     }
     // `closewindow` (address): a closed window leaves the focus order, so the focus replay's
     // `_replayFrom` is a live window (a window closed in the overview was its first entry; the
-    // layer release then refocused another one and the replay never fired: wave-3 e2e).
+    // layer release then refocused another one and the replay never fired: wave-3 e2e). Its
+    // close mark goes a turn later, once Quickshell dropped its toplevel (a mark cleared while
+    // the toplevel is still listed would start its capture again).
     function _onCloseWindow(address: string): void {
         const a = H.address(address);
         if (_focusOrder.indexOf(a) >= 0) _focusOrder = _focusOrder.filter(x => x !== a);
+        if (_closing[a] !== undefined) Qt.callLater(_sweepClosing);
+    }
+    // Mark a window as closing (captureSource; "" = the active window).
+    function _markClosing(address: string): void {
+        const a = H.address(address || (activeWindow ? activeWindow.address : ""));
+        if (!H.isAddress(a)) return;
+        _closing = H.markClosing(_closing, a, Date.now());
+        closingSweep.start();
+    }
+    // Drop the marks of windows that went and of windows that stayed past closeGuardMs.
+    function _sweepClosing(): void {
+        _closing = H.sweepClosing(_closing, Date.now(), Tokens.surfaces.overview.closeGuardMs, a => toplevel(a) !== null);
+        if (Object.keys(_closing).length === 0) closingSweep.stop();
     }
     // `activespecialv2` ("id,name,monitor"): specialOpen of that monitor.
     function _onActiveSpecial(data: string): void {
@@ -415,6 +451,14 @@ Singleton {
             if (root._activeAddress === "") root._focusAgain();
             root._wantFocus = "";
         }
+    }
+    // While windows are marked closing: drop the stale marks (a mark lives closeGuardMs to twice
+    // that when its window stays).
+    Timer {
+        id: closingSweep
+        interval: Tokens.surfaces.overview.closeGuardMs
+        repeat: true
+        onTriggered: root._sweepClosing()
     }
     // One rebuild per burst: refreshes land as lastIpcObject changes of many objects.
     Timer {

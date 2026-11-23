@@ -373,7 +373,13 @@ changes), Hyprland answers `invalid object <frame>`. That is a fatal protocol er
 ends, and the supervisor starts it again. A live capture requests a frame on every paint, so
 closing a live-captured window crashed the shell 2 of 10 times, whether it was closed by a
 middle click in the overview or from outside with `hyprctl`. The overview now stops a window's
-capture before it closes the window (Ctrl+Delete, middle click): 0 of 40 crashes. A window that
+capture before it closes the window (Ctrl+Delete, middle click): 0 of 40 crashes. Wave-3 simplify:
+the guard lives in `Hypr`, so it covers every close the shell dispatches (the overview, its drag
+proxy and flyer, the switcher's Q and middle click, Spotlight's live preview and its close and
+force-quit rows). `Hypr.closeWindow` / `killWindow` mark the address before the dispatch, and
+`Hypr.captureSource(address)`, which every `ScreencopyView` of a window binds to, is null for a
+marked or unknown window. The mark leaves a turn after `closewindow`, once the toplevel is gone,
+or after `surfaces.overview.closeGuardMs` (5 s) when the window stays (its app asks first). A window that
 closes on its own while captured live can still hit the race (3 of 50 crashes when closed from
 outside). That needs a fix in Hyprland (create the frame, send `failed`) or in Quickshell;
 aptus cannot see the close coming.

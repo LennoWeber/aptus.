@@ -131,7 +131,7 @@ Item {
                 anchors.margins: Tokens.s2
                 active: root.kind === "window"
                 sourceComponent: ScreencopyView {
-                    captureSource: root._p ? (Hypr.toplevel(root._p.address) || { wayland: null }).wayland : null
+                    captureSource: root._p ? Hypr.captureSource(root._p.address) : null
                     live: true
                     constraintSize: Qt.size(width, height)
                 }

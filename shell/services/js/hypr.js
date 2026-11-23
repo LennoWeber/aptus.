@@ -196,6 +196,23 @@ function splitEvent(data, count) {
     return out
 }
 
+// P-09, the close guard (Hypr._closing): window address → when the shell dispatched its close.
+// markClosing adds one; sweepClosing keeps the entries whose window is still there (`present`)
+// and younger than maxAgeMs. Both return the same object when nothing changed.
+function markClosing(closing, address, now) {
+    var out = Object.assign({}, closing)
+    out[address] = now
+    return out
+}
+function sweepClosing(closing, now, maxAgeMs, present) {
+    var out = {}, changed = false
+    for (var a in closing) {
+        if (now - closing[a] < maxAgeMs && present(a)) out[a] = closing[a]
+        else changed = true
+    }
+    return changed ? out : closing
+}
+
 // The keyboards' layouts from `hyprctl -j devices` (wave-2 review: Hypr's `_layouts` at start):
 // { layouts: { keyboard name: active_keymap }, main: the main keyboard's keymap ("" none) }.
 // Hyprland's "error" for an unnamed keymap is no layout (as in the `activelayout` event); text
