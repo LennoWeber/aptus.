@@ -233,6 +233,26 @@ def test_bluetooth_a_failure_says_why_and_esc_clears_it(s5: Nested) -> None:
     assert deck(s5)["view"] == "bluetooth"
 
 
+def test_bluetooth_a_faked_success_line_trusts_nothing(s5: Nested) -> None:
+    """Security review: "Pairing successful" printed while BlueZ never reports the device paired
+    (a device name with a newline) neither trusts nor connects it."""
+    doc = read(s5, "bluetooth")
+    next(d for d in doc["devices"] if d["address"] == "AA:BB:CC:00:00:05")["pair"] = "spoof"
+    s5env.write(s5, "bluetooth", doc)
+    log = s5.home / ".aptus-test" / "bluetoothctl-stdin.log"
+    before = len(log.read_text().splitlines()) if log.exists() else 0
+    open_deck(s5, {"page": "bluetooth"}, view="bluetooth")
+    s5.wait_for(lambda: rows(page(s5), "nearby"), 3)
+    focus_page_row(s5, "bt:AA:BB:CC:00:00:05")
+    keys(s5, "Return")
+    s5.wait_for(lambda: (p := page(s5)["pairing"]) and p["phase"] == "done", 5)
+    time.sleep(1.5)
+    sent = [json.loads(x) for x in log.read_text().splitlines()[before:]]
+    assert not any(x.startswith("trust ") for x in sent), sent
+    assert not device(s5, "AA:BB:CC:00:00:05")["connected"]
+    assert not [c for c in calls(s5, "bluetoothctl") if "connect" in c]
+
+
 def test_bluetooth_esc_cancels_a_pairing_before_it_pops(s5: Nested) -> None:
     open_deck(s5, {"page": "bluetooth"}, view="bluetooth")
     s5.wait_for(lambda: rows(page(s5), "nearby"), 3)

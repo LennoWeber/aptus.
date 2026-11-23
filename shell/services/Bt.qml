@@ -88,6 +88,7 @@ Singleton {
         if (_refused("pair")) return;
         pairing = { address: address, phase: "starting", passkey: "", error: "" };
         _answered = "";
+        _trusted = false;
         pairTimer.restart();
         // the last agent may still be ending (a "quit" after a failure, Try again at once): it
         // goes first, and its exit starts the new one (review: its exit would fail this pairing)
@@ -150,13 +151,25 @@ Singleton {
         if (JSON.stringify(next) === JSON.stringify(pairing)) return;
         pairing = next;
         if (next.phase === "done") {
-            pairTimer.stop();
-            for (const line of B.afterPairLines(next.address)) _agentWrite(line);
-            connectDevice(next.address);
+            _finishPairing();
         } else if (next.phase === "failed") {
             pairTimer.stop();
             _agentWrite("quit");
         }
+    }
+    // "Pairing successful" is text on bluetoothctl's output, where a nearby device's name could
+    // fake it (security review): trust and connect only once BlueZ itself reports the device as
+    // paired; until then the pair timeout still runs and fails the pairing.
+    property bool _trusted: false
+    onDevicesChanged: _finishPairing()
+    function _finishPairing(): void {
+        if (!pairing || pairing.phase !== "done" || _trusted) return;
+        const d = devices.find(x => x.address === pairing.address);
+        if (!d || !d.paired) return;
+        _trusted = true;
+        pairTimer.stop();
+        for (const line of B.afterPairLines(pairing.address)) _agentWrite(line);
+        connectDevice(pairing.address);
     }
     function _agentWrite(line: string): void {
         if (_refused("the pairing agent") || !agent.running) return;
@@ -209,8 +222,10 @@ Singleton {
         id: pairTimer
         interval: Tokens.surfaces.deck.bluetoothPairMaxMs
         onTriggered: {
-            if (!root.pairing || root.pairing.phase === "done" || root.pairing.phase === "failed") return;
-            root.pairing = Object.assign({}, root.pairing, { phase: "failed", error: "Timed out" });
+            if (!root.pairing || root.pairing.phase === "failed" || root._trusted) return;
+            // done but never paired in BlueZ: the success line was not BlueZ's
+            const error = root.pairing.phase === "done" ? "Pairing failed" : "Timed out";
+            root.pairing = Object.assign({}, root.pairing, { phase: "failed", error: error });
             root._agentWrite("quit");
         }
     }

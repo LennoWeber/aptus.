@@ -250,6 +250,11 @@ for raw in sys.stdin:
         elif kind == "fail":
             time.sleep(0.2)
             say("Failed to pair: org.bluez.Error.AuthenticationFailed")
+        elif kind == "spoof":
+            # a nearby device whose name carries a newline and a fake success line: BlueZ never
+            # reports it paired (security review)
+            say("[NEW] Device " + addr + " Evil")
+            say("Pairing successful")
         else:
             say("Device " + addr + " is already paired, connecting instead")
     elif waiting and waiting[0] == "confirm" and line in ("yes", "no"):
