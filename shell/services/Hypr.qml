@@ -276,7 +276,11 @@ Singleton {
         const a = H.address(address || (activeWindow ? activeWindow.address : ""));
         if (!H.isAddress(a)) return;
         _closing = H.markClosing(_closing, a, Date.now());
-        closingSweep.start();
+        // (the interval is read here: Tokens may still be loading when Hypr is created)
+        if (!closingSweep.running) {
+            closingSweep.interval = Tokens.surfaces.overview.closeGuardMs;
+            closingSweep.start();
+        }
     }
     // Drop the marks of windows that went and of windows that stayed past closeGuardMs.
     function _sweepClosing(): void {
@@ -456,7 +460,6 @@ Singleton {
     // that when its window stays).
     Timer {
         id: closingSweep
-        interval: Tokens.surfaces.overview.closeGuardMs
         repeat: true
         onTriggered: root._sweepClosing()
     }
