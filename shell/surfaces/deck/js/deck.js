@@ -1,4 +1,5 @@
 .pragma library
+.import "../../../core/js/util.js" as U
 .import "../../../core/js/format.js" as F
 .import "../../../services/js/levels.js" as L
 .import "../../../services/js/power.js" as P
@@ -205,10 +206,6 @@ function rows(tileRecords, sliderRecords, hasMedia, columns) {
 function firstFocus(rowList) {
     return rowList.length > 0 ? { row: rowList[0].id, item: rowList[0].items[0] } : NO_FOCUS
 }
-function indexOfRow(rowList, id) {
-    for (var i = 0; i < rowList.length; i++) if (rowList[i].id === id) return i
-    return -1
-}
 // A focus moved by a key: "up" | "down" | "left" | "right" | "next" (Tab) | "previous"
 // (Shift+Tab); ← → only between items of a tile or footer row (sliders change instead). ↑ ↓ keep
 // the column between tile and footer rows; Tab goes to the next section's first item (wrapping).
@@ -218,7 +215,7 @@ function move(rowList, focus, key) {
     if (rowList.length === 0) return NO_FOCUS
     if (focus.row === "") return key === "previous" || key === "up"
         ? { row: rowList[rowList.length - 1].id, item: rowList[rowList.length - 1].items[0] } : firstFocus(rowList)
-    var ri = indexOfRow(rowList, focus.row), row = rowList[ri], ii = row.items.indexOf(focus.item)
+    var ri = U.indexOfRow(rowList, focus.row), row = rowList[ri], ii = row.items.indexOf(focus.item)
     var multi = function (r) { return r.kind === "tiles" || r.kind === "footer" }
     if (key === "left" || key === "right") {
         if (!multi(row)) return focus
@@ -245,8 +242,8 @@ function reconcile(rowList, focus, previousRows) {
     checkRows(rowList)
     checkFocus(previousRows, focus)
     if (focus.row === "" || rowList.length === 0) return NO_FOCUS
-    var ri = indexOfRow(rowList, focus.row)
-    var pi = indexOfRow(previousRows, focus.row)
+    var ri = U.indexOfRow(rowList, focus.row)
+    var pi = U.indexOfRow(previousRows, focus.row)
     var col = pi >= 0 ? Math.max(0, previousRows[pi].items.indexOf(focus.item)) : 0
     if (ri >= 0) {
         var row = rowList[ri]
@@ -268,7 +265,7 @@ function sectionTarget(section, rowList) {
     var item = typeof section === "string" && Object.prototype.hasOwnProperty.call(SECTION_ITEMS, section)
         ? SECTION_ITEMS[section] : ""
     if (!item) return null
-    if (section === "power") return indexOfRow(rowList, "power") >= 0 ? { row: "power", item: "power" } : null
+    if (section === "power") return U.indexOfRow(rowList, "power") >= 0 ? { row: "power", item: "power" } : null
     var row = rowOf(rowList, item)
     return row === "" ? null : { row: row, item: item }
 }

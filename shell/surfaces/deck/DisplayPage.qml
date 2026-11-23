@@ -11,7 +11,6 @@ import qs.services
 import "js/pages.js" as P
 import "../../services/js/levels.js" as L
 import "../../services/js/nightlight.js" as NL
-import "../bar/js/bar.js" as BarJs
 
 DeckPage {
     id: root
@@ -31,7 +30,7 @@ DeckPage {
     // (Ddc display records carry live brightness: the delegates come from externalModel, synced
     // by id, and look their record up, so a slider being dragged is never recreated.)
     readonly property var externals: P.ddcRows(Ddc.displays)
-    readonly property ListModel externalModel: ListModel {}
+    readonly property IdModel externalModel: IdModel { ids: root.externals.map(d => d.id) }
     // The temperature setting and its range (settings schema), the brightness step.
     readonly property int _kelvin: NL.clampTemperature(Config.get("nightLight.temperature"), Tokens.surfaces.deck.temperatureStep)
     readonly property var _range: ({ min: NL.MIN_K, max: NL.MAX_K })
@@ -82,9 +81,7 @@ DeckPage {
         if (which === "from") NightLight.setTimes(t, String(Config.get("nightLight.to")));
         else NightLight.setTimes(String(Config.get("nightLight.from")), t);
     }
-    onExternalsChanged: BarJs.syncIds(externalModel, externals.map(d => d.id), "rid")
     onActiveChanged: if (active) Ddc.detect()
-    Component.onCompleted: BarJs.syncIds(externalModel, externals.map(d => d.id), "rid")
 
     component SectionTitle: Label {
         x: Tokens.padRowH

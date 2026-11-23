@@ -1,4 +1,5 @@
 .pragma library
+.import "../../core/js/util.js" as U
 // The Power service's profiles and battery details (surfaces/deck.md §3, §6, §8 Power, §11).
 // Profiles come from UPower's PowerProfiles API (tuned-ppd on this machine); whether the daemon
 // runs is asked of the system bus (`busctl --system call org.freedesktop.DBus /org/freedesktop/DBus
@@ -41,11 +42,7 @@ function entry(id) {
     return PROFILES.filter(function (p) { return p.id === id })[0]
 }
 // The state of a UPowerDeviceState value.
-function stateOf(value, enums) {
-    var map = enums && enums.state ? enums.state : {}
-    for (var k in map) if (map[k] === value) return STATE_OF[k] || "unknown"
-    return "unknown"
-}
+function stateOf(value, enums) { return STATE_OF[U.enumName(enums && enums.state, value)] || "unknown" }
 // The details of a module-shaped battery ({ changeRate, healthPercentage, healthSupported, state }).
 function detailsOf(device, enums, cycleCount) {
     if (!device) return { energyRate: 0, health: -1, cycleCount: -1, state: "unknown" }

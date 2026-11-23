@@ -1,4 +1,5 @@
 .pragma library
+.import "../../../core/js/util.js" as U
 .import "../../../core/js/format.js" as F
 .import "../../../services/js/levels.js" as L
 .import "../../../services/js/network.js" as N
@@ -283,23 +284,19 @@ function pageRows(hasSwitch, sections, tail) {
         for (var j = 0; j < sections[i].rows.length; j++) out.push({ id: sections[i].rows[j].id, kind: "row" })
     return out.concat(tail)
 }
-function indexOfRow(rows, id) {
-    for (var i = 0; i < rows.length; i++) if (rows[i].id === id) return i
-    return -1
-}
 // A page's focus moved by ↑ ↓ (direction ±1) over its rows; "" from nothing goes to the first.
 function moveFocus(rows, id, direction) {
     invariant(direction === 1 || direction === -1, "a step is ±1")
     if (rows.length === 0) return ""
-    var at = indexOfRow(rows, id)
+    var at = U.indexOfRow(rows, id)
     if (at < 0) return rows[0].id
     return rows[Math.max(0, Math.min(rows.length - 1, at + direction))].id
 }
 // The focus kept valid after the rows changed: the same row, else the row now at its old place.
 function reconcileFocus(rows, id, previousRows) {
     if (id === "" || rows.length === 0) return ""
-    if (indexOfRow(rows, id) >= 0) return id
-    var was = indexOfRow(previousRows || [], id)
+    if (U.indexOfRow(rows, id) >= 0) return id
+    var was = U.indexOfRow(previousRows || [], id)
     return was < 0 ? "" : rows[Math.min(was, rows.length - 1)].id
 }
 // Invariants (phase 6): they throw "pages invariant: …".

@@ -6,19 +6,18 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.core
 import qs.components
-import "../bar/js/bar.js" as BarJs
 
 Item {
     id: root
 
-    // deck.js records. The delegates come from the id models below (bar.js syncIds), so a
+    // deck.js records. The delegates come from the id models below (IdModel), so a
     // rebuilt record list keeps every Tile and slider alive (M-18's state roll, a drag in
     // progress); each delegate looks its record up by id.
     property var tiles: []
     property var sliders: []
     property var powerRow: ({ hasBattery: false, glyph: "", ink: "main", text: "", profile: "" })
-    readonly property ListModel tileModel: ListModel {}
-    readonly property ListModel sliderModel: ListModel {}
+    readonly property IdModel tileModel: IdModel { ids: root.tiles.map(t => t.id) }
+    readonly property IdModel sliderModel: IdModel { ids: root.sliders.map(t => t.id) }
     // Media players (MprisPlayer objects) and the one shown.
     property var players: []
     property int mediaIndex: 0
@@ -97,12 +96,6 @@ Item {
         return null;
     }
 
-    onTilesChanged: BarJs.syncIds(tileModel, tiles.map(t => t.id), "rid")
-    onSlidersChanged: BarJs.syncIds(sliderModel, sliders.map(t => t.id), "rid")
-    Component.onCompleted: {
-        BarJs.syncIds(tileModel, tiles.map(t => t.id), "rid");
-        BarJs.syncIds(sliderModel, sliders.map(t => t.id), "rid");
-    }
 
     Flickable {
         id: scroller

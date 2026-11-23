@@ -13,6 +13,7 @@ import qs.services
 import "js/deck.js" as D
 import "js/pages.js" as P
 import "../../core/js/format.js" as F
+import "../../core/js/util.js" as U
 
 Drawer {
     id: root
@@ -175,7 +176,7 @@ Drawer {
         // the main view over a page that does not show (an unknown id, no adapter): Esc closes, as
         // it does on the main view, instead of popping the invisible page
         if (k === Qt.Key_Escape && pages.length > 1) { SurfaceManager.close("deck", monitorName); return true; }
-        const at = D.indexOfRow(rows, focusAt.row), row = at >= 0 ? rows[at] : null;
+        const at = U.indexOfRow(rows, focusAt.row), row = at >= 0 ? rows[at] : null;
         const nav = k === Qt.Key_Up ? "up" : k === Qt.Key_Down ? "down" : k === Qt.Key_Tab ? "next" : k === Qt.Key_Backtab ? "previous" : "";
         if (nav !== "") { _focus(D.move(rows, focusAt, nav)); return true; }
         if (row && row.kind === "slider" && (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Home || k === Qt.Key_End)) {
@@ -300,7 +301,7 @@ Drawer {
     }
     // Enter / Space (alternate: Shift+Enter) on the focused item of the main view.
     function _activateFocused(alternate: bool): void {
-        const f = focusAt, at = D.indexOfRow(rows, f.row);
+        const f = focusAt, at = U.indexOfRow(rows, f.row);
         if (at < 0) return;
         const kind = rows[at].kind;
         if (kind === "tiles") {

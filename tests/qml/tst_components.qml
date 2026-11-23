@@ -16,6 +16,7 @@ Item {
     Component { id: modeComp; NotchMode {} }
     Component { id: slotComp; DrawerSlot { drawer: Component { Drawer { bulge.width: 120; function back(): bool { return true; } } } } }
     Component { id: nudgeComp; Nudge {} }
+    Component { id: idModelComp; IdModel {} }
 
     Label { id: label; text: "Hello"; type: "title" }
     Glyph { id: glyph; name: "wifi"; on: true }
@@ -406,6 +407,22 @@ Item {
             n.fire();
             verify(n._last > at, "with minInterval 0 every fire runs");
             n.destroy();
+        }
+        function test_id_model() {
+            // wave-3 simplify: the rows follow the ids in order; a row that stays keeps its place
+            const m = idModelComp.createObject(top, { ids: ["a", "b"] });
+            compare(m.count, 2, "synced once complete");
+            compare(m.get(1).rid, "b");
+            m.ids = ["c", "b"];
+            compare(m.count, 2);
+            compare(m.get(0).rid, "c");
+            compare(m.get(1).rid, "b");
+            m.ids = [];
+            compare(m.count, 0);
+            m.destroy();
+            const k = idModelComp.createObject(top, { role: "address", ids: ["0xa"] });
+            compare(k.get(0).address, "0xa", "the role names the id");
+            k.destroy();
         }
         function test_drawer_slot() {
             // 04 §8: the drawer loads on open, stays through its exit fade, then unloads

@@ -10,7 +10,6 @@ import qs.core
 import qs.components
 import qs.services
 import "js/pages.js" as P
-import "../bar/js/bar.js" as BarJs
 
 DeckPage {
     id: root
@@ -31,7 +30,7 @@ DeckPage {
     readonly property var sections: Bt.enabled ? P.btSections(Bt.devices, Bt.discovering, Bt.pairing) : []
     // The device being renamed ("" none).
     property string renaming: ""
-    readonly property ListModel rowModel: ListModel {}
+    readonly property IdModel rowModel: IdModel { ids: root._ids() }
 
     function pageKey(event: var): bool {
         if (event.key === Qt.Key_Escape) {
@@ -101,10 +100,8 @@ DeckPage {
     }
     function _discover(): void { Bt.setDiscovering(monitorName, active && Bt.enabled); }
 
-    onSectionsChanged: BarJs.syncIds(rowModel, _ids(), "rid")
     onActiveChanged: _discover()
     onSwitchToggled: on => Bt.setEnabled(on)
-    Component.onCompleted: BarJs.syncIds(rowModel, _ids(), "rid")
     Component.onDestruction: Bt.setDiscovering(monitorName, false)
     Connections {
         target: Bt

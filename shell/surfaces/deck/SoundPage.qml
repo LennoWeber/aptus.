@@ -9,7 +9,6 @@ import qs.core
 import qs.components
 import qs.services
 import "js/pages.js" as P
-import "../bar/js/bar.js" as BarJs
 
 DeckPage {
     id: root
@@ -20,12 +19,12 @@ DeckPage {
                 startAt: startAt })
 
     // The page (pages.js sound): outputs, inputs, apps. The rows' delegates come from the id
-    // models (bar.js syncIds; a record carries live volumes, so a rebuilt list must not recreate a
+    // models (IdModel; a record carries live volumes, so a rebuilt list must not recreate a
     // slider being dragged); each delegate looks its record up by id.
     readonly property var model: P.sound(Audio.sinks, Audio.sources, Audio.streams)
-    readonly property ListModel outputModel: ListModel {}
-    readonly property ListModel inputModel: ListModel {}
-    readonly property ListModel appModel: ListModel {}
+    readonly property IdModel outputModel: IdModel { ids: root.model.outputs.map(r => r.id) }
+    readonly property IdModel inputModel: IdModel { ids: root.model.inputs.map(r => r.id) }
+    readonly property IdModel appModel: IdModel { ids: root.model.apps.map(r => r.id) }
     // Scroll to Inputs when opened from the microphone slider (the Deck's args { page: "sound",
     // startAt: "inputs" }; a status item's `section` is the main view's, never a page's).
     readonly property string startAt: pageArgs && pageArgs.startAt === "inputs" ? "inputs" : ""
@@ -78,14 +77,7 @@ DeckPage {
     function _record(id: string): var {
         return model.outputs.find(r => r.id === id) || model.inputs.find(r => r.id === id) || model.apps.find(r => r.id === id) || null;
     }
-    function _sync(): void {
-        BarJs.syncIds(outputModel, model.outputs.map(r => r.id), "rid");
-        BarJs.syncIds(inputModel, model.inputs.map(r => r.id), "rid");
-        BarJs.syncIds(appModel, model.apps.map(r => r.id), "rid");
-    }
-    onModelChanged: _sync()
     onActiveChanged: if (active && startAt === "inputs") Qt.callLater(() => root.ensureVisible("inputs"))
-    Component.onCompleted: _sync()
 
     component SectionTitle: Label {
         x: Tokens.padRowH

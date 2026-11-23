@@ -11,7 +11,6 @@ import qs.components
 import qs.services
 import "js/pages.js" as P
 import "js/qr.js" as Q
-import "../bar/js/bar.js" as BarJs
 
 DeckPage {
     id: root
@@ -39,7 +38,7 @@ DeckPage {
     property string sharePayload: ""
     // Row ids in the list model (section titles "title:<id>", rows, VPN rows), stable across list
     // changes (delegates keep their state: a typed password, a drag).
-    readonly property ListModel rowModel: ListModel {}
+    readonly property IdModel rowModel: IdModel { ids: root._ids() }
 
     function pageKey(event: var): bool {
         if (event.key === Qt.Key_Escape) {
@@ -134,17 +133,12 @@ DeckPage {
         return s ? s.title : "";
     }
 
-    onSectionsChanged: {
-        BarJs.syncIds(rowModel, _ids(), "rid");
-        if (expanded && !_row(expanded.id)) _collapse();
-    }
-    onVpnRowsChanged: BarJs.syncIds(rowModel, _ids(), "rid")
+    onSectionsChanged: if (expanded && !_row(expanded.id)) _collapse()
     onActiveChanged: {
         Network.setScanning(monitorName, active);
         if (active) Network.refreshVpns();
     }
     onSwitchToggled: on => Network.setWifiEnabled(on)
-    Component.onCompleted: BarJs.syncIds(rowModel, _ids(), "rid")
     Component.onDestruction: Network.setScanning(monitorName, false)
     // A password or hidden network that connected collapses (the row is the current one now).
     Connections {
