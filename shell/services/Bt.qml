@@ -27,18 +27,21 @@ Singleton {
     // The pairing in progress or failed last (bluetooth.js pairing), or null.
     property var pairing: null
     // Under APTUS_TEST: the file double (services/doubles/BtDouble.qml) instead of BlueZ.
-    readonly property bool testDouble: Paths.test
+    readonly property bool testDouble: _switch.usesDouble
     // The backend, chosen once: BtBackend (Quickshell.Bluetooth) or the double (BtBackend.qml's
     // interface).
-    readonly property var _b: testDouble ? double.item : backend.item
+    readonly property var _b: _switch.item
+    // The backend or the double, chosen once (backends/BackendSwitch.qml: a test never loads the
+    // real BlueZ backend).
+    readonly property BackendSwitch _switch: BackendSwitch {
+        category: "service.bt"
+        backendName: "BlueZ"
+        backend: BtBackend {}
+        testDouble: BtDouble {}
+    }
     // Invariant (phase 6, review: an allowlist): under APTUS_TEST a write and the pairing agent go
     // only to the double and the test bin's fake bluetoothctl; otherwise refused and logged.
-    function _refused(what: string): bool {
-        if (!Paths.test) return false;
-        if (_b && _b.isDouble === true && !backend.item) return false;
-        Log.error("service.bt", what + " refused in a test (no double, or the BlueZ backend loaded)");
-        return true;
-    }
+    function _refused(what: string): bool { return _switch.refused(what); }
     // The monitors whose pages ask for discovery now (setDiscovering).
     property var _discoveryOwners: ({})
     // bluetoothctl's output not yet parsed (a prompt ends without a newline).
@@ -194,24 +197,10 @@ Singleton {
         SurfaceManager.post("event", S.btConnectedEvent(device.name, device.icon, device.battery));
     }
 
-    LazyLoader {
-        id: backend
-        active: !root.testDouble
-        component: BtBackend {}
-    }
-    LazyLoader {
-        id: double
-        active: root.testDouble
-        component: BtDouble {}
-    }
     Connections {
         target: root._b
         ignoreUnknownSignals: true
         function onDeviceConnected(device: var): void { root._deviceConnected(device); }
-    }
-    Connections {
-        target: backend
-        function onItemChanged(): void { if (Paths.test && backend.item) Log.error("service.bt", "BlueZ backend loaded in a test"); }
     }
     Timer {
         id: discoveryTimer

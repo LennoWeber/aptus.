@@ -27,9 +27,17 @@ Singleton {
     readonly property string sourceName: _b ? _b.sourceName : ""
     // The backend, chosen once: AudioBackend (PipeWire), or under APTUS_TEST AudioDouble (S3's
     // in-memory double without its file); both have AudioBackend.qml's interface.
-    readonly property var _b: testDouble ? double.item : backend.item
+    readonly property var _b: _switch.item
     // Under APTUS_TEST: the double instead of PipeWire (the real graph is never touched).
-    readonly property bool testDouble: Paths.test
+    readonly property bool testDouble: _switch.usesDouble
+    // The backend or the double, chosen once (backends/BackendSwitch.qml: a test never loads the
+    // real PipeWire backend).
+    readonly property BackendSwitch _switch: BackendSwitch {
+        category: "service.audio"
+        backendName: "PipeWire"
+        backend: AudioBackend {}
+        testDouble: AudioDouble {}
+    }
     // The sink and source names of the last volume / mic OSD (the next OSD after a change names
     // the new device, notch.md §8).
     property string _osdSink: ""
@@ -132,29 +140,6 @@ Singleton {
 
     // Invariant (phase 6): a test shell never writes the real PipeWire graph. Under APTUS_TEST
     // every write goes to the double, and the PipeWire backend must not exist: a write while it
-    // does is refused and logged.
-    function _refused(what: string): bool {
-        if (!Paths.test) return false;
-        if (_b && _b.isDouble === true && !backend.item) return false;
-        Log.error("service.audio", what + " refused in a test (no double, or the PipeWire backend loaded)");
-        return true;
-    }
-    // The backend appearing under APTUS_TEST is a broken invariant on its own (the LazyLoader is
-    // never active under the double), logged once when it happens.
-    Connections {
-        target: backend
-        function onItemChanged(): void { if (Paths.test && backend.item) Log.error("service.audio", "PipeWire backend loaded in a test"); }
-    }
-
-    // The PipeWire backend, never loaded under the test; the double only there.
-    LazyLoader {
-        id: backend
-        active: !root.testDouble
-        component: AudioBackend {}
-    }
-    LazyLoader {
-        id: double
-        active: root.testDouble
-        component: AudioDouble {}
-    }
+    // does is refused and logged (BackendSwitch).
+    function _refused(what: string): bool { return _switch.refused(what); }
 }

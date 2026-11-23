@@ -35,18 +35,21 @@ Singleton {
     property var details: ({ ssid: "", ip: "", rate: "", loading: false })
     // Under APTUS_TEST: the file double (services/doubles/NetworkDouble.qml) instead of
     // NetworkManager, which a test never touches.
-    readonly property bool testDouble: Paths.test
+    readonly property bool testDouble: _switch.usesDouble
     // The backend, chosen once: NetworkBackend (Quickshell.Networking) or the double; both have
     // the interface of NetworkBackend.qml.
-    readonly property var _b: testDouble ? double.item : backend.item
+    readonly property var _b: _switch.item
+    // The backend or the double, chosen once (backends/BackendSwitch.qml: a test never loads the
+    // real NetworkManager backend).
+    readonly property BackendSwitch _switch: BackendSwitch {
+        category: "service.network"
+        backendName: "NetworkManager"
+        backend: NetworkBackend {}
+        testDouble: NetworkDouble {}
+    }
     // Invariant (phase 6, review: an allowlist): under APTUS_TEST a write goes only to the double;
     // with no double or the real backend loaded it is refused and logged.
-    function _refused(what: string): bool {
-        if (!Paths.test) return false;
-        if (_b && _b.isDouble === true && !backend.item) return false;
-        Log.error("service.network", what + " refused in a test (no double, or the NetworkManager backend loaded)");
-        return true;
-    }
+    function _refused(what: string): bool { return _switch.refused(what); }
     // The monitors whose pages ask for scans now (setScanning): the scanner runs while any does.
     property var _scanOwners: ({})
 
@@ -204,25 +207,11 @@ Singleton {
         if (_started && !wifiEnabled) SurfaceManager.post("event", S.wifiOffEvent());
     }
 
-    LazyLoader {
-        id: backend
-        active: !root.testDouble
-        component: NetworkBackend {}
-    }
-    LazyLoader {
-        id: double
-        active: root.testDouble
-        component: NetworkDouble {}
-    }
     Connections {
         target: root._b
         ignoreUnknownSignals: true
         function onConnectFailed(ssid: string, reason: string): void { root._connectFailed(ssid, reason); }
         function onConnected(ssid: string): void { root._connected(ssid); }
-    }
-    Connections {
-        target: backend
-        function onItemChanged(): void { if (Paths.test && backend.item) Log.error("service.network", "NetworkManager backend loaded in a test"); }
     }
     Timer {
         id: attemptTimer
