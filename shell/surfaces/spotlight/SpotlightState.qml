@@ -5,6 +5,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.core
+import "js/rank.js" as R
 
 Singleton {
     id: root
@@ -50,6 +51,7 @@ Singleton {
     // After a close: collect the closed Spotlight's garbage while nothing is typed (left alone,
     // the next open collects it between keystrokes, 07 §12) and keep the JS heap small (S4
     // phase 7: about 3 MB less RSS after searches, and no growth from one search to the next).
+    // The ranking's fold memo goes too (rank.js clearFoldCache).
     function collectSoon(): void { collector.restart(); }
     // An open within that time: no collection between its keystrokes.
     function collectCancel(): void { collector.stop(); }
@@ -58,6 +60,7 @@ Singleton {
         interval: Tokens.surfaces.spotlight.collectAfterCloseMs
         onTriggered: {
             const t0 = Date.now();
+            R.clearFoldCache();
             gc();
             Log.debug("spotlight", "gc after close: " + (Date.now() - t0) + " ms");
         }

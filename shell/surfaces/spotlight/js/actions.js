@@ -237,6 +237,15 @@ function withArg(entry, arg, verbHit, match) {
 // Every catalogue entry the Parsed query (js/query.js: `folded` to match, `text` for argument
 // values such as names and intents) reaches (by title, keywords or a verb followed by an
 // argument), with its argument parsed: [Candidate]. ctx: the catalogue's context.
+// The heads of the catalogue's argument entries by index (the folded title, the keywords and
+// verbs, longest first; null for an entry without argument), built once.
+var _heads = null
+function headsOf(i) {
+    if (_heads === null) _heads = CATALOGUE.map(function (e) {
+        return e.arg ? [Fold.fold(e.title)].concat(e.keywords, e.verbs).sort(function (x, y) { return y.length - x.length }) : null
+    })
+    return _heads[i]
+}
 function candidates(parsed, ctx) {
     invariant(parsed && typeof parsed.folded === "string" && typeof parsed.text === "string", "not a Parsed query")
     invariant(ctx && Array.isArray(ctx.vpns) && Array.isArray(ctx.sinks), "catalogue context incomplete")
@@ -252,7 +261,7 @@ function candidates(parsed, ctx) {
         var verbHit = e.verbs.indexOf(verb) >= 0
         if (e.arg) {
             // `<head> <argument>`: the head is the title, a keyword or a verb
-            var heads = [Fold.fold(e.title)].concat(e.keywords, e.verbs).sort(function (x, y) { return y.length - x.length })
+            var heads = headsOf(i)
             var done = false
             for (var h = 0; h < heads.length && !done; h++) {
                 var head = heads[h]

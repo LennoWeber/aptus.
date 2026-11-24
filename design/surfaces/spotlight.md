@@ -196,13 +196,16 @@ previewable row (so moving through results never changes the width).
 | PDF | first-page thumbnail (`pdftoppm` if available, else icon + size) |
 | Folder | item count, the first 12 entries |
 | Other file | big file-type icon, size, type, modified, path |
-| Clipboard text | the full text, wrapped, mono when it looks like code (≥ 2 of: `{};=()` at line ends, leading indentation) |
+| Clipboard text | the text (its first 64 KiB, `previewClipBytes`), wrapped, mono when it looks like code (≥ 2 of: `{};=()` at line ends, leading indentation) |
 | Window | live thumbnail (`ScreencopyView`, live only while selected) |
 | Colour | large swatch + hex, rgb, hsl, oklch rows; Enter on one copies it |
 | Calculator | the expression, the exact result, and the result in other units/bases |
 
 `Space` with a previewable selection enlarges the preview into a 900 × 600 bulge (Quick Look);
 `Space` or `Esc` returns.
+
+Content that needs a process or a file read (files, clipboard entries) loads `previewDebounceMs`
+(80 ms) after the selection settles, so moving through the rows starts no process per row.
 
 ## 8. Motion
 
@@ -234,8 +237,9 @@ Launching an app closes Spotlight with the same timeline; the new window maps wh
 
 ## 9. Backends
 
-- **`aptus-calc`**: a Python helper (stdlib only) started on the first Spotlight open and kept
-  running; JSON lines on stdin/stdout. Safe evaluation via `ast` (numbers, operators, a fixed
+- **`aptus-calc`**: a Python helper (stdlib only) started when Spotlight opens and kept running
+  until `calcIdleStopMs` (60 s) after it closes (about 18 MB; an open meanwhile keeps it); JSON
+  lines on stdin/stdout. Safe evaluation via `ast` (numbers, operators, a fixed
   function list), `decimal` for exact results, a units table (length, mass, temperature, data,
   time, speed, area, volume), base conversion, `zoneinfo` for time zones, date arithmetic. Requests
   carry the keystroke's sequence number; stale answers are dropped. No currency (it would need the

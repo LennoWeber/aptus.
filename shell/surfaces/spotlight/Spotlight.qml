@@ -680,6 +680,7 @@ NotchMode {
         }
         Clipboard.watching = false;
         Files.search("", SpotlightState.nextSeq());     // a new seq: the stopped runs' answers drop
+        Calc.stopSoon();
         SpotlightState.collectSoon();
     }
 }
