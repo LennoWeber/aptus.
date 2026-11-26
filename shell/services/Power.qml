@@ -27,18 +27,21 @@ Singleton {
     // from the test's file ($APTUS_SYSFS/aptus-test-battery.json, tests/e2e/fakehw.py: { present,
     // percentage, charging, onBattery }), never the laptop's UPower (a real low battery would toast
     // in a test). No file: no battery, on AC.
-    readonly property bool testDouble: Paths.test
+    readonly property bool testDouble: _switch.usesDouble
     // The source, chosen once: PowerBackend (UPower, read only but for the profile), or under
     // APTUS_TEST PowerDouble (the test's files); both have PowerBackend.qml's interface.
-    readonly property var _src: testDouble ? double.item : upower.item
+    readonly property var _src: _switch.item
+    // The backend or the double, chosen once (backends/BackendSwitch.qml: a test never loads the
+    // real UPower backend).
+    readonly property BackendSwitch _switch: BackendSwitch {
+        category: "service.power"
+        backendName: "UPower"
+        backend: PowerBackend {}
+        testDouble: PowerDouble {}
+    }
     // Invariant (phase 6, review: an allowlist): a test shell never changes the power profile: under
     // APTUS_TEST only the double takes setProfile; otherwise refused and logged.
-    function _refused(what: string): bool {
-        if (!Paths.test) return false;
-        if (_src && _src.isDouble === true && !upower.item) return false;
-        Log.error("service.power", what + " refused in a test (no double, or the UPower backend loaded)");
-        return true;
-    }
+    function _refused(what: string): bool { return _switch.refused(what); }
     readonly property bool hasBattery: !!_src && _src.hasBattery
     // 0..100
     readonly property real percentage: _src ? _src.percentage : 0
@@ -108,16 +111,5 @@ Singleton {
         if (charging || percentage < 100) SurfaceManager.post("event", S.chargingEvent());
     }
 
-    // UPower, never loaded under the test; the double only there.
-    LazyLoader {
-        id: upower
-        active: !root.testDouble
-        component: PowerBackend {}
-    }
-    LazyLoader {
-        id: double
-        active: root.testDouble
-        component: PowerDouble {}
-    }
     Component.onCompleted: refreshDaemon()
 }

@@ -9,7 +9,6 @@ import qs.core
 import qs.components
 import qs.services
 import "js/pages.js" as P
-import "../bar/js/bar.js" as BarJs
 
 DeckPage {
     id: root
@@ -20,18 +19,15 @@ DeckPage {
                 startAt: startAt })
 
     // The page (pages.js sound): outputs, inputs, apps. The rows' delegates come from the id
-    // models (bar.js syncIds; a record carries live volumes, so a rebuilt list must not recreate a
+    // models (IdModel; a record carries live volumes, so a rebuilt list must not recreate a
     // slider being dragged); each delegate looks its record up by id.
     readonly property var model: P.sound(Audio.sinks, Audio.sources, Audio.streams)
-    readonly property ListModel outputModel: ListModel {}
-    readonly property ListModel inputModel: ListModel {}
-    readonly property ListModel appModel: ListModel {}
+    readonly property IdModel outputModel: IdModel { ids: root.model.outputs.map(r => r.id) }
+    readonly property IdModel inputModel: IdModel { ids: root.model.inputs.map(r => r.id) }
+    readonly property IdModel appModel: IdModel { ids: root.model.apps.map(r => r.id) }
     // Scroll to Inputs when opened from the microphone slider (the Deck's args { page: "sound",
     // startAt: "inputs" }; a status item's `section` is the main view's, never a page's).
     readonly property string startAt: pageArgs && pageArgs.startAt === "inputs" ? "inputs" : ""
-
-    readonly property real _max: (Config.get("audio.allowBoost") ? Tokens.surfaces.osd.volumeBoostMax : Tokens.surfaces.osd.volumeMax) / 100
-    readonly property int _step: Number(Config.get("audio.step")) || 5
 
     function pageKey(event: var): bool {
         const r = _record(focusId);
@@ -49,8 +45,9 @@ DeckPage {
         }
         if (k === Qt.Key_M) { _mute(r); return true; }
         if (k === Qt.Key_Left || k === Qt.Key_Right) {
-            const fine = isShift(event) ? 1 : _step;
-            const v = Math.max(0, Math.min(r.id.indexOf("sink:") === 0 ? _max : Tokens.surfaces.osd.volumeMax / 100, r.volume + (k === Qt.Key_Right ? fine : -fine) / 100));
+            const fine = isShift(event) ? 1 : Audio.stepPercent;
+            const max = r.id.indexOf("sink:") === 0 ? Audio.maxPercent : Tokens.surfaces.osd.volumeMax;
+            const v = Math.max(0, Math.min(max / 100, r.volume + (k === Qt.Key_Right ? fine : -fine) / 100));
             if (r.id.indexOf("stream:") === 0) Audio.setStreamVolume(r.nodeId, v);
             else Audio.setDeviceVolume(r.nodeId, v);
             return true;
@@ -78,22 +75,24 @@ DeckPage {
     function _record(id: string): var {
         return model.outputs.find(r => r.id === id) || model.inputs.find(r => r.id === id) || model.apps.find(r => r.id === id) || null;
     }
-    function _sync(): void {
-        BarJs.syncIds(outputModel, model.outputs.map(r => r.id), "rid");
-        BarJs.syncIds(inputModel, model.inputs.map(r => r.id), "rid");
-        BarJs.syncIds(appModel, model.apps.map(r => r.id), "rid");
-    }
-    onModelChanged: _sync()
     onActiveChanged: if (active && startAt === "inputs") Qt.callLater(() => root.ensureVisible("inputs"))
-    Component.onCompleted: _sync()
 
-    component SectionTitle: Label {
-        x: Tokens.padRowH
-        height: implicitHeight + Tokens.s5
-        verticalAlignment: Text.AlignBottom
-        bottomPadding: Tokens.s2
-        type: "micro"
-        ink: "meta"
+    // A device row of Output or Input (its record by id, kept when it leaves: no self-referencing
+    // binding, undefined on removal).
+    component DeviceEntry: AudioDeviceRow {
+        id: entry
+        required property string rid
+        readonly property var found: root._record(rid)
+        objectName: "row:" + rid
+        width: parent ? parent.width : 0
+        onFoundChanged: if (found) record = found
+        Component.onCompleted: if (found) record = found
+        step: Audio.stepPercent
+        keyboardFocus: root.keyboardNav && root.focusId === rid
+        onSelected: root._select(record)
+        onVolumeMoved: v => Audio.setDeviceVolume(record.nodeId, v)
+        onMuteToggled: root._mute(record)
+        onMenuRequested: (x, y) => root._deviceMenu(record, x, y, entry)
     }
     component Empty: Label {
         x: Tokens.padRowH
@@ -106,44 +105,13 @@ DeckPage {
     Empty { visible: root.model.outputs.length === 0; text: Audio.ready ? "No output device" : "Sound is not available" }
     Repeater {
         model: root.outputModel
-        delegate: AudioDeviceRow {
-            id: out
-            required property string rid
-            objectName: "row:" + rid
-            width: parent ? parent.width : 0
-            // the record by id, kept when it leaves (no self-referencing binding: undefined on removal)
-            readonly property var found: root.model.outputs.find(r => r.id === rid) || null
-            onFoundChanged: if (found) record = found
-            Component.onCompleted: if (found) record = found
-            maxVolume: root._max
-            step: root._step / 100
-            keyboardFocus: root.keyboardNav && root.focusId === rid
-            onSelected: root._select(record)
-            onVolumeMoved: v => Audio.setDeviceVolume(record.nodeId, v)
-            onMuteToggled: root._mute(record)
-            onMenuRequested: (x, y) => root._deviceMenu(record, x, y, out)
-        }
+        delegate: DeviceEntry { maxPercent: Audio.maxPercent }
     }
     SectionTitle { objectName: "row:inputs"; text: "Input" }
     Empty { visible: root.model.inputs.length === 0; text: "No input device" }
     Repeater {
         model: root.inputModel
-        delegate: AudioDeviceRow {
-            id: input
-            required property string rid
-            objectName: "row:" + rid
-            width: parent ? parent.width : 0
-            // the record by id, kept when it leaves (no self-referencing binding: undefined on removal)
-            readonly property var found: root.model.inputs.find(r => r.id === rid) || null
-            onFoundChanged: if (found) record = found
-            Component.onCompleted: if (found) record = found
-            step: root._step / 100
-            keyboardFocus: root.keyboardNav && root.focusId === rid
-            onSelected: root._select(record)
-            onVolumeMoved: v => Audio.setDeviceVolume(record.nodeId, v)
-            onMuteToggled: root._mute(record)
-            onMenuRequested: (x, y) => root._deviceMenu(record, x, y, input)
-        }
+        delegate: DeviceEntry {}
     }
     SectionTitle { text: "Apps" }
     Empty { visible: root.model.apps.length === 0; text: "No app is playing or recording" }
@@ -155,10 +123,10 @@ DeckPage {
             objectName: "row:" + rid
             width: parent ? parent.width : 0
             // the record by id, kept when it leaves (no self-referencing binding: undefined on removal)
-            readonly property var found: root.model.apps.find(r => r.id === rid) || null
+            readonly property var found: root._record(rid)
             onFoundChanged: if (found) record = found
             Component.onCompleted: if (found) record = found
-            step: root._step
+            step: Audio.stepPercent
             keyboardFocus: root.keyboardNav && root.focusId === rid
             onVolumeMoved: v => Audio.setStreamVolume(record.nodeId, v)
             onMuteToggled: Audio.setStreamMuted(record.nodeId, !record.muted)

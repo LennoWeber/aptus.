@@ -10,7 +10,6 @@ import qs.core
 import qs.components
 import qs.services
 import "js/pages.js" as P
-import "../bar/js/bar.js" as BarJs
 
 DeckPage {
     id: root
@@ -31,7 +30,7 @@ DeckPage {
     readonly property var sections: Bt.enabled ? P.btSections(Bt.devices, Bt.discovering, Bt.pairing) : []
     // The device being renamed ("" none).
     property string renaming: ""
-    readonly property ListModel rowModel: ListModel {}
+    readonly property IdModel rowModel: IdModel { ids: P.sectionIds(root.sections) }
 
     function pageKey(event: var): bool {
         if (event.key === Qt.Key_Escape) {
@@ -84,27 +83,11 @@ DeckPage {
         if (Bt.pairing && Bt.pairing.phase === "failed") Bt.clearPairing();
         else Bt.cancelPairing();
     }
-    function _row(id: string): var {
-        for (const s of sections) {
-            const r = s.rows.find(x => x.id === id);
-            if (r) return r;
-        }
-        return null;
-    }
-    function _ids(): var {
-        const ids = [];
-        for (const s of sections) {
-            if (s.title !== "") ids.push("title:" + s.id);
-            for (const r of s.rows) ids.push(r.id);
-        }
-        return ids;
-    }
+    function _row(id: string): var { return P.rowIn(sections, id); }
     function _discover(): void { Bt.setDiscovering(monitorName, active && Bt.enabled); }
 
-    onSectionsChanged: BarJs.syncIds(rowModel, _ids(), "rid")
     onActiveChanged: _discover()
     onSwitchToggled: on => Bt.setEnabled(on)
-    Component.onCompleted: BarJs.syncIds(rowModel, _ids(), "rid")
     Component.onDestruction: Bt.setDiscovering(monitorName, false)
     Connections {
         target: Bt
@@ -135,15 +118,10 @@ DeckPage {
             objectName: "row:" + rid
             width: parent ? parent.width : 0
             height: isTitle ? titleLabel.height : device.implicitHeight
-            Label {
+            SectionTitle {
                 id: titleLabel
                 visible: entry.isTitle
-                x: Tokens.padRowH
                 height: visible ? implicitHeight + Tokens.s5 : 0
-                verticalAlignment: Text.AlignBottom
-                bottomPadding: Tokens.s2
-                type: "micro"
-                ink: "meta"
                 text: entry.isTitle ? (root.sections.find(s => "title:" + s.id === entry.rid) || { title: "" }).title : ""
             }
             DeviceRow {

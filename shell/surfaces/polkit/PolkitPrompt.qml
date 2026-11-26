@@ -22,12 +22,8 @@ NotchMode {
     property bool details: false
     // Session.polkitWrongCount: a change shakes the field and clears it.
     property int wrongCount: Session.polkitWrongCount
-    // The shake's offset in px (from _shakeT, as the lock's pill: catalogue lock.shake).
-    readonly property real _shake: {
-        const a = Motion.catalogueValue("lock.shake"), n = Motion.catalogueValue("lock.shakeCount");
-        return a * Math.sin(_shakeT * 2 * Math.PI * n) * (1 - _shakeT);
-    }
-    property real _shakeT: 0
+    // The wrong-password shake (components/Shake.qml, as the lock's pill).
+    readonly property Shake _shake: Shake {}
 
     readonly property real _pad: Tokens.s7
     readonly property var _identities: flow && flow.identities ? Array.from(flow.identities) : []
@@ -71,18 +67,9 @@ NotchMode {
     onWrongCountChanged: {
         field.clear();
         field.forceFocus();
-        if (!Motion.reduced) shake.restart();
+        _shake.fire();
     }
     Component.onCompleted: field.forceFocus()
-
-    NumberAnimation {
-        id: shake
-        target: root
-        property: "_shakeT"
-        from: 0
-        to: 1
-        duration: Motion.catalogueMs("lock.shakeMs", false)
-    }
 
     Column {
         id: body
@@ -162,7 +149,7 @@ NotchMode {
         // The field.
         Field {
             id: field
-            x: root._shake
+            x: root._shake.offset
             width: parent.width
             password: true
             glyph: "key"

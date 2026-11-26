@@ -1,4 +1,5 @@
 .pragma library
+.import "../../core/js/util.js" as U
 // The Bt service's records and the pairing agent (surfaces/deck.md §8, §10, §11).
 // Quickshell.Bluetooth registers no BlueZ agent, so a pairing that needs a passkey or a PIN
 // runs through one `bluetoothctl` child (stdin open): `agent KeyboardDisplay`, `default-agent`,
@@ -80,7 +81,7 @@ var ADDRESS = /^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$/
 // The device record of a module-shaped device.
 function deviceRecord(device, enums) {
     var connected = device.connected === true
-    var state = STATE_OF[enumName(enums.state, device.state)] || (connected ? "connected" : "disconnected")
+    var state = STATE_OF[U.enumName(enums.state, device.state)] || (connected ? "connected" : "disconnected")
     var icon = String(device.icon || "")
     return {
         address: String(device.address || ""),
@@ -109,16 +110,10 @@ function records(devices, enums) {
     })
     return out
 }
-// The name of a value in an enum map ("" when not found).
-function enumName(map, value) {
-    if (!map) return ""
-    for (var k in map) if (map[k] === value) return k
-    return ""
-}
 // The glyph of a BlueZ icon name.
 function glyphOf(icon) { return GLYPHS[icon] || "bluetooth" }
 // The adapter state of a BluetoothAdapterState value.
-function adapterStateOf(value, enums) { return ADAPTER_OF[enumName(enums.adapter, value)] || "off" }
+function adapterStateOf(value, enums) { return ADAPTER_OF[U.enumName(enums.adapter, value)] || "off" }
 // bluetoothctl's output without its colour codes, readline markers and carriage returns.
 function clean(text) {
     return String(text).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/[\x01\x02\r]/g, "")

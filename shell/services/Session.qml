@@ -35,12 +35,6 @@ Singleton {
     property bool _markerChecked: false
     // A lock happened since the start (only the first one can be the instant restore).
     property bool _lockedOnce: false
-    // The lock screen exists: `session lock` answers "ok" (Ipc), not the error that makes the
-    // bind fall back to hyprlock (also in "fallback": hyprlock holds the session already).
-    readonly property bool canLock: true
-    // Reboot and power off go through the graceful end.
-    readonly property bool canPower: true
-
     // ── Authentication ──
     // PAM is checking an answer (the pill shows its busy state; Enter waits).
     property bool authBusy: false
@@ -128,9 +122,8 @@ Singleton {
     readonly property bool _external: !Paths.test || !!testConfig.fakes
     property bool _watching: false
     readonly property string _testDir: Paths.home + "/.aptus-test"
-    readonly property string _user: String(Quickshell.env("USER") || Quickshell.env("LOGNAME") || "")
     // The user PAM checks (the pill's placeholder "Password for <user>").
-    readonly property string userName: _user
+    readonly property string userName: String(Quickshell.env("USER") || Quickshell.env("LOGNAME") || "")
 
     // Lock now (Super+L, IPC, idle, lid, the start check).
     function lock(): void {
@@ -290,7 +283,7 @@ Singleton {
         if (!pam.active) _pamStart();
         fingerprint = "off";
         if (!_external) return;
-        fingersRun.command = [tool("fprintd-list"), _user];
+        fingersRun.command = [Apps.toolPath("fprintd-list"), userName];
         fingersRun.start();
     }
     function _stopAuth(): void {
@@ -370,7 +363,7 @@ Singleton {
         const enrolled = code === 0 && /-\s*#\d+:/.test(stdout);
         fingerprint = !enrolled ? "off" : _stackHasFprintd ? "pam" : Config.get("lock.fingerprint") ? "verify" : "off";
         if (fingerprint === "verify" && lockPhase === "locked") {
-            verifyRun.command = [tool("fprintd-verify"), _user];
+            verifyRun.command = [Apps.toolPath("fprintd-verify"), userName];
             verifyRun.start();
         }
     }
@@ -387,7 +380,7 @@ Singleton {
     // is waited for).
     function _startFallback(): void {
         Log.warn("service.session", "the session lock failed: hyprlock takes over");
-        pgrepRun.command = [tool("pgrep"), "-u", _user, "-x", "hyprlock"];
+        pgrepRun.command = [Apps.toolPath("pgrep"), "-u", userName, "-x", "hyprlock"];
         pgrepRun.start();
     }
     function _fallbackCheck(stdout: string, code: int): void {
@@ -409,7 +402,7 @@ Singleton {
         }
         // --grace 0: never a grace period, even from the user's own hyprlock.conf
         hyprlockRun.command = ["sh", "-c", 'if [ -f "$1" ]; then exec "$0" --grace 0 -c "$1"; else exec "$0" --grace 0; fi',
-                               tool("hyprlock"), Paths.hyprlockConf];
+                               Apps.toolPath("hyprlock"), Paths.hyprlockConf];
         _hyprlockStarted = Date.now();
         hyprlockRun.start();
         fallbackSettle.restart();
@@ -530,7 +523,7 @@ Singleton {
     function _startEnd(action: string): void {
         if (locked) { Log.info("service.session", action + ": refused while locked"); return; }
         Log.info("service.session", "end: " + action);
-        _applyEnd({ kind: "start", action: action, windows: _endWindows(), surfacesOpen: _anySurfaceOpen() });
+        _applyEnd({ kind: "start", action: action, windows: openWindows(), surfacesOpen: _anySurfaceOpen() });
     }
     // The stillOpen card's buttons.
     function showStillOpen(): void { _applyEnd({ kind: "show" }); }
@@ -597,11 +590,9 @@ Singleton {
         default: Log.error("service.session", "unknown end effect " + effect.kind);
         }
     }
-    // The windows an end would close (the sheet's "7 windows open").
-    function openWindows(): var { return _endWindows(); }
-    // The windows to close: Hypr's windows, most recently focused first, without the shell's own,
-    // as end windows.
-    function _endWindows(): var {
+    // The windows an end would close (the sheet's "7 windows open"): Hypr's windows, most recently
+    // focused first, without the shell's own, as end windows.
+    function openWindows(): var {
         // Hyprland's own utility windows (hyprland-donate-screen, -update-screen, -dialog …) hold
         // no work, ignore a close request and end with Hyprland: they never block the end.
         return Hypr.windows.filter(w => w.address && w["class"] !== "aptus-settings" && !String(w["class"] || "").startsWith("hyprland-"))
@@ -648,13 +639,11 @@ Singleton {
         Log.info("service.session", "act: " + action);
         if (action === "logout") { Hypr.dispatch("hl.dsp.exit()"); return; }
         actRun.action = action;
-        actRun.command = [tool("systemctl"), action];
+        actRun.command = [Apps.toolPath("systemctl"), action];
         actRun.start();
     }
-    // An external tool's path: under APTUS_TEST only $HOME/.aptus-test/bin/<name> (Idle uses it too).
-    function tool(name: string): string { return Paths.test ? _testDir + "/bin/" + name : name; }
-    // aptus's own tools: the repo's bin, the fake under APTUS_TEST.
-    function _aptusTool(name: string): string { return Paths.test ? _testDir + "/bin/" + name : Paths.bin + "/" + name; }
+    // aptus's own tools: the repo's bin, the fake under APTUS_TEST (Apps.toolPath: the test bin).
+    function _aptusTool(name: string): string { return Paths.test ? Apps.toolPath(name) : Paths.bin + "/" + name; }
 
     // ── Polkit ──
     // A new authentication flow from the agent (or the double).
@@ -748,7 +737,7 @@ Singleton {
     // `aptus msg shell state`'s session part.
     function summary(): var {
         return {
-            phase: lockPhase, locked: locked, canLock: canLock, instant: lockInstant, fallbackTries: lockState.fallbackTries,
+            phase: lockPhase, locked: locked, instant: lockInstant, fallbackTries: lockState.fallbackTries,
             authBusy: authBusy, authMessage: authMessage, authError: authError, wrongCount: wrongCount,
             fingerprint: fingerprint, lidClosed: lidClosed, lidInhibitor: lidInhibitor, internalDisabled: internalDisabled,
             sleepInhibitor: sleepInhibit.running,
@@ -764,7 +753,7 @@ Singleton {
         id: pam
         config: Paths.test ? "aptus-test" : "hyprlock"
         configDirectory: Paths.test ? root._testDir + "/pam" : "/etc/pam.d"
-        user: root._user
+        user: root.userName
         onPamMessage: root._pamMessage()
         onCompleted: result => root._pamCompleted(result)
         onError: error => root._pamError(error)
@@ -831,14 +820,14 @@ Singleton {
     // logind: the lid and PrepareForSleep (gdbus monitor, restarted when it ends), LidClosed at start.
     Process {
         id: logindMon
-        command: [root.tool("gdbus"), "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"]
+        command: [Apps.toolPath("gdbus"), "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"]
         stdout: SplitParser { onRead: line => root._logindLine(line) }
         onRunningChanged: if (!running && root._watching) logindRestart.restart()
     }
     Timer { id: logindRestart; interval: 5000; onTriggered: logindMon.running = true }
     Run {
         id: lidGet
-        command: [root.tool("gdbus"), "call", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1",
+        command: [Apps.toolPath("gdbus"), "call", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1",
                   "--method", "org.freedesktop.DBus.Properties.Get", "org.freedesktop.login1.Manager", "LidClosed"]
         onFinished: (stdout, stderr, code) => {
             const closed = code === 0 ? S.lidFromGet(stdout) : null;
@@ -849,7 +838,7 @@ Singleton {
     Process {
         id: sleepInhibit
         running: root.sleepInhibitor && root._watching
-        command: [root.tool("systemd-inhibit"), "--what=sleep", "--mode=delay", "--who=aptus",
+        command: [Apps.toolPath("systemd-inhibit"), "--what=sleep", "--mode=delay", "--who=aptus",
                   "--why=Lock the session before sleep", "sleep", "infinity"]
     }
     Run {
@@ -877,7 +866,7 @@ Singleton {
     Connections {
         target: Hypr
         function onWindowsChanged(): void {
-            if (root.end.phase !== "idle") root._applyEnd({ kind: "windows", windows: root._endWindows() });
+            if (root.end.phase !== "idle") root._applyEnd({ kind: "windows", windows: root.openWindows() });
         }
         function onMonitorsChanged(): void { root._monitorsChanged(); }
     }

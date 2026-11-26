@@ -63,6 +63,12 @@ TestCase {
         s = P.btSections(devs, true, null)
         compare(s[2].title, "Nearby")
         compare(s[2].rows.length, 2)
+        // the delegates' ids and a row by id (wave-3 simplify: rowIn, sectionIds)
+        compare(P.sectionIds(s), ["bt:AA:BB:CC:DD:EE:01", "title:paired", "bt:AA:BB:CC:DD:EE:02", "title:nearby",
+                                  "bt:AA:BB:CC:DD:EE:03", "bt:AA:BB:CC:DD:EE:04"])
+        compare(P.rowIn(s, "bt:AA:BB:CC:DD:EE:03").address, "AA:BB:CC:DD:EE:03")
+        compare(P.rowIn(s, "bt:nothing"), null)
+        compare(P.sectionIds([]), [])
         const pairing = { address: "AA:BB:CC:DD:EE:03", phase: "starting", passkey: "", error: "" }
         s = P.btSections(devs, false, pairing)
         compare(s[2].rows.map(r => r.address), ["AA:BB:CC:DD:EE:03"], "the device being paired stays listed")

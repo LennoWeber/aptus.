@@ -55,15 +55,6 @@ DeckPage {
     }
     onActiveChanged: if (active) Power.refreshDaemon()
 
-    component SectionTitle: Label {
-        x: Tokens.padRowH
-        height: implicitHeight + Tokens.s5
-        verticalAlignment: Text.AlignBottom
-        bottomPadding: Tokens.s2
-        type: "micro"
-        ink: "meta"
-    }
-
     SectionTitle { text: "Battery"; visible: root.batteryRows.length > 0 }
     Repeater {
         model: root.batteryRows

@@ -154,6 +154,18 @@ def test_store_trims_and_restores_pinned():
     assert store.load_pins(p.state / "clip-pins.json").ids == [new_id]
 
 
+def test_store_with_a_safe_pin_lists_once_after_the_store():
+    """Wave-3 simplify: `cliphist list` runs before the store and once after it, not twice in a
+    row (nothing was re-stored in between)."""
+    p = paths_mod.get()
+    fake = FakeCliphist(p.clipboard_db)
+    store.store(offer("pinned"), SET, p, run=fake)
+    store.set_pinned(p, "1", True)
+    fake.calls.clear()
+    store.store(offer("next"), SET, p, run=fake)
+    assert [c[0] if c[0] != "-max-items" else c[2] for c in fake.calls] == ["list", "store", "list"]
+
+
 def test_store_restores_adjacent_pins_at_the_tail():
     """Re-storing one pin trims the next oldest entry: a second pin right behind it survives too
     (review of phase 7, #4)."""

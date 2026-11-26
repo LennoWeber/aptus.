@@ -27,9 +27,17 @@ Singleton {
     readonly property string sourceName: _b ? _b.sourceName : ""
     // The backend, chosen once: AudioBackend (PipeWire), or under APTUS_TEST AudioDouble (S3's
     // in-memory double without its file); both have AudioBackend.qml's interface.
-    readonly property var _b: testDouble ? double.item : backend.item
+    readonly property var _b: _switch.item
     // Under APTUS_TEST: the double instead of PipeWire (the real graph is never touched).
-    readonly property bool testDouble: Paths.test
+    readonly property bool testDouble: _switch.usesDouble
+    // The backend or the double, chosen once (backends/BackendSwitch.qml: a test never loads the
+    // real PipeWire backend).
+    readonly property BackendSwitch _switch: BackendSwitch {
+        category: "service.audio"
+        backendName: "PipeWire"
+        backend: AudioBackend {}
+        testDouble: AudioDouble {}
+    }
     // The sink and source names of the last volume / mic OSD (the next OSD after a change names
     // the new device, notch.md §8).
     property string _osdSink: ""
@@ -52,13 +60,15 @@ Singleton {
     property var deviceProfiles: ({})
 
     // The volume's maximum in percent: osd.volumeBoostMax with audio.allowBoost, else osd.volumeMax.
-    readonly property int _maxPercent: Config.get("audio.allowBoost") ? Tokens.surfaces.osd.volumeBoostMax
-                                                                     : Tokens.surfaces.osd.volumeMax
+    readonly property int maxPercent: Config.get("audio.allowBoost") ? Tokens.surfaces.osd.volumeBoostMax
+                                                                    : Tokens.surfaces.osd.volumeMax
+    // The volume step in percent (audio.step; the hardware keys, the Deck's slider and the Sound page).
+    readonly property int stepPercent: Number(Config.get("audio.step")) || 5
     // Volume step for the hardware keys: direction ±1, fine = 1 % instead of audio.step (shows the OSD).
     function stepVolume(direction: int, fine: bool): void {
         if (!ready) return;
-        const stepPct = fine ? 1 : (Config.get("audio.step") || 5);
-        const next = L.step(volume * 100, direction, stepPct, 0, _maxPercent);
+        const stepPct = fine ? 1 : stepPercent;
+        const next = L.step(volume * 100, direction, stepPct, 0, maxPercent);
         if (Math.abs(next - volume * 100) > 1e-6) setVolume(next / 100);     // above the maximum: unchanged
         _osd("volume");
     }
@@ -66,7 +76,7 @@ Singleton {
     function toggleMicMute(): void { if (!ready) return; setMicMuted(!micMuted); _osd("mic"); }
     function setVolume(v: real): void {
         if (_refused("setVolume")) return;
-        if (_b) _b.setVolume(Math.max(0, Math.min(_maxPercent / 100, v)));
+        if (_b) _b.setVolume(Math.max(0, Math.min(maxPercent / 100, v)));
     }
     function setMuted(m: bool): void {
         if (_refused("setMuted")) return;
@@ -79,21 +89,21 @@ Singleton {
     function setDefaultSink(id: int): void { if (!_refused("setDefaultSink") && _b) _b.setDefaultSink(id); }
     function setDefaultSource(id: int): void { if (!_refused("setDefaultSource") && _b) _b.setDefaultSource(id); }
     function setStreamVolume(id: int, volume: real): void {
-        if (!_refused("setStreamVolume") && _b) _b.setNodeVolume(id, Math.max(0, Math.min(_maxPercent / 100, volume)));
+        if (!_refused("setStreamVolume") && _b) _b.setNodeVolume(id, Math.max(0, Math.min(maxPercent / 100, volume)));
     }
 
     // ── S5 ──
     function setMicVolume(v: real): void { if (!_refused("setMicVolume") && _b) _b.setMicVolume(Math.max(0, Math.min(1, v))); }
     // A device's or a stream's own volume and mute (the Sound page).
     function setDeviceVolume(id: int, v: real): void {
-        if (!_refused("setDeviceVolume") && _b) _b.setNodeVolume(id, Math.max(0, Math.min(_maxPercent / 100, v)));
+        if (!_refused("setDeviceVolume") && _b) _b.setNodeVolume(id, Math.max(0, Math.min(maxPercent / 100, v)));
     }
     function setDeviceMuted(id: int, m: bool): void { if (!_refused("setDeviceMuted") && _b) _b.setNodeMuted(id, m); }
     function setStreamMuted(id: int, m: bool): void { if (!_refused("setStreamMuted") && _b) _b.setNodeMuted(id, m); }
     // Read a device's profiles (pw-dump: the fake under APTUS_TEST) into `deviceProfiles`; then
     // `done(profiles)`.
     function loadDeviceProfiles(deviceId: int, done: var): void {
-        Apps.tool("pw-dump", [], (out, err, code) => {
+        Apps.tool("pw-dump", [String(deviceId)], (out, err, code) => {   // this device only, not the whole graph
             const list = code === 0 ? SO.profilesOf(out, deviceId) : [];
             if (code === 127) Log.info("service.audio", "pw-dump is not installed");
             const p = Object.assign({}, deviceProfiles);
@@ -125,36 +135,13 @@ Singleton {
         } else {
             const dev = sinkName !== _osdSink && _osdSink !== "" ? sinkName : "";
             _osdSink = sinkName;
-            payload = L.volumeOsd(volume, muted, _maxPercent, dev);
+            payload = L.volumeOsd(volume, muted, maxPercent, dev);
         }
         SurfaceManager.post("osd", payload, 0, mon, kind);
     }
 
     // Invariant (phase 6): a test shell never writes the real PipeWire graph. Under APTUS_TEST
     // every write goes to the double, and the PipeWire backend must not exist: a write while it
-    // does is refused and logged.
-    function _refused(what: string): bool {
-        if (!Paths.test) return false;
-        if (_b && _b.isDouble === true && !backend.item) return false;
-        Log.error("service.audio", what + " refused in a test (no double, or the PipeWire backend loaded)");
-        return true;
-    }
-    // The backend appearing under APTUS_TEST is a broken invariant on its own (the LazyLoader is
-    // never active under the double), logged once when it happens.
-    Connections {
-        target: backend
-        function onItemChanged(): void { if (Paths.test && backend.item) Log.error("service.audio", "PipeWire backend loaded in a test"); }
-    }
-
-    // The PipeWire backend, never loaded under the test; the double only there.
-    LazyLoader {
-        id: backend
-        active: !root.testDouble
-        component: AudioBackend {}
-    }
-    LazyLoader {
-        id: double
-        active: root.testDouble
-        component: AudioDouble {}
-    }
+    // does is refused and logged (BackendSwitch).
+    function _refused(what: string): bool { return _switch.refused(what); }
 }

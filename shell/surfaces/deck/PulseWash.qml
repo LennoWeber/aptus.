@@ -5,6 +5,7 @@
 // Owner: S5.
 import QtQuick
 import qs.core
+import qs.components
 
 Rectangle {
     id: root
@@ -17,16 +18,14 @@ Rectangle {
 
     SequentialAnimation {
         id: pulse
-        NumberAnimation {
+        StandardAnimation {
             target: root; property: "opacity"
             to: Tokens.raw.washes ? Tokens.raw.washes.hover : 0
             duration: Tokens.surfaces.deck.sectionPulseMs / 2
-            easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard
         }
-        NumberAnimation {
+        StandardAnimation {
             target: root; property: "opacity"; to: 0
             duration: Tokens.surfaces.deck.sectionPulseMs / 2
-            easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard
         }
     }
 }

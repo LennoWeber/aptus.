@@ -25,20 +25,12 @@ Item {
     // The clock's rectangle in this item's coordinates (the Notch maps it for clockRect).
     readonly property rect clockRect: Qt.rect(row.x + clock.x, row.y + clock.y, clock.width, clock.height)
 
-    // The texts on screen, refreshed on the minute boundary (one aligned timer, 04 §8).
-    property string _time: ""
-    property string _date: ""
-    property string _longDate: ""
+    // The texts on screen, refreshed on the minute boundary (one aligned timer, 04 §8: MinuteClock).
+    readonly property MinuteClock _clock: MinuteClock {}
+    readonly property string _time: F.time(_clock.now)
+    readonly property string _date: F.dateShort(_clock.now)
+    readonly property string _longDate: NJ.longDate(_clock.now)
 
-    // Refresh the texts and arm the timer for the next minute boundary.
-    function _refresh(): void {
-        const now = new Date();
-        _time = F.time(now);
-        _date = F.dateShort(now);
-        _longDate = NJ.longDate(now);
-        minute.interval = (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 20;
-        minute.restart();
-    }
     // The right-click menu (notch.md §3): Do not disturb ▸ (1 hour, until tomorrow 08:00 as in
     // deck.md, until I turn it off; Turn off while on), Start focus ▸ (25, 50, 90 min), Open
     // calendar settings; and what its rows do.
@@ -71,9 +63,7 @@ Item {
 
     implicitWidth: row.implicitWidth
     implicitHeight: Tokens.barHeight
-    Component.onCompleted: _refresh()
 
-    Timer { id: minute; onTriggered: root._refresh() }
     Row {
         id: row
         anchors.verticalCenter: parent.verticalCenter

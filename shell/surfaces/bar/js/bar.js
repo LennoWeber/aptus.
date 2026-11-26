@@ -1,6 +1,7 @@
 .pragma library
 .import "../../../core/js/format.js" as F
 .import "../../../services/js/levels.js" as Lv
+.import "../../../core/js/util.js" as U
 // The bar's layout and status logic (surfaces/bar.md §2–§7) as pure functions.
 //
 // A status item (StatusCluster, right to left in bar.md §6 order):
@@ -191,25 +192,10 @@ function wheelSteps(carry, delta) {
     invariant(Math.abs(r.carry) < WHEEL_UNIT && (r.steps === 0 || (r.steps > 0) === (d > 0)), "wheel steps " + r.steps + ", carry " + r.carry)
     return r
 }
-// Wave-2 review: bring a ListModel of { wsId } rows to `ids` in place (the strip's pills keep
-// their delegates, so a record update reaches the existing pill: the urgent nudge, hover and
-// tooltip survive a rebuild). Rows whose id left are removed, the others moved, new ones inserted.
-// S7: `key` names the row's id role (default "wsId"; the switcher's rows use "address").
-function syncIds(model, ids, key) {
-    invariant(model && Array.isArray(ids), "syncIds without a model or ids")
-    var role = key || "wsId"
-    for (var i = model.count - 1; i >= 0; i--) if (ids.indexOf(model.get(i)[role]) < 0) model.remove(i, 1)
-    for (var j = 0; j < ids.length; j++) {
-        var at = -1
-        for (var k = j; k < model.count && at < 0; k++) if (model.get(k)[role] === ids[j]) at = k
-        var row = {}
-        row[role] = ids[j]
-        if (at < 0) model.insert(j, row)
-        else if (at !== j) model.move(at, j, 1)
-    }
-    if (model.count > ids.length) model.remove(ids.length, model.count - ids.length)
-    invariant(model.count === ids.length, "synced " + model.count + " rows for " + ids.length + " ids")
-}
+// A ListModel of { wsId } rows brought to `ids` in place (core/js/util.js syncIds; the strip's pills
+// keep their delegates). `key` names the row's id role (default "wsId"; the switcher's rows use
+// "address"); new code uses components/IdModel.qml.
+function syncIds(model, ids, key) { U.syncIds(model, ids, key || "wsId") }
 // The title's width (bar.md §2, §9): what is left between the zones, at most titleMaxWidth (240
 // on a narrow monitor), 0 (hidden) below titleMinWidth. tokens: Tokens.surfaces.bar.
 function titleWidth(available, narrow, tokens) {

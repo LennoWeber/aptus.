@@ -44,4 +44,7 @@ NotchSpring 1.0 NotchSpring.qml
 Nudge 1.0 Nudge.qml
 WindowCapture 1.0 WindowCapture.qml
 FirstFrameLog 1.0 FirstFrameLog.qml
+Shake 1.0 Shake.qml
+MinuteClock 1.0 MinuteClock.qml
+IdModel 1.0 IdModel.qml
 singleton ComponentShared 1.0 ComponentShared.qml

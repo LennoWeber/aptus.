@@ -1,4 +1,5 @@
 .pragma library
+.import "../../core/js/util.js" as U
 // The Network service's records and its nmcli side (surfaces/deck.md §8, §10, §11; probe P-13):
 // Wi-Fi records from Quickshell.Networking's objects (or the test double's plain ones), security
 // classes, connection failures, and the nmcli arguments and parsers for what the module lacks
@@ -66,7 +67,7 @@ function wifiRecord(network, enums) {
         security: securityOf(network.security, enums),
         known: network.known === true,
         connected: network.connected === true,
-        state: STATE_OF[enumName(enums.state, network.state)] || "disconnected"
+        state: STATE_OF[U.enumName(enums.state, network.state)] || "disconnected"
     }
 }
 // The records of a device's networks: one per SSID (connected, else strongest), hidden SSIDs ("")
@@ -89,27 +90,21 @@ function records(networks, enums) {
     out.sort(function (a, b) { return b.strength - a.strength || (a.ssid < b.ssid ? -1 : a.ssid > b.ssid ? 1 : 0) })
     return out
 }
-// The name in an enum map of a value ("" when not found).
-function enumName(map, value) {
-    if (!map) return ""
-    for (var k in map) if (map[k] === value) return k
-    return ""
-}
 // Security of a WifiSecurityType value; its class.
-function securityOf(value, enums) { return SECURITY_OF[enumName(enums.security, value)] || "unknown" }
+function securityOf(value, enums) { return SECURITY_OF[U.enumName(enums.security, value)] || "unknown" }
 function securityClass(security) {
     invariant(own(SECURITY_CLASS, security), "unknown security " + security)
     return SECURITY_CLASS[security]
 }
 // The failure reason of a ConnectionFailReason value; its text.
-function reasonOf(value, enums) { return REASON_OF[enumName(enums.reason, value)] || "unknown" }
+function reasonOf(value, enums) { return REASON_OF[U.enumName(enums.reason, value)] || "unknown" }
 function failureText(reason) {
     invariant(own(FAILURE_TEXT, reason), "unknown failure reason " + reason)
     return FAILURE_TEXT[reason]
 }
 // "full" | "limited" | "portal" | "none" | "unknown" of a NetworkConnectivity value.
 function connectivityOf(value, enums) {
-    var name = enumName(enums.connectivity, value)
+    var name = U.enumName(enums.connectivity, value)
     return name === "" ? "unknown" : name.toLowerCase()
 }
 // The UTF-8 length of a text (an SSID is at most 32 bytes).

@@ -231,21 +231,18 @@ Scope {
 
     IpcHandler {
         target: "session"
-        // Answers "error: …" whenever the shell cannot lock right now (before S6, or Session fails),
-        // so `aptus msg session lock || hyprlock …` falls back (phase-1 decision 9).
+        // Answers "error: …" whenever the shell cannot lock right now (Session fails), so
+        // `aptus msg session lock || hyprlock …` falls back (phase-1 decision 9).
         function lock(): string {
-            if (!Session.canLock) return "error: no lock screen yet";
             try { Session.lock(); } catch (e) { return "error: " + e; }
             return "ok";
         }
         function logout(): string { Session.logout(); return "ok"; }
         function reboot(): string {
-            if (!Session.canPower) return root.notYet("reboot");
             Session.reboot();
             return "ok";
         }
         function poweroff(): string {
-            if (!Session.canPower) return root.notYet("poweroff");
             Session.poweroff();
             return "ok";
         }

@@ -1,4 +1,5 @@
 .pragma library
+.import "../../core/js/util.js" as U
 // The session of surfaces/session.md as pure functions: the lock's phases (M-25 and the
 // fallbacks of §1), the idle timers (§2), logind's lid and sleep lines (§3), the session sheet's
 // keys and countdown (§4), the graceful end (§5) and the PAM lines under the pill. Session.qml
@@ -451,7 +452,7 @@ function uptimeText(seconds) {
 }
 // "Up 3 h 12 min · 7 windows open" (the window part "1 window open", left out at 0).
 function sheetLine(uptime, windows) {
-    invariant(typeof uptime === "string" && isInt(windows) && windows >= 0, "sheet line from " + uptime + ", " + windows)
+    invariant(typeof uptime === "string" && U.isInt(windows) && windows >= 0, "sheet line from " + uptime + ", " + windows)
     if (windows === 0) return uptime
     return uptime + " · " + windows + (windows === 1 ? " window open" : " windows open")
 }
@@ -551,7 +552,7 @@ function sameAddresses(a, b) {
 }
 // "Closing 7 windows…" ("Closing 1 window…").
 function closingText(count) {
-    invariant(isInt(count) && count >= 1, "closing " + count + " windows")
+    invariant(U.isInt(count) && count >= 1, "closing " + count + " windows")
     return "Closing " + count + (count === 1 ? " window…" : " windows…")
 }
 // "Zen and 1 other window are still open" ("Zen is still open"; "Zen and 2 other windows are still
@@ -575,7 +576,6 @@ function copyEnd(s) {
 
 function invariant(cond, message) { if (!cond) throw new Error("session invariant: " + message) }
 function isBool(b) { return typeof b === "boolean" }
-function isInt(n) { return typeof n === "number" && isFinite(n) && Math.floor(n) === n }
 function isUnit(x) { return typeof x === "number" && isFinite(x) && x >= 0 && x <= 1 }
 
 function checkPhase(phase) { invariant(LOCK_PHASES.indexOf(phase) >= 0, "unknown lock phase " + phase) }
@@ -588,7 +588,7 @@ function checkLockState(s) {
               "lock state flags are not booleans")
     invariant(s.phase === "unlocking" || (!s.contentGone && !s.veilReady), s.phase + " with unlock reports")
     invariant(s.phase === "veil" || s.veilFade, s.phase + " without the veil's fade")
-    invariant(isInt(s.fallbackTries) && s.fallbackTries >= 0 && s.fallbackTries <= FALLBACK_TRIES,
+    invariant(U.isInt(s.fallbackTries) && s.fallbackTries >= 0 && s.fallbackTries <= FALLBACK_TRIES,
               "fallbackTries " + s.fallbackTries)
     invariant((s.phase === "fallback") === (s.fallbackTries > 0), s.phase + " with " + s.fallbackTries + " hyprlock starts")
     invariant(s.phase !== "unlocked" || !s.instant, "unlocked but instant")
@@ -600,7 +600,7 @@ function checkLockEvent(e) {
     invariant(e && typeof e === "object" && LOCK_EVENTS.indexOf(e.kind) >= 0, "unknown lock event " + (e && e.kind))
     if (e.kind === "request") invariant(e.instant === undefined || isBool(e.instant), "request with instant " + e.instant)
     if (e.kind === "fallbackExit") {
-        invariant(isInt(e.code), "fallbackExit without a code")
+        invariant(U.isInt(e.code), "fallbackExit without a code")
         invariant(e.held === undefined || isBool(e.held), "fallbackExit with held " + e.held)
     }
 }
@@ -615,7 +615,7 @@ function checkEffects(effects, kinds) {
         if (f.kind === "fallback") invariant(f.delayed === undefined || isBool(f.delayed), "fallback with delayed " + f.delayed)
         if (f.kind === "closeWindow" || f.kind === "killWindow" || f.kind === "focus")
             invariant(typeof f.address === "string" && f.address !== "", f.kind + " without an address")
-        if (f.kind === "progress") invariant(isInt(f.count) && f.count >= 1, "progress for " + f.count)
+        if (f.kind === "progress") invariant(U.isInt(f.count) && f.count >= 1, "progress for " + f.count)
         if (f.kind === "card") { checkWindows(f.remaining); invariant(f.remaining.length > 0, "card for nothing") }
         if (f.kind === "act" || f.kind === "failed") invariant(END_ACTIONS.indexOf(f.action) >= 0, f.kind + " " + f.action)
     }
@@ -661,7 +661,7 @@ function checkTiles(list) {
 // A sheet state: the selection inside the tiles; armed is "" or a risk tile's action, and the
 // selection is on the armed tile (Enter acts on it, the focus ring shows it).
 function checkSheetState(s, list) {
-    invariant(s && isInt(s.selected) && s.selected >= 0 && s.selected < list.length, "selection outside the tiles")
+    invariant(s && U.isInt(s.selected) && s.selected >= 0 && s.selected < list.length, "selection outside the tiles")
     invariant(typeof s.armed === "string", "armed is not a string")
     if (s.armed !== "") {
         var t = list[s.selected]
@@ -672,7 +672,7 @@ function checkSheetInput(input, list) {
     invariant(input && (input.kind === "key" || input.kind === "click" || input.kind === "elapsed"),
               "unknown sheet input " + (input && input.kind))
     if (input.kind === "key") invariant(typeof input.key === "string" && input.key !== "", "key without a name")
-    if (input.kind === "click") invariant(isInt(input.index) && input.index >= 0 && input.index < list.length,
+    if (input.kind === "click") invariant(U.isInt(input.index) && input.index >= 0 && input.index < list.length,
                                           "click outside the tiles")
 }
 

@@ -16,6 +16,9 @@ Item {
     Component { id: modeComp; NotchMode {} }
     Component { id: slotComp; DrawerSlot { drawer: Component { Drawer { bulge.width: 120; function back(): bool { return true; } } } } }
     Component { id: nudgeComp; Nudge {} }
+    Component { id: idModelComp; IdModel {} }
+    Component { id: shakeComp; Shake {} }
+    Component { id: minuteComp; MinuteClock {} }
 
     Label { id: label; text: "Hello"; type: "title" }
     Glyph { id: glyph; name: "wifi"; on: true }
@@ -433,6 +436,43 @@ Item {
             n.fire();
             verify(n._last > at, "with minInterval 0 every fire runs");
             n.destroy();
+        }
+        function test_shake() {
+            // session.md §1: one shake out and back to 0 over lock.shakeMs
+            const s = shakeComp.createObject(top);
+            compare(s.offset, 0);
+            s.fire();
+            tryVerify(() => Math.abs(s.offset) > 0.5, 1000, "it moves");
+            tryCompare(s, "_t", 1, 2000, "and runs to its end");
+            verify(Math.abs(s.offset) < 1e-9, "at rest again");
+            s.destroy();
+        }
+        function test_minute_clock() {
+            // 04 §8: set when created, the timer armed for just after the next minute boundary
+            const before = Date.now();
+            const c = minuteComp.createObject(top);
+            verify(c.now.getTime() >= before - 1 && c.now.getTime() <= Date.now());
+            verify(c._timer.running);
+            const due = c.now.getTime() + c._timer.interval;
+            compare(new Date(due).getSeconds(), 0, "due on a minute boundary");
+            verify(new Date(due).getMilliseconds() >= 20 && new Date(due).getMilliseconds() < 40);
+            c.destroy();
+        }
+        function test_id_model() {
+            // wave-3 simplify: the rows follow the ids in order; a row that stays keeps its place
+            const m = idModelComp.createObject(top, { ids: ["a", "b"] });
+            compare(m.count, 2, "synced once complete");
+            compare(m.get(1).rid, "b");
+            m.ids = ["c", "b"];
+            compare(m.count, 2);
+            compare(m.get(0).rid, "c");
+            compare(m.get(1).rid, "b");
+            m.ids = [];
+            compare(m.count, 0);
+            m.destroy();
+            const k = idModelComp.createObject(top, { role: "address", ids: ["0xa"] });
+            compare(k.get(0).address, "0xa", "the role names the id");
+            k.destroy();
         }
         function test_drawer_slot() {
             // 04 §8: the drawer loads on open, stays through its exit fade, then unloads

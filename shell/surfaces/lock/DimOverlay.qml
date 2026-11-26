@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.core
+import qs.components
 
 PanelWindow {
     id: root
@@ -34,10 +35,8 @@ PanelWindow {
         color: Qt.alpha(Tokens.shadow, root._lockTokens.idleExternalDimAlpha || 0)
         opacity: root.shown ? 1 : 0
         Behavior on opacity {
-            NumberAnimation {
+            StandardAnimation {
                 duration: (root.shown ? root._lockTokens.idleDimMs : root._lockTokens.idleRestoreMs) || 0
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.standard
             }
         }
     }

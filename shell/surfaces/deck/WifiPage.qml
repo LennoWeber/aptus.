@@ -11,7 +11,6 @@ import qs.components
 import qs.services
 import "js/pages.js" as P
 import "js/qr.js" as Q
-import "../bar/js/bar.js" as BarJs
 
 DeckPage {
     id: root
@@ -39,7 +38,9 @@ DeckPage {
     property string sharePayload: ""
     // Row ids in the list model (section titles "title:<id>", rows, VPN rows), stable across list
     // changes (delegates keep their state: a typed password, a drag).
-    readonly property ListModel rowModel: ListModel {}
+    readonly property IdModel rowModel: IdModel {
+        ids: P.sectionIds(root.sections).concat(root.vpnRows.length > 0 ? ["title:vpn"] : [], root.vpnRows.map(v => v.id))
+    }
 
     function pageKey(event: var): bool {
         if (event.key === Qt.Key_Escape) {
@@ -111,40 +112,19 @@ DeckPage {
         if (on) Network.connectVpn(name);
         else Network.disconnectVpn(name);
     }
-    function _row(id: string): var {
-        for (const s of sections) {
-            const r = s.rows.find(x => x.id === id);
-            if (r) return r;
-        }
-        return null;
-    }
-    function _ids(): var {
-        const ids = [];
-        for (const s of sections) {
-            if (s.title !== "") ids.push("title:" + s.id);
-            for (const r of s.rows) ids.push(r.id);
-        }
-        if (vpnRows.length > 0) ids.push("title:vpn");
-        for (const v of vpnRows) ids.push(v.id);
-        return ids;
-    }
+    function _row(id: string): var { return P.rowIn(sections, id); }
     function _title(id: string): string {
         if (id === "title:vpn") return "VPN";
         const s = sections.find(x => "title:" + x.id === id);
         return s ? s.title : "";
     }
 
-    onSectionsChanged: {
-        BarJs.syncIds(rowModel, _ids(), "rid");
-        if (expanded && !_row(expanded.id)) _collapse();
-    }
-    onVpnRowsChanged: BarJs.syncIds(rowModel, _ids(), "rid")
+    onSectionsChanged: if (expanded && !_row(expanded.id)) _collapse()
     onActiveChanged: {
         Network.setScanning(monitorName, active);
         if (active) Network.refreshVpns();
     }
     onSwitchToggled: on => Network.setWifiEnabled(on)
-    Component.onCompleted: BarJs.syncIds(rowModel, _ids(), "rid")
     Component.onDestruction: Network.setScanning(monitorName, false)
     // A password or hidden network that connected collapses (the row is the current one now).
     Connections {
@@ -178,15 +158,10 @@ DeckPage {
             objectName: "row:" + rid
             width: parent ? parent.width : 0
             height: isTitle ? titleLabel.height : isVpn ? vpnRow.height : network.implicitHeight
-            Label {
+            SectionTitle {
                 id: titleLabel
                 visible: entry.isTitle
-                x: Tokens.padRowH
                 height: visible ? implicitHeight + Tokens.s5 : 0
-                verticalAlignment: Text.AlignBottom
-                bottomPadding: Tokens.s2
-                type: "micro"
-                ink: "meta"
                 text: root._title(entry.rid)
             }
             ListRow {
