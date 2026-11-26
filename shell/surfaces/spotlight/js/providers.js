@@ -449,7 +449,7 @@ function fileRows(files, query, ctx, seq) {
                               preview: { kind: kind, path: f.path },
                               enter: act("open", "Open", f.path), shift: act("show-in-folder", "Show in folder", f.path),
                               ctrl: f.isDir ? null : act("menu", "Open with", null),
-                              keys: { "ctrl+c": act("copy-text", "Copy path", f.path) }, frecency: true, data: f }),
+                              keys: { "ctrl+c": act("copy", "Copy path", f.path) }, frecency: true, data: f }),
                         m || { score: 1 - i / 10000 }, false, query, ctx))
     }
     return out
@@ -580,7 +580,7 @@ function menuFor(r, ctx) {
         var fo = [mrow("open:" + f.path, "Open", "open_in_new", "Enter")]
         if (!f.isDir) fo.push(mrow("open-with", "Open with", "apps", "Ctrl+Enter", withApps.length ? { submenu: withApps } : { enabled: false }))
         fo.push(mrow("show-in-folder:" + f.path, "Show in folder", "folder", "Shift+Enter"),
-                mrow("copy-text:" + f.path, "Copy path", "content_copy", "Ctrl+C"), mrow("copy-file:" + f.path, "Copy file", "file_copy"),
+                mrow("copy:" + f.path, "Copy path", "content_copy", "Ctrl+C"), mrow("copy-file:" + f.path, "Copy file", "file_copy"),
                 mrow("open-terminal:" + (f.isDir ? f.path : f.path.replace(/\/[^\/]*$/, "") || "/"), "Open in terminal", "terminal"),
                 sep, mrow("trash:" + f.path, "Move to trash", "delete", "", { risk: true, confirm: "Move to the trash?" }))
         return fo

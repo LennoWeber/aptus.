@@ -49,7 +49,7 @@ NotchMode {
     property string confirmId: ""
     property real confirmAt: 0
     // The result set contains a previewable row (the bulge is 920 wide, M-11; §7).
-    property bool previewable: false
+    readonly property bool previewable: rows.some(r => !!r.preview)
     // Quick Look: the preview enlarged into the 900 × 600 bulge (§7).
     property bool quickLook: false
     // Tab moved the keys into the preview (05 §5 "next section or column": colour and calculator
@@ -82,7 +82,11 @@ NotchMode {
     // list builds its delegates; keystroke → frame includes those).
     property real _frameFor: 0
     property real _rowsAt: 0
-    readonly property var _selectedRow: empty ? emptyView.rowAt(selected) : (selected >= 0 && selected < rows.length ? rows[selected] : null)
+    readonly property var _selectedRow: _rowAt(selected)
+    // The scope's record (js/query.js scopeById), null in the everything scope.
+    readonly property var _scopeInfo: scope !== "" ? Q.scopeById(scope) : null
+    // Ctrl+<key> → a row's extra key (Row.keys).
+    readonly property var _ctrlKeys: ({ [Qt.Key_C]: "ctrl+c", [Qt.Key_Delete]: "ctrl+delete", [Qt.Key_S]: "ctrl+s" })
     readonly property bool _previewOn: previewable && Config.get("spotlight.preview") !== false
     readonly property real _contentW: bulgeWidth - _t.padding * 2
 
@@ -173,12 +177,8 @@ NotchMode {
         } else if (k === Qt.Key_Space && plain && (quickLook || (selectionMoved && row && row.preview && !empty))) {
             quickLook = !quickLook;
             _publish();
-        } else if (ctrl && k === Qt.Key_C && row && row.keys && row.keys["ctrl+c"] && field.selectedText === "") {
-            _perform(row.keys["ctrl+c"], row);
-        } else if (ctrl && k === Qt.Key_Delete && row && row.keys && row.keys["ctrl+delete"]) {
-            _perform(row.keys["ctrl+delete"], row);
-        } else if (ctrl && k === Qt.Key_S && row && row.keys && row.keys["ctrl+s"]) {
-            _perform(row.keys["ctrl+s"], row);
+        } else if (ctrl && row && row.keys && row.keys[_ctrlKeys[k]] && (k !== Qt.Key_C || field.selectedText === "")) {
+            _perform(row.keys[_ctrlKeys[k]], row);
         } else if (k === Qt.Key_Delete && plain && scope === "clipboard" && row && row.keys && row.keys["ctrl+delete"]
                    && field.cursorAtEnd) {
             _perform(row.keys["ctrl+delete"], row);
@@ -223,7 +223,7 @@ NotchMode {
     }
     // Run a row's action for these modifiers (Enter, Shift, Ctrl, Alt), through Execute.
     function activate(index: int, modifiers: int): void {
-        const row = empty ? emptyView.rowAt(index) : (index >= 0 && index < rows.length ? rows[index] : null);
+        const row = _rowAt(index);
         if (!row || row.selectable === false || !row.enter) return;
         if (index !== selected) selected = index;
         // Shift/Ctrl skip the confirm only for the row's other action; without one they are Enter
@@ -244,7 +244,7 @@ NotchMode {
     // The action menu of a row (Ctrl+K, right click), anchored at the row's right edge or (x, y)
     // (window coordinates; -1 for the row's edge).
     function openActions(index: int, x: real, y: real): void {
-        const row = empty ? emptyView.rowAt(index) : (index >= 0 && index < rows.length ? rows[index] : null);
+        const row = _rowAt(index);
         if (!row || row.selectable === false || row.provider === "none") return;
         const show = () => {
             const model = P.menuFor(row, _ctx);
@@ -312,7 +312,6 @@ NotchMode {
             pinned = v.pinned;
             recent = v.recent;
             rows = [];
-            previewable = false;
             selected = emptyView.count > 0 ? (recent.length > 0 ? pinned.length : 0) : -1;
             _publish();
             return;
@@ -327,7 +326,6 @@ NotchMode {
         }
         _rowsAt = Date.now();
         rows = list;
-        previewable = list.some(r => !!r.preview);
         selected = _firstSelectable(list);
         _publish();
     }
@@ -347,7 +345,6 @@ NotchMode {
                 let list = rows;
                 for (const p of providers) list = R.mergeSlow(list, p, byProvider[p], "", false, false, _t.maxResults).rows;
                 rows = list.filter(r => r.provider !== "none");
-                previewable = rows.some(r => !!r.preview);
             }
             const i = id !== "" ? rows.findIndex(r => r.id === id) : -1;
             selected = i >= 0 ? i : _firstSelectable(rows);
@@ -372,7 +369,6 @@ NotchMode {
                               selectionMoved && !cleared, late, _t.maxResults);
         const list = m.rows;
         rows = list;
-        previewable = list.some(r => !!r.preview);
         const keep = m.selected >= 0 ? list.findIndex(r => r.id === selId) : -1;
         selected = keep >= 0 ? keep : _firstSelectable(list);
         _publish();
@@ -419,6 +415,11 @@ NotchMode {
         const row = _selectedRow;
         if (timedOut && (!row || row.provider === "none" || row.provider === "web")) return;
         activate(selected, m);
+    }
+    // The row (or tile / recent row in the empty view) at an index, null outside.
+    function _rowAt(index: int): var {
+        if (empty) return emptyView.rowAt(index);
+        return index >= 0 && index < rows.length ? rows[index] : null;
     }
     function _firstSelectable(list: var): int {
         for (let i = 0; i < list.length; i++) if (list[i].selectable !== false) return i;
@@ -582,9 +583,9 @@ NotchMode {
             width: parent.width
             scope: root.scope
             typed: root.typed
-            chipLabel: root.scope !== "" ? Q.scopeById(root.scope).label : ""
-            chipGlyph: root.scope !== "" ? Q.scopeById(root.scope).glyph : ""
-            placeholder: root.scope !== "" ? Q.scopeById(root.scope).placeholder : Q.PLACEHOLDER
+            chipLabel: root._scopeInfo ? root._scopeInfo.label : ""
+            chipGlyph: root._scopeInfo ? root._scopeInfo.glyph : ""
+            placeholder: root._scopeInfo ? root._scopeInfo.placeholder : Q.PLACEHOLDER
             onEdited: text => root.edit(text)
             onKeyPressed: event => root.handleKey(event)
         }

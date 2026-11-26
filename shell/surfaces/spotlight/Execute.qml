@@ -76,7 +76,6 @@ QtObject {
             Config.set(a, !Config.get(a));
             return _keep;
         case "copy": Clipboard.copyText(String(a), null); return _close;
-        case "copy-text": Clipboard.copyText(String(a), null); return _close;
         case "paste": Clipboard.pasteText(String(a), previousWindow); return _close;
         case "type": Clipboard.typeText(String(a), previousWindow); return _close;
         case "clip-copy": Clipboard.copy(a, null); return _close;
