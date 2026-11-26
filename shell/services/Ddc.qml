@@ -24,27 +24,16 @@ Singleton {
     property var _pending: null
     property bool _writing: false
 
-    // The monitor set the last detection ran for ("" before the first one).
-    property string _detectedFor: ""
-    readonly property string _monitorSet: Hypr.monitors.map(m => m.name).sort().join(",")
-
-    // Find the displays and read their brightness (the Display page opens). ddcutil detect is slow:
-    // it runs once, and again only when the monitors changed; otherwise the known buses are re-read.
+    // Find the displays and read their brightness (the Display page opens).
     function detect(): void {
         if (detecting) return;
-        if (_detectedFor !== "" && _detectedFor === _monitorSet) {
-            for (const d of displays) _read(d.bus);
-            return;
-        }
         detecting = true;
-        const forSet = _monitorSet;
         Apps.tool("ddcutil", D.detectArgs(), (out, err, code) => {
             if (code === 127) Log.info("service.ddc", "ddcutil is not installed");
             const found = code === 0 ? D.parseDetect(out) : [];
             found.sort((a, b) => a.connector < b.connector ? -1 : 1);
             displays = found;
             detecting = false;
-            if (code === 0 || code === 127) _detectedFor = forSet;
             for (const d of found) _read(d.bus);
         });
     }
