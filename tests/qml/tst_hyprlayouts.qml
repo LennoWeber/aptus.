@@ -96,9 +96,9 @@ TestCase {
 
     function test_devices_give_each_keyboards_layout() {
         compare(H.layoutsFromDevices(devices), { layouts: { "at-translated-set-2-keyboard": "English (US)", "usb-keyboard": "German" },
-                                                 main: "English (US)" });
-        compare(H.layoutsFromDevices("not json"), { layouts: {}, main: "" });
-        compare(H.layoutsFromDevices('{"keyboards": [{"name": 3}]}'), { layouts: {}, main: "" });
+                                                 main: "English (US)", capsLock: false });
+        compare(H.layoutsFromDevices("not json"), { layouts: {}, main: "", capsLock: false });
+        compare(H.layoutsFromDevices('{"keyboards": [{"name": 3}]}'), { layouts: {}, main: "", capsLock: false });
     }
 
     function test_the_first_switch_after_a_start_shows_the_osd() {

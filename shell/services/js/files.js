@@ -1,4 +1,6 @@
 .pragma library
+.import "../../core/js/config.js" as Cfg
+.import "../../core/js/format.js" as Fmt
 // Recent files and file search of surfaces/spotlight.md §5 Files and §9. Pure: Files.qml reads
 // the files and runs the programs; these parse, filter and build argument lists.
 //
@@ -77,8 +79,7 @@ function fileRecord(path, home, isDir, source, visited) {
 }
 // "~/Code/…/design" for a directory (home shortened, middle elided past four components).
 function shortDir(dir, home) {
-    var d = String(dir)
-    if (home && (d === home || d.indexOf(home + "/") === 0)) d = "~" + d.substring(home.length)
+    var d = Fmt.tildePath(String(dir), home)
     var parts = d.split("/")
     var lead = parts[0] === "" ? 1 : 0                      // an absolute path starts with ""
     if (parts.length - lead > 4) return parts.slice(0, lead + 2).join("/") + "/…/" + parts[parts.length - 1]
@@ -90,7 +91,7 @@ function expandRoots(roots, home) {
     var list = []
     for (var i = 0; i < roots.length; i++) {
         var r = String(roots[i] || "").trim()
-        if (r === "~" || r.indexOf("~/") === 0) r = home + r.substring(1)
+        r = Cfg.expand(r, home)
         if (r.charAt(0) !== "/") continue
         r = r.length > 1 ? r.replace(/\/+$/, "") : r
         if (list.indexOf(r) < 0) list.push(r)
@@ -114,7 +115,7 @@ function excluded(path, excludes, home) {
         var e = String(excludes[i] || "").trim()
         if (e === "") continue
         if (e.indexOf("/") >= 0) {
-            if (e === "~" || e.indexOf("~/") === 0) e = home + e.substring(1)
+            e = Cfg.expand(e, home)
             e = e.replace(/\/+$/, "")
             if (e !== "" && (path === e || path.indexOf(e + "/") === 0)) return true
         } else {
