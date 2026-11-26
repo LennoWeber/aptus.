@@ -658,8 +658,7 @@ NotchMode {
         SpotlightState.keyToFrameMaxMs = -1;
         SpotlightState.pointerX = -1;
         field.focusField();
-        previousWindow = SurfaceManager.previousWindow !== "" ? SurfaceManager.previousWindow
-                         : (Hypr.activeWindow ? Hypr.activeWindow.address : "");
+        previousWindow = SurfaceManager.previousWindow !== "" ? SurfaceManager.previousWindow : Hypr.focusedAddress();
         _ctx = _context();
         Calc.start();
         if (Clipboard.stale || !Clipboard.loaded) Clipboard.refresh();

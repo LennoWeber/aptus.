@@ -271,6 +271,10 @@ Singleton {
         if (_focusOrder.indexOf(a) >= 0) _focusOrder = _focusOrder.filter(x => x !== a);
         if (_closing[a] !== undefined) Qt.callLater(_sweepClosing);
     }
+    // The focused window's address: the active one, else the most recently focused ("" if none).
+    function focusedAddress(): string {
+        return activeWindow ? activeWindow.address : (_focusOrder[0] || "");
+    }
     // Mark a window as closing (captureSource; "" = the active window).
     function _markClosing(address: string): void {
         const a = H.address(address || (activeWindow ? activeWindow.address : ""));
@@ -316,7 +320,7 @@ Singleton {
         const d = H.layoutsFromDevices(text);
         _layouts = Object.assign({}, d.layouts, _layouts);
         if (layout === "") layout = d.main;
-        try { capsLock = !!((JSON.parse(text).keyboards || []).find(k => k && k.main) || {}).capsLock; } catch (e) {}
+        capsLock = d.capsLock;
     }
     // Rebuild `windows` from the toplevels (after a toplevel refresh only).
     // E6: the lists are assigned only when they differ, so a refresh that changed nothing

@@ -230,8 +230,7 @@ QtObject {
     }
     // A directory setting with `~` expanded.
     function _dir(key: string): string {
-        const d = String(Config.get(key) || "~");
-        return d === "~" || d.indexOf("~/") === 0 ? Paths.home + d.substring(1) : d;
+        return Paths.expand(String(Config.get(key) || "~"));
     }
     // Add / remove a desktop id in spotlight.pinned (normalised without ".desktop").
     function _setPinned(id: string, on: bool): void {
