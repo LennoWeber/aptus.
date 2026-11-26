@@ -34,7 +34,16 @@ Singleton {
     property real _dimFrom: -1
     // The backlight while the dim and the restore run (animated; written through Brightness).
     property real _level: 0
-    on_LevelChanged: if (dimAnim.running || restoreAnim.running) Brightness.set(_level)
+    // Only a changed raw step is written: the animation runs every frame, brightnessctl only needs
+    // the whole-number steps.
+    on_LevelChanged: {
+        if (!dimAnim.running && !restoreAnim.running) return;
+        const step = Math.round(_level * Brightness.max);
+        if (step === _lastStep) return;
+        _lastStep = step;
+        Brightness.set(_level);
+    }
+    property int _lastStep: -1
 
     // Keep awake (Deck tile, Spotlight Caffeine).
     function setKeepAwake(on: bool): void {
@@ -88,6 +97,7 @@ Singleton {
         restoreAnim.stop();
         _dimFrom = Brightness.brightness;
         _level = _dimFrom;
+        _lastStep = -1;
         dimAnim.to = S.dimTarget(_dimFrom, root._lockTokens.idleDimFraction, Tokens.surfaces.osd.brightnessMin / 100);
         dimAnim.restart();
     }
@@ -96,6 +106,7 @@ Singleton {
         dimmed = false;
         dimAnim.stop();
         if (_dimFrom < 0 || !Brightness.hasBacklight) return;
+        _lastStep = -1;
         restoreAnim.to = _dimFrom;
         _dimFrom = -1;
         restoreAnim.restart();

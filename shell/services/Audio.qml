@@ -103,7 +103,7 @@ Singleton {
     // Read a device's profiles (pw-dump: the fake under APTUS_TEST) into `deviceProfiles`; then
     // `done(profiles)`.
     function loadDeviceProfiles(deviceId: int, done: var): void {
-        Apps.tool("pw-dump", [], (out, err, code) => {
+        Apps.tool("pw-dump", [String(deviceId)], (out, err, code) => {   // this device only, not the whole graph
             const list = code === 0 ? SO.profilesOf(out, deviceId) : [];
             if (code === 127) Log.info("service.audio", "pw-dump is not installed");
             const p = Object.assign({}, deviceProfiles);
