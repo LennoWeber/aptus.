@@ -234,12 +234,13 @@ def store(offer: Offer, settings: Settings, paths: Paths,
                     saved[pin] = run("decode", pin)
         run("-max-items", str(settings.max_items), "store", data=offer.data)
         if pins.ids:
-            newest = _list_ids(run)[0]
+            ids = _list_ids(run)                # the list now: listed again after each store only
+            newest = ids[0]
             remap: dict[str, str] = {}
             done: set[str] = set()
             first = True
             while True:                         # again after each round: a re-store trims too
-                after = set(_list_ids(run))
+                after = set(ids)
                 gone = [p for p in pins.ids if p not in done and remap.get(p, p) not in after]
                 if not gone:
                     break
@@ -247,7 +248,8 @@ def store(offer: Offer, settings: Settings, paths: Paths,
                     done.add(pin)
                     if pin in saved:
                         run("-max-items", str(settings.max_items), "store", data=saved[pin])
-                        remap[pin] = _list_ids(run)[0]
+                        ids = _list_ids(run)
+                        remap[pin] = ids[0]
                     elif first and pin in before:
                         # not at risk, so cliphist removed it as a duplicate of the new entry
                         remap[pin] = newest
