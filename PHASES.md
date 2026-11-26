@@ -16,7 +16,7 @@ The work log for aptus v2, from stage S0 on. The v1 log is in the `v1-final` tag
 | 0 | S0 probes | P-01, P-03, P-11, P-23 pass; P-14 half; the rest run with their stage |
 | 1 | S1 Foundation | done: phases 1–7, wave-1 review, simplify |
 | 2 | S2 Isolation ‖ S3 Bar and notch | done: phases 1–7 each, wave-2 review, security reviews, simplify; Lenno's isolation round trip pending |
-| 3 | S4 Spotlight ‖ S5 Deck ‖ S6 Session ‖ S7 Windows | S4 and S7 done: phases 1–7 each, wave-3 review fixed (part 1); S5 and S6 running |
+| 3 | S4 Spotlight ‖ S5 Deck ‖ S6 Session ‖ S7 Windows | done: phases 1–7 each, wave-3 review, security review, simplify (call-site follow-ups open) |
 | 4 | S8 Time and attention ‖ S9 Capture ‖ S10 Settings and gallery | — |
 | 5 | S11 Finish, acceptance | — |
 
@@ -4883,3 +4883,24 @@ Fixes in `c6668e5` (and the tokens in `c935d76`).
 | 29 | phase-7 deviations unreported | taken: listed in the phase-7 log above |
 | 30 | two shared commits touch more than their titles | noted: the extra files belong to the same change (spec, goldens, screenshots); listed in the final report |
 | 31 | holding back `2da8918` breaks `test_s6_end` | rejected: the test accepts both (it checks the order only when `aptus-session` was called) |
+
+## Wave 3, part 2 · merge, review, simplify (main session, 2026-11-19 – 2026-11-26)
+
+- **Merge:** S5 `adc910f`, S6 `878047d`; the isolation commits (S5 `session.py`, S6 `2da8918`,
+  `7e5c9f4`) held back by `7d1a498` / `64804cf` until Lenno's S2 round trip passes.
+- **Review:** `/code-review high cfcc597..HEAD` fixed in `ab1299f`; `security-review` (lock, PAM,
+  polkit, Deck secrets): no finding ≥ 8; hardening `109883b` (a pairing is trusted only once BlueZ
+  reports it paired, with a spoofing test).
+- **Simplify** (4 reviewers, ~50 findings, two fixers; reports `simplify-a.md`, `simplify-b.md`):
+  A = Spotlight, Overview, Switcher, Hypr (P-09 close guard in `Hypr.captureSource`,
+  `WindowCapture`, `FirstFrameLog`, `Hypr.focusedAddress`); B = Deck, Session, Lock, services
+  (`IdModel`, `Shake`, `BackendSwitch`, `MinuteClock`, `SectionTitle`, one `cliphist list`, Idle
+  writes a changed backlight step only, Audio `pw-dump <id>`). Skipped: NightLight 60 s probe (it
+  enables the tile), B's item 7 (Field focus drop, `closeAll`, lock-aware predicate: needs new
+  tests and live focus). The Ddc "detect once per monitor set" cache was **reverted** (`a21f60b`):
+  an empty first result would outlive a display that was not ready, and the e2e tests swap the fake.
+  Still open: Overview/Switcher call sites to `IdModel`/`isInt`, Deck's first-frame probe on
+  `FirstFrameLog`, Idle on `StandardAnimation`.
+- **Checks:** `tests/run`: 539 QML, pytest, qmllint 233 files 0 warnings. Full e2e: 220/223; two
+  Ddc failures fixed by the revert (S5 pages 27/27), `test_lock_unlock_50_times` and the
+  fileview warning in `test_zz_shell_log_is_clean` passed alone twice (load flake, not reproduced).
