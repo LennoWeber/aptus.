@@ -1,7 +1,8 @@
 pragma Singleton
-// Calc: the persistent aptus-calc child (surfaces/spotlight.md §9). Started on the first Spotlight
-// open and kept running; JSON lines on stdin/stdout, every request carries the keystroke's
-// sequence number and answers to older sequences are dropped.
+// Calc: the aptus-calc child (surfaces/spotlight.md §9). Started when Spotlight opens and stopped
+// surfaces.spotlight.calcIdleStopMs after it closed (stopSoon; an open meanwhile keeps it); JSON
+// lines on stdin/stdout, every request carries the keystroke's sequence number and answers to
+// older sequences are dropped.
 //
 // A request: { seq: int, q: string }
 // An Answer (Calc.answer, answered()):
@@ -35,8 +36,9 @@ Singleton {
     // A fresh answer for the newest request (never a stale one).
     signal answered(var answer)
 
-    // Start the helper if it does not run (the first Spotlight open; again after it died).
+    // Start the helper if it does not run (a Spotlight open; again after it died or idled out).
     function start(): void {
+        idleStop.stop();
         if (proc.running) return;
         const now = Date.now();
         if (now - _startedAt < 5000) return;
@@ -55,6 +57,10 @@ Singleton {
             _queued = line;
             start();
         }
+    }
+    // Spotlight closed: stop the helper after calcIdleStopMs unless start() comes first.
+    function stopSoon(): void {
+        if (proc.running) idleStop.restart();
     }
     // One line of the helper's stdout: parse, drop stale or malformed answers, publish.
     function _line(text: string): void {
@@ -83,5 +89,14 @@ Singleton {
             root._queued = "";
         }
         onRunningChanged: if (!running) { root.ready = false; root._live = false; }
+    }
+    Timer {
+        id: idleStop
+        interval: Tokens.surfaces.spotlight.calcIdleStopMs
+        onTriggered: {
+            // an idle stop is no crash: the next open starts it at once (no restart limit)
+            root._startedAt = 0;
+            proc.running = false;
+        }
     }
 }

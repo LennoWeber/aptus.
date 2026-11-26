@@ -196,17 +196,36 @@ function splitEvent(data, count) {
     return out
 }
 
+// P-09, the close guard (Hypr._closing): window address → when the shell dispatched its close.
+// markClosing adds one; sweepClosing keeps the entries whose window is still there (`present`)
+// and younger than maxAgeMs. Both return the same object when nothing changed.
+function markClosing(closing, address, now) {
+    var out = Object.assign({}, closing)
+    out[address] = now
+    return out
+}
+function sweepClosing(closing, now, maxAgeMs, present) {
+    var out = {}, changed = false
+    for (var a in closing) {
+        if (now - closing[a] < maxAgeMs && present(a)) out[a] = closing[a]
+        else changed = true
+    }
+    return changed ? out : closing
+}
+
 // The keyboards' layouts from `hyprctl -j devices` (wave-2 review: Hypr's `_layouts` at start):
-// { layouts: { keyboard name: active_keymap }, main: the main keyboard's keymap ("" none) }.
+// { layouts: { keyboard name: active_keymap }, main: the main keyboard's keymap ("" none),
+// capsLock: the first main keyboard's caps lock }.
 // Hyprland's "error" for an unnamed keymap is no layout (as in the `activelayout` event); text
 // that is no devices JSON gives none.
 function layoutsFromDevices(text) {
-    var out = { layouts: {}, main: "" }
+    var out = { layouts: {}, main: "", capsLock: false }
     var d
     try { d = JSON.parse(text) } catch (e) { return out }
     var kbs = d && Array.isArray(d.keyboards) ? d.keyboards : []
     for (var i = 0; i < kbs.length; i++) {
         var k = kbs[i]
+        if (k && k.main && out.main === "" && !out.capsLock) out.capsLock = !!k.capsLock
         if (!k || typeof k.name !== "string" || typeof k.active_keymap !== "string" || k.active_keymap === "error") continue
         out.layouts[k.name] = k.active_keymap
         if (k.main && out.main === "") out.main = k.active_keymap

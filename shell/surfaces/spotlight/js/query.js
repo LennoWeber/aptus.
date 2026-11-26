@@ -30,6 +30,7 @@
 //     verb: string (the first word, folded, for the action-verb bias of §6) }
 .import "../../../services/js/fold.js" as Fold
 .import "../../../core/js/colour.js" as Colour
+.import "../../../core/js/config.js" as Cfg
 
 // The scopes in footer-hint order (§2 footer: `/ files  : emoji  v clipboard  > run  + jot  ? keys`).
 var SCOPES = [
@@ -227,9 +228,8 @@ function parseUrl(text) {
 function parsePath(text, home) {
     invariant(typeof home === "string" && home.charAt(0) === "/", "home is not absolute")
     var t = String(text).trim()
-    if (t === "~") return home
-    if (t.indexOf("~/") === 0) return home + t.substring(1)
-    if (/^\/[^\s\/]/.test(t) || t === "/") return t
+    var p = Cfg.expand(t, home)
+    if (/^\/[^\s\/]/.test(p) || p === "/") return p
     return null
 }
 

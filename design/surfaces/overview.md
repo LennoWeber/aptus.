@@ -44,7 +44,9 @@ scratch workspace are included with a `terminal` badge.
 - Thumbnails: `ScreencopyView` of the toplevel, captured once when the switcher opens (not live) to
   keep it light (probe P-09), scaled to cover the thumbnail (centred, cropped); minimised/hidden
   windows show the app icon on `raised`. A capture that ends because the window resized meanwhile
-  starts again (once at once, then after `thumbRetryMs`).
+  starts again (once at once, then after `thumbRetryMs`). Every thumbnail captures
+  `Hypr.captureSource(address)`: a window the shell closes stops being captured before the close
+  is dispatched (P-09).
 
 ### Implementation of Alt
 Hyprland binds `ALT, Tab` → `global aptus:switcher-next` and `ALT SHIFT, Tab` →

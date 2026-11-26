@@ -58,9 +58,12 @@ Singleton {
             if (_again) { _again = false; refresh(); }
         });
     }
-    // The full text of an entry (cliphist decode), delivered to `done(text)`; "" on failure.
-    function decode(id: string, done: var): void {
-        Apps.spawn(_cliphist(["decode", id]), (out, err, code) => done(code === 0 ? out : ""));
+    // The text of an entry (cliphist decode), its first `maxBytes` bytes, delivered to
+    // `done(text)`; "" on failure.
+    function decode(id: string, maxBytes: int, done: var): void {
+        Apps.spawn(["sh", "-c", 'umask 077; "$1" -config-path "$2" -db-path "$3" decode "$4" | head -c "$5"',
+                    "_", Apps._tool("cliphist"), _configNone(), Paths.clipboardDb, id, String(maxBytes)],
+                   (out, err, code) => done(code === 0 ? out : ""));
     }
     // The thumbnail file of an image entry (decoded into ~/.cache/aptus/clip/<id>.<format> on first
     // use), delivered to `done(path)`; "" on failure.

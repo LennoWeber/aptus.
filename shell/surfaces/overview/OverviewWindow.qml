@@ -1,17 +1,15 @@
 pragma ComponentBehavior: Bound
-// One window inside an overview card (surfaces/overview.md §2): a live `ScreencopyView` of the
-// toplevel at the window's position × the card scale, radius 10 × scale (min 4); the app icon
+// One window inside an overview card (surfaces/overview.md §2): a live capture (WindowCapture) of
+// the toplevel at the window's position × the card scale, radius 10 × scale (min 4); the app icon
 // centred on `raised` when nothing can be captured; a `fullscreen` badge for a fullscreen window.
 // Rings: the focused window 1.5 px accent, a filter match 1.5 px ink.sec, the keyboard selection
 // the focus-ring geometry in accent; a non-match dims to 25 %. Pressing and moving it past the
 // drag threshold starts a drag (M-15).
 // Owner: S7.
 import QtQuick
-import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.core
 import qs.components
-import qs.services
 
 Item {
     id: root
@@ -33,8 +31,6 @@ Item {
     property bool dragging: false
     // The thumbnails show (overview.thumbDelay after the open starts).
     property bool thumbShown: false
-    // The overview closes this window: no capture any more (Overview._closeWindow).
-    property bool closing: false
 
     // A click: go to the window. A middle click: close it (05 §4).
     signal clicked()
@@ -46,29 +42,13 @@ Item {
     signal dragEnded(real x, real y)
 
     // The thumbnail has a captured frame (else the app icon shows).
-    readonly property bool _hasThumb: view.hasContent
+    readonly property bool _hasThumb: capture.hasContent
     // Where the press started (scene coordinates) and whether it went past the threshold.
     property real _pressX: 0
     property real _pressY: 0
     property bool _pastThreshold: false
 
-    // The capture is held off (captureSource null) for a moment to start it again, and how
-    // often it was restarted since the last frame (the first restart is immediate, the next
-    // ones wait thumbRetryMs).
-    property bool _paused: false
-    property int _retries: 0
-    // The window's size: a resize ends a capture without `stopped` (Quickshell only logs
-    // "Ending recording due to screencopy failure"), so a change starts it again.
-    readonly property string _sizeKey: (window.width || 0) + "x" + (window.height || 0)
-
     readonly property var _t: Tokens.surfaces.overview
-
-    // Start the capture again (a resize ended it).
-    function _restartCapture(): void {
-        _paused = true;
-        if (_retries++ < 1) Qt.callLater(() => root._paused = false);
-        else retry.restart();
-    }
 
     // The press handling: the threshold, then dragStarted / dragMoved / dragEnded, else a click.
     function _pressed(x: real, y: real): void {
@@ -97,38 +77,21 @@ Item {
     opacity: (thumbShown ? 1 : 0) * (dimmed || dragging ? _t.filterDimAlpha : 1)
     Behavior on opacity { StandardAnimation { duration: Motion.ms("fade", false) } }
 
-    on_SizeKeyChanged: {
-        _retries = 0;
-        _restartCapture();
-    }
-
-    Timer {
-        id: retry
-        interval: root._t.thumbRetryMs
-        onTriggered: root._paused = false
-    }
-
     ClippingRectangle {
         id: clip
         anchors.fill: parent
         radius: root.rect.radius
         color: Tokens.raised
 
-        ScreencopyView {
-            id: view
+        WindowCapture {
+            id: capture
             anchors.fill: parent
-            captureSource: root._paused || root.closing || root.window.hidden ? null : (Hypr.toplevel(root.rect.address) || { wayland: null }).wayland
+            address: root.rect.address
+            windowClass: root.window["class"] || ""
+            hidden: !!root.window.hidden
+            sizeKey: (root.window.width || 0) + "x" + (root.window.height || 0)
             live: root.live
-            visible: root._hasThumb
-            onStopped: root._restartCapture()
-            onHasContentChanged: if (hasContent) root._retries = 0
-        }
-        AppIcon {
-            anchors.centerIn: parent
-            visible: !root._hasThumb
-            size: Math.max(1, Math.min(Tokens.appIconOverview, root.width - Tokens.s2, root.height - Tokens.s2))
-            icon: Apps.iconFor(root.window["class"] || "")
-            name: Apps.nameFor(root.window["class"] || "")
+            iconSize: Math.max(1, Math.min(Tokens.appIconOverview, root.width - Tokens.s2, root.height - Tokens.s2))
         }
         Rectangle {
             visible: root.rect.fullscreen

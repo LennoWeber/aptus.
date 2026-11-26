@@ -36,6 +36,7 @@ Singleton {
         } catch (e) {
             Log.warn("spotlight.emoji", "emoji.json is not readable: " + e);
         }
+        file.path = "";                                 // the parsed items are kept, not the text
         const list = data && Array.isArray(data.items) ? data.items : [];
         items = list;
         _keys = list.map(i => String(i.s || ""));

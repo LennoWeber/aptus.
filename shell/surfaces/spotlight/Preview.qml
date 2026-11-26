@@ -32,6 +32,8 @@ Item {
     // path), filled asynchronously; `loadedFor` is the row id it belongs to.
     property var content: null
     property string loadedFor: ""
+    // The row id whose load waits for previewDebounceMs ("" none).
+    property string _pendingFor: ""
     // The detail row selected inside a colour or calculator preview (Up/Down while
     // Spotlight.previewFocus), and whether that focus is on.
     property int detailRow: 0
@@ -68,14 +70,24 @@ Item {
     function copyDetail(): void {
         if (detailRow >= 0 && detailRow < details.length) copyRequested(details[detailRow].value);
     }
-    // Load the content of `row` (Files.preview, Clipboard.decode / thumbnail), ignoring answers
-    // for an earlier row.
+    // Load the content of `row` previewDebounceMs after the selection settles (scrolling through
+    // the rows starts no process per row).
     function _load(): void {
-        // the same row again (a keystroke or a slow merge rebuilds the records): keep what is shown
-        if (row && row.preview && row.id === loadedFor) return;
+        // (not _p: its binding may still hold the last row)
+        const id = row && row.preview ? row.id : "";
+        // the same row again (a keystroke or a slow merge rebuilds the records): keep what is
+        // shown, or keep waiting for it
+        if (id !== "" && (id === loadedFor || (id === _pendingFor && loadTimer.running))) return;
         content = null;
         loadedFor = "";
-        if (!row || !row.preview) return;        // (not _p: its binding may still hold the last row)
+        _pendingFor = id;
+        if (id !== "") loadTimer.restart();
+        else loadTimer.stop();
+    }
+    // The load itself (Files.preview, Clipboard.decode / thumbnail), ignoring answers for an
+    // earlier row.
+    function _fetch(): void {
+        if (!row || !row.preview || row.id !== _pendingFor) return;
         const id = row.id, p = row.preview;
         const done = c => { if (root.row && root.row.id === id) { root.content = c; root.loadedFor = id; } };
         if (p.path !== undefined && ["text", "folder", "pdf", "file", "image"].indexOf(p.kind) >= 0) {
@@ -84,7 +96,7 @@ Item {
         } else if (p.kind === "image" && p.clip !== undefined) {
             Clipboard.thumbnail(p.clip, path => done({ source: Paths.url(path) }));
         } else if (p.kind === "clip-text") {
-            Clipboard.decode(p.clip, text => done({ text: text.substring(0, 20000),
+            Clipboard.decode(p.clip, root._t.previewClipBytes, text => done({ text: text.substring(0, 20000),
                                                     code: CJ.looksLikeCode(text, root._t.previewCodeIndicatorMin) }));
         }
     }
@@ -96,6 +108,11 @@ Item {
         return (v < 10 ? v.toFixed(1) : Math.round(v)) + " " + units[u];
     }
 
+    Timer {
+        id: loadTimer
+        interval: root._t.previewDebounceMs
+        onTriggered: root._fetch()
+    }
     Rectangle {
         anchors.fill: parent
         radius: root._t.previewRadius
@@ -131,7 +148,7 @@ Item {
                 anchors.margins: Tokens.s2
                 active: root.kind === "window"
                 sourceComponent: ScreencopyView {
-                    captureSource: root._p ? (Hypr.toplevel(root._p.address) || { wayland: null }).wayland : null
+                    captureSource: root._p ? Hypr.captureSource(root._p.address) : null
                     live: true
                     constraintSize: Qt.size(width, height)
                 }

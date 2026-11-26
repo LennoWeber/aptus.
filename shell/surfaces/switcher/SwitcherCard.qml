@@ -6,7 +6,6 @@ pragma ComponentBehavior: Bound
 // top-left when the windows span workspaces, a `terminal` badge for the scratch workspace.
 // Owner: S7.
 import QtQuick
-import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.core
 import qs.components
@@ -38,37 +37,18 @@ Item {
 
     // 0 → 1 entrance (staggered), 1 → 0 exit while leaving.
     property real _appear: 0
-    // The thumbnail has a captured frame (else the app icon shows).
-    readonly property bool _hasThumb: !item.hidden && view.hasContent
-    // Phase 5: the capture is held off (captureSource null) for a moment to start it again, and
-    // how often it was restarted since the last frame (the first restart is immediate, the next
-    // ones wait surfaces.overview.thumbRetryMs).
-    property bool _paused: false
-    property int _retries: 0
-    // The window's live size (Hypr.windows): a resize ends a capture without `stopped`, so a
-    // change starts it again.
+    // The window's live size (Hypr.windows; a resize restarts the capture).
     readonly property string _sizeKey: {
         const w = Hypr.windows.find(x => x.address === root.item.address);
         return w ? w.width + "x" + w.height : "";
     }
     readonly property var _t: Tokens.surfaces.switcher
 
-    // Start the capture again (a resize ended it).
-    function _restartCapture(): void {
-        _paused = true;
-        if (_retries++ < 1) Qt.callLater(() => root._paused = false);
-        else retry.restart();
-    }
-
     width: _t.cardWidth
     height: _t.cardHeight
     opacity: _appear
     transform: Translate { x: root.leaving && !Motion.reduced ? Motion.catalogueValue("dismiss.slide") * (1 - root._appear) : 0 }
 
-    on_SizeKeyChanged: {
-        _retries = 0;
-        _restartCapture();
-    }
     Component.onCompleted: {
         if (Motion.reduced) {
             appearAnim.duration = Motion.reducedCrossfade;
@@ -83,11 +63,6 @@ Item {
         leave.start();
     }
 
-    Timer {
-        id: retry
-        interval: Tokens.surfaces.overview.thumbRetryMs
-        onTriggered: root._paused = false
-    }
     SequentialAnimation {
         id: enter
         PauseAnimation { id: appearDelay }
@@ -129,27 +104,15 @@ Item {
         color: Tokens.raised
         Behavior on y { SnappySpring {} }
 
-        ScreencopyView {
-            id: view
-            // The view paints aspect-fit inside its own size: sized from the source to cover
-            // the thumbnail, centred, clipped by it.
-            readonly property real _cover: sourceSize.width > 0 && sourceSize.height > 0
-                ? Math.max(parent.width / sourceSize.width, parent.height / sourceSize.height) : 1
-            width: sourceSize.width > 0 ? sourceSize.width * _cover : parent.width
-            height: sourceSize.height > 0 ? sourceSize.height * _cover : parent.height
-            anchors.centerIn: parent
-            captureSource: root._paused || root.item.hidden ? null : (Hypr.toplevel(root.item.address) || { wayland: null }).wayland
-            live: false
-            visible: root._hasThumb
-            onStopped: root._restartCapture()
-            onHasContentChanged: if (hasContent) root._retries = 0
-        }
-        AppIcon {
-            anchors.centerIn: parent
-            visible: !root._hasThumb
-            size: Tokens.appIconSwitcher
-            icon: Apps.iconFor(root.item["class"] || "")
-            name: Apps.nameFor(root.item["class"] || "")
+        // captured once (not live), covering the thumbnail
+        WindowCapture {
+            anchors.fill: parent
+            address: root.item.address || ""
+            windowClass: root.item["class"] || ""
+            hidden: !!root.item.hidden
+            sizeKey: root._sizeKey
+            cover: true
+            iconSize: Tokens.appIconSwitcher
         }
         // the workspace number (the windows span workspaces), the scratch terminal's glyph
         Rectangle {

@@ -42,4 +42,6 @@ StandardColorAnimation 1.0 StandardColorAnimation.qml
 SnappySpring 1.0 SnappySpring.qml
 NotchSpring 1.0 NotchSpring.qml
 Nudge 1.0 Nudge.qml
+WindowCapture 1.0 WindowCapture.qml
+FirstFrameLog 1.0 FirstFrameLog.qml
 singleton ComponentShared 1.0 ComponentShared.qml

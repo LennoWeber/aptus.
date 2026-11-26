@@ -65,11 +65,12 @@ Drawer {
     // P-09: the thumbnails capture live (at most surfaces.overview.liveThumbMax windows on this
     // monitor's cards); beyond, each is captured once (again after a resize) and only the
     // selected window is live (phase 5: a refresh every second cost as much CPU as live).
-    readonly property bool _live: {
+    readonly property int _windowCount: {
         let n = 0;
         for (const id in windowsByCard) n += windowsByCard[id].length;
-        return n <= _t.liveThumbMax;
+        return n;
     }
+    readonly property bool _live: _windowCount <= _t.liveThumbMax
     // What OverviewState shows for this monitor (see OverviewState.monitors).
     readonly property var _entry: ({
         open: open, query: query, card: selection.card, address: selection.address, renaming: renaming,
@@ -98,14 +99,13 @@ Drawer {
     property var _flyFrom: null
     // When the overview opened (ms; the perf log of 07 §12: first frame, thumbnails).
     property real _openedAt: 0
-    // When the item was created (the perf log), and whether the windows exist: they are made
-    // after the first frame, which their captures would delay past the 16.7 ms budget (P-09).
-    readonly property real _createdAt: Date.now()
+    // The windows exist: they are made after the first frame, which their captures would delay
+    // past the 16.7 ms budget (P-09).
     property bool _windowsMade: false
     // The monitor name the entry was published under (monitorName is "" by the time the
     // overview of a removed output is destroyed).
     property string _publishedAs: ""
-    // The window focused when the overview opened (Hypr.activeWindow, else Hypr.focusOrder[0]):
+    // The window focused when the overview opened (SurfaceManager.previousWindow, else Hypr.focusedAddress()):
     // while the overview holds the keyboard Hyprland may report no active window. The focused
     // ring, the initial selection and Shift+Enter use it.
     property string _focused: ""
@@ -116,13 +116,9 @@ Drawer {
 
     readonly property var _t: Tokens.surfaces.overview
     readonly property ListModel _cardModel: ListModel {}
-    // The perf log's state: whether the first frame and the thumbnails were logged, how many
-    // thumbnails arrived since the open.
-    property bool _frameLogged: true
+    // The perf log's state: whether the thumbnails were logged, how many arrived since the open.
     property bool _thumbsLogged: true
     property var _thumbsArrived: ({})
-    // The windows closed from here since the open (address → true): their captures stopped.
-    property var _closing: ({})
     // Hypr.windows by address.
     readonly property var _windowByAddress: {
         const out = {};
@@ -220,19 +216,9 @@ Drawer {
         renaming = -1;
         field.forceFocus();
     }
-    // Ctrl+Delete, a middle click: close a window. Its capture stops first: Hyprland 0.57.1
-    // never creates the frame of a capture request that arrives after its window went (no
-    // `failed` either), and Quickshell's later destroy of that frame is a fatal protocol error
-    // that ends the shell (wave-3 e2e, design/probes.md P-09). With the capture stopped no
-    // request for the window is sent after the close; its frame in flight was created while
-    // the window was mapped, so destroying it is fine. A window that stays (its app asks
-    // first) shows its icon until the next open.
+    // Ctrl+Delete, a middle click: close a window (its captures stop first: Hypr.captureSource).
     function _closeWindow(address: string): void {
-        if (address === "") return;
-        const c = Object.assign({}, _closing);
-        c[address] = true;
-        _closing = c;
-        Hypr.closeWindow(address);
+        if (address !== "") Hypr.closeWindow(address);
     }
     // The field's key filter: ← → ↑ ↓, Enter, Shift+Enter, F2, Ctrl+Delete and the digits (no
     // text typed) act on the overview; everything else types. True when taken.
@@ -305,11 +291,10 @@ Drawer {
     // thumbnails follow.
     function _begin(): void {
         if (!open) return;
-        _frameLogged = false;
+        firstFrame.start(_openedAt);
         _thumbsLogged = false;
         _thumbsArrived = {};
-        _closing = {};
-        _focused =Hypr.activeWindow ? Hypr.activeWindow.address : (Hypr.focusOrder[0] || "");
+        _focused = SurfaceManager.previousWindow !== "" ? SurfaceManager.previousWindow : Hypr.focusedAddress();
         Hypr.refreshWindows();
         dropOut.stop();
         stageFade.stop();
@@ -402,8 +387,7 @@ Drawer {
         if (_thumbsLogged) return;
         // a restarted capture arrives twice: each window counts once
         _thumbsArrived[address] = true;
-        let n = 0;
-        for (const id in windowsByCard) n += windowsByCard[id].length;
+        const n = _windowCount;
         if (Object.keys(_thumbsArrived).length >= n) {
             _thumbsLogged = true;
             Log.info("surface.overview", "perf: thumbnails " + (Date.now() - _openedAt) + " ms (" + n + " windows, live " + _live + ")");
@@ -447,27 +431,40 @@ Drawer {
         duration: Motion.reducedCrossfade
         onFinished: if (!root.open) root._drop = 0
     }
+    // One leg of the fly (M-15): the flyer's property on the standard curve.
+    component Fly: StandardAnimation {
+        target: flyer
+        duration: Motion.catalogueValue("drag.fly")
+    }
+    // A window's live picture on a raised plate (the drag proxy and the flyer, M-15).
+    component LiftedWindow: ClippingRectangle {
+        property string address: ""
+        radius: root._t.windowRadiusMin
+        color: Tokens.raised
+        ScreencopyView {
+            anchors.fill: parent
+            captureSource: parent.visible ? Hypr.captureSource(parent.address) : null
+            live: true
+        }
+    }
     ParallelAnimation {
         id: flyAnim
-        NumberAnimation { id: flyX; target: flyer; property: "x"; duration: Motion.catalogueValue("drag.fly"); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard }
-        NumberAnimation { id: flyY; target: flyer; property: "y"; duration: Motion.catalogueValue("drag.fly"); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard }
-        NumberAnimation { id: flyW; target: flyer; property: "width"; duration: Motion.catalogueValue("drag.fly"); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard }
-        NumberAnimation { id: flyH; target: flyer; property: "height"; duration: Motion.catalogueValue("drag.fly"); easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standard }
+        Fly { id: flyX; property: "x" }
+        Fly { id: flyY; property: "y" }
+        Fly { id: flyW; property: "width" }
+        Fly { id: flyH; property: "height" }
         // the fly that ended is cleared; a newer drop waiting for its fly starts now
         onFinished: {
             if (root._flyFrom && root._flyFrom.address === flyer.address) root._flyFrom = null;
             else root._tryFly();
         }
     }
-    // The perf log (07 §12): the first frame after the open.
-    Connections {
-        target: root.Window.window
-        function onFrameSwapped(): void {
-            if (root._frameLogged || root._openedAt === 0) return;
-            root._frameLogged = true;
-            Log.info("surface.overview", "perf: first frame " + (Date.now() - root._openedAt) + " ms (created → frame " + (Date.now() - root._createdAt) + " ms)");
-            root._windowsMade = true;
-        }
+    // The perf log (07 §12): the first frame after the open; the windows are made then.
+    FirstFrameLog {
+        id: firstFrame
+        window: root.Window.window
+        category: "surface.overview"
+        onSwapped: root._windowsMade = true
     }
 
     Item {
@@ -564,7 +561,6 @@ Drawer {
                                       || ({ address: address, x: 0, y: 0, width: 0, height: 0, radius: 0, floating: false, fullscreen: false })
                                 window: root._windowByAddress[address] || ({})
                                 live: root.open && (root._live || selected)
-                                closing: !!root._closing[address]
                                 thumbShown: root._thumbShown
                                 selected: root.selection.address === address
                                 focused: address === root._focused
@@ -596,34 +592,20 @@ Drawer {
             scale: Motion.reduced ? 1 : Motion.catalogueValue("drag.liftScale")
             RectangularShadow {
                 anchors.fill: parent
-                radius: Tokens.surfaces.overview.windowRadiusMin
+                radius: root._t.windowRadiusMin
                 blur: Tokens.shadowBlur
                 offset.y: Tokens.shadowOffsetY
                 color: Tokens.shadow
             }
-            ClippingRectangle {
+            LiftedWindow {
                 anchors.fill: parent
-                radius: Tokens.surfaces.overview.windowRadiusMin
-                color: Tokens.raised
-                ScreencopyView {
-                    anchors.fill: parent
-                    captureSource: root._dragAddress !== "" ? (Hypr.toplevel(root._dragAddress) || { wayland: null }).wayland : null
-                    live: true
-                }
+                address: root._dragAddress
             }
         }
         // M-15: a dropped window flies into its slot.
-        ClippingRectangle {
+        LiftedWindow {
             id: flyer
-            property string address: ""
             visible: flyAnim.running
-            radius: Tokens.surfaces.overview.windowRadiusMin
-            color: Tokens.raised
-            ScreencopyView {
-                anchors.fill: parent
-                captureSource: flyer.visible ? (Hypr.toplevel(flyer.address) || { wayland: null }).wayland : null
-                live: true
-            }
         }
     }
 }

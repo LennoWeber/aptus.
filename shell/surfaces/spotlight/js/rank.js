@@ -42,7 +42,7 @@ function wordStarts(fm, text) {
     for (var i = 0; i < ft.length; i++) {
         if (WORD_BREAK.indexOf(ft.charAt(i)) >= 0) continue
         if (i === 0 || WORD_BREAK.indexOf(ft.charAt(i - 1)) >= 0) { out.push(i); continue }
-        var o = fm.map[i], p = fm.map[i - 1]
+        var o = fm.map ? fm.map[i] : i, p = fm.map ? fm.map[i - 1] : i - 1
         if (o !== p) {
             var cur = text.charAt(o), prev = text.charAt(p)
             if (cur !== cur.toLowerCase() && prev === prev.toLowerCase() && prev !== prev.toUpperCase()) out.push(i)
@@ -55,7 +55,7 @@ function wordStarts(fm, text) {
 function toRanges(positions, fm, text) {
     var out = []
     for (var i = 0; i < positions.length; i++) {
-        var o = fm.map[positions[i]]
+        var o = fm.map ? fm.map[positions[i]] : positions[i]
         var len = (text.charCodeAt(o) >= 0xd800 && text.charCodeAt(o) <= 0xdbff) ? 2 : 1
         var last = out.length ? out[out.length - 1] : null
         if (last && last[0] + last[1] === o) last[1] += len
@@ -70,30 +70,37 @@ function span(start, count) {
 }
 
 // foldMap memo: candidate texts (app names, setting labels, …) repeat on every keystroke, so
-// their folding is kept (bounded; cleared when full), and with it their word starts (startsOf).
-// 07 §12: keystroke → rows ≤ 8 ms over a few hundred apps and settings.
-var FOLD_CACHE_MAX = 20000
+// their folding is kept, and with it their word starts (startsOf). 07 §12: keystroke → rows
+// ≤ 8 ms over a few hundred apps and settings. Bounded: when full, further texts (file paths,
+// clipboard entries: they change) are folded without being kept, so the stable texts seen
+// first stay; Spotlight's after-close collector clears it (clearFoldCache).
+var FOLD_CACHE_MAX = 3000
 var foldCache = Object.create(null)
 var foldCacheSize = 0
 function foldCached(text) {
     var fm = foldCache[text]
     if (fm !== undefined) return fm
-    if (foldCacheSize >= FOLD_CACHE_MAX) { foldCache = Object.create(null); foldCacheSize = 0 }
     fm = /^[\x00-\x7f]*$/.test(text) ? asciiMap(text) : Fold.foldMap(text)
-    foldCache[text] = fm
-    foldCacheSize++
+    if (foldCacheSize < FOLD_CACHE_MAX) {
+        foldCache[text] = fm
+        foldCacheSize++
+    }
     return fm
+}
+// Drop the memo (SpotlightState, after a close).
+function clearFoldCache() {
+    foldCache = Object.create(null)
+    foldCacheSize = 0
 }
 // The word starts of a cached fold map (computed on first use).
 function startsOf(fm, text) {
     if (fm.starts === undefined) fm.starts = wordStarts(fm, text)
     return fm.starts
 }
-// The fold map of an ASCII text: lower case, one character per character.
+// The fold map of an ASCII text: lower case, one character per character (map null: the
+// identity; readers use `fm.map ? fm.map[i] : i`).
 function asciiMap(text) {
-    var map = new Array(text.length)
-    for (var i = 0; i < text.length; i++) map[i] = i
-    return { text: text.toLowerCase(), map: map }
+    return { text: text.toLowerCase(), map: null }
 }
 
 // Match a folded query against one text: the best of exact, prefix, word start or acronym,
